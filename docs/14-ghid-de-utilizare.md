@@ -126,20 +126,22 @@ Fazele nu sunt bariere stricte: verificarea datelor sau o generare de probă se 
 
 ### 2.1 Invitația și prima autentificare
 
-Conturile nu se creează prin înregistrare liberă: accesul îl dă o invitație trimisă de secretariatul general sau de administrator; profesorii pot fi invitați și de secretariatul facultății lor.
+Autentificarea se face cu emailul instituțional: cu parolă sau, ca variantă, cu un cod de 6 cifre primit pe email. Se acceptă doar adresele de pe domeniile universității (la universitatea pilot, `@rau.ro` pentru personal și `@stud.rau.ro` pentru studenți).
+
+Personalul (secretariate, decanate, profesori, administratori) intră doar pe baza unei invitații trimise de secretariatul general sau de administrator; profesorii pot fi invitați și de secretariatul facultății lor.
 
 1. Se deschide emailul „Ai fost invitat în GENESIS” și se apasă legătura din el. Pagina de invitație afișează instituția, rolul și facultatea.
-2. Se apasă „Intră cu contul universității ›”. Urmează pagina de autentificare instituțională (Microsoft sau Google, după configurarea universității).
-3. La întoarcere, aplicația leagă contul de profilul existent. Pentru un profesor, profilul arată afilierile (de exemplu, „IM titular · FC și AI asociat”).
+2. Se apasă „Intră în GENESIS”. În fereastra de autentificare se introduce adresa instituțională din invitație, apoi parola aleasă sau codul primit pe email.
+3. Aplicația leagă contul de profilul existent. Pentru un profesor, profilul arată afilierile (de exemplu, „IM titular · FC și AI asociat”).
 4. Aplicația deschide ecranul „acasă” al rolului.
 
-Dacă universitatea nu folosește autentificarea instituțională pentru toți utilizatorii, pe ecranul de autentificare apare și „Primește un link pe email”. Varianta cu email și parolă apare doar dacă instituția a activat-o.
+Studenții nu au nevoie de invitație: își creează singuri contul, cu adresa de student (§6). Dacă universitatea folosește și autentificarea unică (SSO) cu directorul ei, pe ecranul de autentificare apare și butonul acesteia.
 
 ### 2.2 Sesiunea
 
 - Sesiunea rămâne deschisă cel mult 7 zile și se închide după 12 ore de inactivitate. Pe un calculator partajat, deconectarea se face din meniul avatarului; „Deconectează-mă peste tot” închide sesiunile de pe toate dispozitivele.
 - Dacă sesiunea expiră în timpul lucrului, un dialog cere reautentificarea și păstrează starea ecranului: „Sesiunea a expirat. Autentifică-te din nou; nu pierzi nimic.”
-- Conturile cu drepturi de administrare fără autentificare instituțională cer un al doilea factor (o aplicație de autentificare cu coduri temporare), înrolat la prima autentificare prin scanarea unui cod QR.
+- Conturile de administrator și de secretariat general cer obligatoriu un al doilea factor (o aplicație de autentificare cu coduri temporare), înrolat la prima autentificare prin scanarea unui cod QR.
 
 ### 2.3 Notificările și preferințele
 
@@ -171,7 +173,7 @@ Pe iPhone și iPad, notificările push funcționează doar după instalarea apli
 
 | Mesaj | Cauza | Ce se face |
 |-------|-------|------------|
-| „Contul tău nu are încă acces la GENESIS. Cere o invitație secretariatului.” | Nu există o invitație validă pentru adresa folosită. | Se verifică autentificarea cu adresa instituțională din invitație; altfel se cere o invitație. |
+| „Contul tău nu are încă acces la GENESIS. Cere o invitație secretariatului.” | Nu există o invitație validă pentru adresa de personal folosită. | Se verifică autentificarea cu adresa instituțională din invitație; altfel se cere o invitație. |
 | „Nu ai acces la orarul acestei facultăți. Accesul îl acordă secretariatul general.” | Pagina aparține unui rol sau unei facultăți pe care utilizatorul nu le are. | Se cere rolul; schimbarea are efect imediat, fără reautentificare. |
 | „Pagina nu mai e aici.” | Adresa e greșită sau resursa nu există ori nu e accesibilă. | „Înapoi la orar ›” sau căutarea globală. |
 | „Nu am putut încărca sălile. Reîncearcă.” | Eroare temporară de rețea sau de server. | „Reîncearcă”. Datele vechi rămân vizibile, marcate „neactualizate”; dacă eroarea persistă, se transmite administratorului codul afișat sub mesaj. |
@@ -638,7 +640,7 @@ Zonele din bara laterală sunt: Săptămâna mea, Disponibilitate, Conflictele m
 
 ### 5.1 Prima autentificare
 
-1. Se deschide invitația și se face autentificarea cu contul instituțional (§2.1).
+1. Se deschide invitația și se face autentificarea cu emailul instituțional (§2.1).
 2. Aplicația leagă contul de profilul de profesor și arată afilierile (de exemplu, „IM titular · FC și AI asociat”).
 3. Aplicația invită la verificarea disponibilității pentru semestrul curent (§5.2). Dacă secretariatul a completat-o deja, ea apare completată și se poate corecta.
 
@@ -717,7 +719,14 @@ Dacă o sală e prea mică sau o oră nu convine, în Săptămâna mea se deschi
 
 ## 6. Studentul
 
-Studenții folosesc aplicația cu contul instituțional, primit prin invitație; orarul grupei se vede doar din cont. Notificările și abonarea la calendar țin tot de cont.
+Studenții folosesc aplicația cu emailul instituțional de student; orarul grupei se vede doar din cont. Notificările și abonarea la calendar țin tot de cont.
+
+**Crearea contului.** Studentul nu are nevoie de invitație:
+
+1. Se deschide aplicația și se apasă „Intră în GENESIS”.
+2. Se introduce adresa de student (la universitatea pilot, `@stud.rau.ro`) și se alege o parolă sau se cere un cod pe email; adresa se confirmă cu codul ori cu linkul primit.
+3. La prima autentificare, contul există, dar nu e încă legat de o grupă. Până atunci, aplicația arată doar mesajul „Contul tău nu e încă legat de o grupă. Secretariatul facultății te adaugă la grupa ta.” și niciun orar.
+4. Secretariatul facultății leagă contul de grupă, manual sau din importul grupelor; dacă studentul era deja importat cu aceeași adresă, legarea se face automat. De atunci, orarul grupei apare pe ecranul Azi.
 
 ### 6.1 Orarul pe telefon
 
@@ -755,7 +764,8 @@ Din sertarul „Mai multe” se apasă „Abonează-te în calendar”, iar adre
 
 | Situație | Ce se face |
 |----------|------------|
-| Lipsește contul sau invitația a expirat | Se cere secretariatului facultății o invitație nouă; orarul se vede doar din cont. |
+| Contul nu se poate crea | Se folosește adresa de pe domeniul studenților (la universitatea pilot, `@stud.rau.ro`); alte adrese nu sunt acceptate. |
+| Apare „Contul tău nu e încă legat de o grupă.” | Secretariatul facultății nu a legat încă contul de grupă; dacă situația durează, i se scrie secretariatului. |
 | Calendarul telefonului nu mai primește orele | Adresa de abonare a fost regenerată; se adaugă din nou, din „Mai multe” → „Abonează-te în calendar”. |
 | Nu e clar dacă o activitate are loc săptămâna aceasta | Se citește blocul de dată (săptămâna și paritatea) și se atinge insigna activității. |
 | O activitate apare „în rezolvare” | Ora ei e încă în discuție între facultăți; se urmăresc bannerul și orarul în zilele următoare. |
@@ -777,19 +787,19 @@ Administratorul instalează, configurează și supraveghează platforma. Instala
 
 ### 8.1 Inițializarea instanței
 
-1. Înainte de inițializare, se configurează și se verifică domeniul de trimitere a emailurilor (§8.2), pentru că inițializarea trimite invitațiile primelor conturi.
+1. Înainte de inițializare, se configurează și se verifică domeniul de trimitere a emailurilor (§8.2), pentru că inițializarea trimite invitațiile primelor conturi, iar autentificarea trimite coduri și confirmări pe email.
 2. Se alege varianta de găzduire (cloud în UE sau infrastructura universității) și se instalează platforma din șablonul de instalare ([12](12-instalare-si-operare.md)).
 3. Se inițializează instituția (nume, siglă, fus orar), facultățile, primul administrator și primul cont de secretariat general.
 4. Se verifică starea serviciilor (bază de date, Redis, autentificare, email) în Sala mașinilor.
-5. La prima autentificare fără autentificare instituțională, administratorul își înrolează al doilea factor (cod QR scanat cu o aplicație de autentificare). De atunci, codul se cere la fiecare autentificare, iar acțiunile de administrare fără al doilea factor deschid dialogul de verificare.
+5. La prima autentificare, administratorul își înrolează al doilea factor, obligatoriu pentru rolul lui (cod QR scanat cu o aplicație de autentificare). De atunci, codul se cere la fiecare autentificare, iar acțiunile de administrare fără al doilea factor deschid dialogul de verificare.
 
-### 8.2 Autentificarea instituțională și emailul
+### 8.2 Autentificarea și emailul
 
-1. Se conectează furnizorul de identitate al universității (Microsoft Entra ID sau Google Workspace) la serviciul de autentificare.
+1. În Setări se stabilesc domeniile de email permise: cele ale personalului, pe care se trimit invitații, și cel al studenților, pe care studenții își creează singuri contul (la universitatea pilot, `rau.ro` și `stud.rau.ro`). Adresele din alte domenii nu pot crea conturi. Autentificarea unică (SSO) cu directorul universității (Microsoft Entra ID sau Google Workspace) se conectează doar dacă instituția are un astfel de director ([12](12-instalare-si-operare.md)).
 2. Se configurează domeniul de trimitere a emailurilor (de exemplu, o adresă `orar@` a universității) cu mecanismele de autentificare a expeditorului (SPF, DKIM, DMARC).
 3. Din Setări se trimite un email de test, la adresa proprie sau la una indicată; starea livrării apare în Sala mașinilor.
 
-În Setări se stabilesc și numele, sigla, fusul orar și limba implicită ale instituției, domeniile de email instituționale admise pentru invitații și regulile configurabile (de exemplu, dubla aprobare a forței majore).
+În Setări se stabilesc și numele, sigla, fusul orar și limba implicită ale instituției, domeniile de email permise (§8.2) și regulile configurabile (de exemplu, dubla aprobare a forței majore).
 
 ### 8.3 Utilizatorii și rolurile
 
@@ -802,11 +812,11 @@ Administratorul instalează, configurează și supraveghează platforma. Instala
 | Secretariat de facultate | o facultate | administratorul sau secretariatul general |
 | Decanat | o facultate | administratorul sau secretariatul general |
 | Profesor | propriul profil, la toate facultățile de afiliere | administratorul, secretariatul general sau secretariatul facultății (doar în propria facultate) |
-| Student | o grupă | administratorul sau secretariatul general |
+| Student | o grupă | automat, la crearea contului cu adresa de student; grupa o leagă secretariatul facultății |
 
 Pe ecranul Utilizatori:
 
-1. **Invitarea.** Pentru invitarea în bloc se pregătește un fișier CSV cu coloanele email, rol și facultate; se încarcă, se verifică previzualizarea (rândurile cu erori se corectează sau se exclud) și se confirmă. Dacă un email există deja, aplicația propune adăugarea rolului la contul existent. Invitațiile au o dată de expirare și cer un email dintr-un domeniu instituțional configurat.
+1. **Invitarea.** Invitațiile sunt pentru personal; studenții își creează singuri contul. Pentru invitarea în bloc se pregătește un fișier CSV cu coloanele email, rol și facultate; se încarcă, se verifică previzualizarea (rândurile cu erori se corectează sau se exclud) și se confirmă. Dacă un email există deja, aplicația propune adăugarea rolului la contul existent. Invitațiile au o dată de expirare și cer un email de pe un domeniu de personal configurat.
 2. **Rolurile.** Rolurile se atribuie și se retrag individual, cu efect imediat, inclusiv asupra conexiunilor în timp real deschise: „Rolul a fost retras. Conexiunile deschise ale utilizatorului au fost închise.” Nimeni nu își modifică propriile roluri, iar ultimul administrator activ nu poate fi suspendat sau dezactivat.
 3. **Plecarea unui utilizator.** Contul se dezactivează, nu se șterge: sesiunile se închid, iar istoricul acțiunilor rămâne în jurnalul de audit.
 4. **Cererile privind datele personale.** Pentru un cont dezactivat, la cererea responsabilului cu protecția datelor, administratorul are acțiunile „Exportă datele” (export pregătit în fundal) și „Anonimizează”, ambele cu referința cererii ca motiv obligatoriu și înregistrate în jurnalul de audit. Anonimizarea este definitivă.
@@ -830,6 +840,7 @@ Jurnalul de audit reține fiecare modificare de plasare, aprobare de forță maj
 | Situație | Ce se face |
 |----------|------------|
 | Un utilizator nu poate intra după invitație | Se verifică dacă s-a autentificat cu adresa invitată și dacă furnizorul de identitate marchează adresa ca verificată; la nevoie, se retrimite invitația. |
+| Un student nu își poate crea contul sau nu primește codul | Se verifică dacă folosește adresa de pe domeniul studenților, lista domeniilor din Setări și, în Sala mașinilor, erorile de email. |
 | Emailurile nu ajung | Se verifică în Sala mașinilor rata de erori și adresele respinse, apoi configurația domeniului de trimitere; notificările din aplicație funcționează independent de email. |
 | O generare stă blocată | Se repornește procesul de generare; generarea se reia automat, cu aceleași date. |
 | Coada de generare e plină în perioada de planificare | Se suplimentează temporar capacitatea de generare ([12](12-instalare-si-operare.md)) și se anunță secretariatul general. |

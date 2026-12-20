@@ -80,7 +80,7 @@ Interfața este proiectată pornind de la personaje: utilizatori fictivi, constr
 | Mihaela | Secretariat de facultate, primitoare de cuplaje | desktop | să afle din timp de cuplaje; orarul construit în jurul lor | podul cuplajelor: ancorările de confirmat și efectul lor asupra grupelor proprii |
 | Radu | Profesor la trei facultăți | laptop și telefon, de câteva ori pe lună; restul prin email și calendar | un singur orar; să nu fie programat în două locuri; să-și mute o oră fără zece emailuri | săptămâna lui, la toate facultățile; voturile care îl așteaptă; declararea unei absențe |
 | Ioana | Studentă la un master modular, cu contul în engleză | telefon | unde și când are ore; să afle imediat de o mutare | ziua de azi, cu săptămâna, paritatea și modulul; anunțurile de modificare |
-| Bogdan | Administrator IT | desktop | o instalare ușor de întreținut, login instituțional, fără surprize | starea serviciilor, a cozilor și a generărilor; utilizatorii și rolurile |
+| Bogdan | Administrator IT | desktop | o instalare ușor de întreținut, login cu emailul instituțional, fără surprize | starea serviciilor, a cozilor și a generărilor; utilizatorii și rolurile |
 | Decanatul | Conducerea facultății | desktop, ocazional | stadiul orarului facultății; orarul publicat; aprobarea forței majore, dacă instituția o cere | clădirea facultății în secțiune; discuțiile facultății, în citire și cu mesaje |
 
 ## 3. Harta ecranelor pe roluri
@@ -530,7 +530,7 @@ Blocul de dată pune în față ce face necesar un orar cu recurență neuniform
 
 **Ecranele comune** tuturor rolurilor:
 
-- **Autentificarea și invitația (T1)** — login instituțional; contul se creează la primul login, pe baza unei invitații.
+- **Autentificarea și invitația (T1)** — un singur buton, „Intră în GENESIS”, deschide fereastra de autentificare cu emailul instituțional: parolă sau cod de 6 cifre primit pe email, doar de pe domeniile permise ale instituției. Personalul își creează contul la primul login, pe baza unei invitații; studenții și-l creează singuri, cu adresa de student, și văd doar mesajul „Contul tău nu e încă legat de o grupă. Secretariatul facultății te adaugă la grupa ta.” până îi leagă secretariatul de grupă (ADR-0017). Butonul pentru SSO apare doar la instituțiile care îl activează.
 - **Notificările (T4)** — lista notificărilor grupate pe zi, cele care cer o decizie primele, cu legătura canonică și, unde e cazul, acțiunea; o acțiune de decizie din notificare deschide confirmarea ei, nu decide direct. Preferințele permit, pe fiecare tip, notificarea în aplicație, emailul imediat, rezumatul zilnic și notificarea push; tipurile obligatorii stabilite de instituție sunt blocate, cu explicația. Secțiunea „Dispozitive” a preferințelor activează notificările push pe dispozitivul curent și listează dispozitivele abonate, fiecare cu eticheta lui și „Elimină” (§5.2).
 - **Căutarea și exportul (T5, T6)** — căutarea globală și exportul orarului în PDF sau Excel, în limba aleasă, cu recurența vizibilă.
 - **Stările goale, erorile și pagina inexistentă (T8, T9).**

@@ -779,12 +779,12 @@ erDiagram
 
 | Tabel | Conținut |
 |-------|----------|
-| `institution` | Un singur rând: nume, siglă, fus orar, limbă implicită, domeniile de email instituționale, setări (de exemplu regulile de aprobare a forței majore). |
+| `institution` | Un singur rând: nume, siglă, fus orar, limbă implicită, setări: domeniile de email permise (`allowed_email_domains`) și, dintre ele, cele ale studenților (`student_email_domains`), apoi alte reguli (de exemplu regulile de aprobare a forței majore). |
 | `faculty` | Nume, cod scurt, culoare, clădirea principală. |
-| `app_user` | Identificatorul este cel din tokenul furnizorului de identitate; email, nume afișat, limbă, stare (`active`, `suspended`, `deactivated`). Rândul se creează la prima autentificare, dacă emailul verificat de furnizor corespunde unei invitații valide. |
-| `user_invitation` | Invitațiile trimise de aplicație, până la prima autentificare: emailul, rolurile acordate, cine a invitat, starea, termenul. |
+| `app_user` | Identificatorul este cel din tokenul furnizorului de identitate; email, nume afișat, limbă, stare (`active`, `suspended`, `deactivated`). Rândul se creează la prima autentificare, pe un email verificat de furnizor și dintr-un domeniu permis: pentru personal, dacă emailul corespunde unei invitații valide; pentru studenți, dacă emailul e pe domeniul studenților, cu rolul `student` și fără grupă până la legarea de către secretariat (ADR-0017). |
+| `user_invitation` | Invitațiile trimise personalului de aplicație, până la prima autentificare: emailul, rolurile acordate, cine a invitat, starea, termenul. |
 | `role_assignment` | Rolurile unui utilizator (`admin`, `general_secretariat`, `faculty_secretariat`, `dean_office`, `teacher`, `student`), fiecare cu domeniul lui opțional (facultate, program). Un utilizator poate avea mai multe roluri. |
-| `student_membership` | Grupa studentului, pentru „orarul meu”. |
+| `student_membership` | Grupa studentului, pentru „orarul meu”; o leagă secretariatul facultății, manual sau din importul grupelor, potrivind emailul. Un student fără rând aici nu vede niciun orar. |
 | `notification`, `notification_preference` | Notificările în aplicație și preferințele pe tip: în aplicație (da sau nu) și email (`immediate`, `digest`, `off`); tipurile obligatorii nu pot fi oprite. |
 | `email_outbox` | Outbox-ul tranzacțional al emailurilor: șablonul, destinatarul, datele, starea, încercările, identificatorul mesajului la furnizor. |
 | `action_token` | Tokenurile de unică folosință pentru acțiunile din email, cu un singur scop, termen și starea discuției la emitere; se stochează doar amprenta lor. |
