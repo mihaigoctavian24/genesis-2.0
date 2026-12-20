@@ -662,23 +662,23 @@ Conexiunile la PostgreSQL trec prin agregatorul de conexiuni al furnizorului doa
 
 ## 9. Stack-ul și versiunile
 
-Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după regula „ultimele versiuni stabile, cu suport pe termen lung unde există” (T-09, ADR-0010).
+Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după regula „ultimele versiuni stabile, cu suport pe termen lung unde există” (T-09, ADR-0010). Cele din tabel sunt versiunile exacte fixate în `global.json`, `Directory.Packages.props` și `web/package.json`; unde apare doar linia (`x.y`), pachetul nu e încă fixat în cod.
 
 | Strat | Tehnologie | Versiune | Notă |
 |-------|-----------|----------|------|
-| Frontend | Next.js | 16.4 | App Router, Turbopack |
-| | React | 19.3 | |
-| | TypeScript | 6.0 (compilator de referință); 7.0 (`tsgo`) ca verificare suplimentară în CI | ecosistemul de *lint* nu suportă încă TypeScript 7 |
-| | Tailwind CSS și shadcn/ui | 4.3 / CLI 4.x | |
-| | TanStack Query | 5.x | cache, actualizări optimiste |
+| Frontend | Next.js | 16.5.3 | App Router, Turbopack |
+| | React | 19.3.1 | |
+| | TypeScript | 6.0.3 (compilator de referință); 7.1.2 (`tsgo`) ca verificare suplimentară în CI | ecosistemul de *lint* nu suportă încă TypeScript 7 |
+| | Tailwind CSS și shadcn/ui | 4.3.5 / CLI 4.x | |
+| | TanStack Query | 5.108.9 | cache, actualizări optimiste |
 | | react-big-calendar | 1.20 | vederile cu date calendaristice |
 | | dnd-kit | `@dnd-kit/react` 0.x sau `@dnd-kit/core` 6.3 | grila editorului |
-| | next-intl | 4.x | română și engleză |
+| | next-intl | 4.17.4 | română și engleză |
 | | @microsoft/signalr | 10.0 | client de timp real |
-| | Serwist | ultima stabilă | *service worker*-ul PWA: cache-ul scheletului și al resurselor statice, primirea notificărilor push |
+| | Serwist | 9.6.0 | *service worker*-ul PWA: cache-ul scheletului și al resurselor statice, primirea notificărilor push |
 | | web-vitals | ultima stabilă | măsurarea LCP, INP și CLS în producție, trimisă prin OpenTelemetry |
 | Autentificare | Supabase Auth | cloud sau găzduit de universitate | chei JWT asimetrice, JWKS |
-| API | .NET și ASP.NET Core | 11.0 (STS), SDK 11.0.1xx | suport până pe 2028-11-14 |
+| API | .NET și ASP.NET Core | 11.0 (STS), SDK 11.0.100, pachete 11.0.1 | suport până pe 2028-11-14 |
 | | EF Core și Npgsql | 11.0 | |
 | | Hangfire și Hangfire.PostgreSql | 1.8.25 / 1.21 | |
 | | SignalR cu backplane Redis | 11.0 | |
@@ -687,8 +687,8 @@ Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după r
 | Date | PostgreSQL | 18.x găzduit de universitate sau versiunea oferită de Supabase | fără funcții exclusive versiunii 18 |
 | | Redis | 8.x | sau Valkey 8, compatibil |
 | Email | Resend și React Email | SDK .NET `Resend` 0.24 | șabloane exportate în HTML, randate cu Fluid |
-| Dezvoltare locală | Aspire | 17.x | orchestrează PostgreSQL, Redis, API, worker și aplicația web |
-| Teste | xUnit v3, Testcontainers, Playwright | 4.x / 4.16 / ultima | |
+| Dezvoltare locală | Aspire | 17.0.2 | orchestrează PostgreSQL, Redis, API, worker și aplicația web |
+| Teste | xUnit v3, Testcontainers, Playwright | 4.0.4 / 4.16 / ultima | |
 
 Platforma folosește .NET 11, o versiune cu suport scurt (STS) care se încheie pe 2028-11-14, adică la aceeași dată ca .NET 10 LTS; trecerea la .NET 12 LTS rămâne o opțiune ulterioară. Mediul de execuție al frontendului este Node.js 26 (LTS). Motorul (`Genesis.Scheduling`, `Genesis.Engine`) țintește `net11.0` fără dependențe de infrastructură.
 
@@ -808,7 +808,7 @@ Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor d
 
 **Context.** Cerința T-09 cere ultimele versiuni stabile. La data deciziei, suportul pentru .NET 8 se încheia în noiembrie 2026, iar Next.js 14 era cu două versiuni majore în urmă.
 
-**Decizie.** .NET, ASP.NET Core și EF Core 11.0 (STS, SDK 11.0.1xx fixat prin `global.json`); Next.js 16.5; React 19.3; Node.js 26 (LTS); TypeScript 6.0 ca compilator de referință și 7.0 (`typescript@7`) ca verificare suplimentară în CI; Tailwind CSS 4.3; PostgreSQL 18 la instalarea proprie, respectiv versiunea oferită de Supabase în cloud; Redis 8; Hangfire 1.8; Aspire 17 pentru dezvoltarea locală.
+**Decizie.** .NET, ASP.NET Core și EF Core 11.0 (STS, SDK 11.0.100 fixat prin `global.json`); Next.js 16.5.3; React 19.3.1; Node.js 26 (LTS); TypeScript 6.0.3 ca compilator de referință și 7.1.2 (`typescript@7`) ca verificare suplimentară în CI; Tailwind CSS 4.3.5; PostgreSQL 18 la instalarea proprie, respectiv versiunea oferită de Supabase în cloud; Redis 8; Hangfire 1.8; Aspire 17.0.2 pentru dezvoltarea locală.
 
 **Consecințe.** .NET 11 are suport de 24 de luni, până pe 2028-11-14, deci fereastra de suport acoperă lucrarea, pilotul și primul an de exploatare; trecerea la .NET 12 LTS rămâne o opțiune ulterioară. Motorul țintește `net11.0` fără dependențe de infrastructură și beneficiază de `Guid.CreateVersion7()`, de îmbunătățirile de performanță ale runtime-ului și de OpenAPI nativ. Next.js are un ritm alert de versiuni de securitate, deci politica de actualizare este parte din operare. Proiectul nu folosește funcții exclusive PostgreSQL 18.
 
