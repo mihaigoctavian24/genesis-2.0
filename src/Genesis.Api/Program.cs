@@ -1,4 +1,6 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
+using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Identity.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,18 +10,24 @@ if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
     builder.AddServiceDefaults();
 }
 
-builder.Services.AddProblemDetails();
+builder.Services.AddGenesisProblemDetails();
+builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
 
 var app = builder.Build();
 
+app.UseApiResponseHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapDefaultEndpoints();
 
-var v1 = app.MapGroup("/api/v1").RequireAuthorization();
+var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
 v1.MapIdentityEndpoints();
+v1.Map("/{**path}", () => Results.NotFound());
 
 app.Run();
 

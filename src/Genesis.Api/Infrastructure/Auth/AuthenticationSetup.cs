@@ -15,7 +15,13 @@ public static class AuthenticationSetup
     /// <summary>Registers JWT bearer validation against the configured issuer's JWKS.</summary>
     public static WebApplicationBuilder AddGenesisAuthentication(this WebApplicationBuilder builder)
     {
-        builder.Services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.SectionName);
+        var options = builder.Services.AddOptions<AuthOptions>().BindConfiguration(AuthOptions.SectionName);
+        if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
+        {
+            // The build-time OpenAPI generation starts the host without the installation's settings.
+            options.ValidateDataAnnotations().ValidateOnStart();
+        }
+
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddSingleton<IPostConfigureOptions<JwtBearerOptions>, ConfigureJwtBearer>();
