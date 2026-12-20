@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Genesis.Scheduling\Genesis.Scheduling.csproj" />
+    <ProjectReference Include="..\Genesis.Engine\Genesis.Engine.csproj" />
+    <ProjectReference Include="..\Genesis.Contracts\Genesis.Contracts.csproj" />
+    <ProjectReference Include="..\Genesis.ServiceDefaults\Genesis.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+</Project>

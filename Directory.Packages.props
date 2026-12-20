@@ -23,10 +23,16 @@
     <PackageVersion Include="Serilog.Sinks.OpenTelemetry" Version="4.3.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Transitive pins (advisory fixes)">
+    <!-- Pulled in by Microsoft.IdentityModel.Tokens at 10.0.2, which carries GHSA-jhxf-6qff-p2jg. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
+
   <ItemGroup Label="Aspire">
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.Redis" Version="17.0.2" />
+    <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
   </ItemGroup>
 

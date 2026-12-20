@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- Switched on where the OpenAPI document is generated at build time. -->
+    <OpenApiGenerateDocuments>false</OpenApiGenerateDocuments>
+    <!-- The module convention Genesis.Api.Modules.<Module>.Public is deliberate; "Public" is the module's published surface. -->
+    <NoWarn>$(NoWarn);CA1716</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Genesis.Contracts\Genesis.Contracts.csproj" />
+    <ProjectReference Include="..\Genesis.Scheduling\Genesis.Scheduling.csproj" />
+    <ProjectReference Include="..\Genesis.ServiceDefaults\Genesis.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>
