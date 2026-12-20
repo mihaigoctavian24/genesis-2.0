@@ -1,0 +1,3 @@
+P:System.Random.Shared;Use the run's seeded RNG (P05 §9.4, determinism)
+M:System.Random.#ctor;Use the run's seeded RNG (P05 §9.4, determinism)
+M:System.Random.#ctor(System.Int32);Use the run's seeded RNG (P05 §9.4, determinism)
