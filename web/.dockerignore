@@ -1,0 +1,7 @@
+node_modules
+.next
+.lighthouseci
+.env*
+!.env.example
+coverage
+*.md

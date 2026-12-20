@@ -1,5 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
+  <PropertyGroup>
+    <ContainerRepository>genesis-worker</ContainerRepository>
+    <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
+    <ContainerImageTags>latest</ContainerImageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ContainerPort Include="8081" Type="tcp" />
+    <ContainerLabel Include="org.opencontainers.image.source" Value="https://github.com/mihaigoctavian24/genesis-2.0" />
+    <ContainerLabel Include="org.opencontainers.image.licenses" Value="MIT" />
+  </ItemGroup>
+
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>

@@ -9,6 +9,19 @@
     <NoWarn>$(NoWarn);CA1716</NoWarn>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <ContainerRepository>genesis-api</ContainerRepository>
+    <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
+    <ContainerImageTags>latest</ContainerImageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ContainerPort Include="8080" Type="tcp" />
+    <ContainerEnvironmentVariable Include="ASPNETCORE_HTTP_PORTS" Value="8080" />
+    <ContainerLabel Include="org.opencontainers.image.source" Value="https://github.com/mihaigoctavian24/genesis-2.0" />
+    <ContainerLabel Include="org.opencontainers.image.licenses" Value="MIT" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Genesis.Contracts\Genesis.Contracts.csproj" />
     <ProjectReference Include="..\Genesis.Scheduling\Genesis.Scheduling.csproj" />
