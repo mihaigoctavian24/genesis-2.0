@@ -30,6 +30,7 @@ public static class AuthenticationSetup
         {
             // The build-time OpenAPI generation starts the host without the installation's settings.
             options.ValidateDataAnnotations().ValidateOnStart();
+            builder.Services.AddSingleton<IValidateOptions<AuthOptions>, AuthOptionsValidator>();
         }
 
         builder.Services.TryAddSingleton(TimeProvider.System);
