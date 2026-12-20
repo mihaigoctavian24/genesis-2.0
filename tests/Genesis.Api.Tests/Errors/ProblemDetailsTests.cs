@@ -22,6 +22,24 @@ public sealed class ProblemDetailsTests : IDisposable
     }
 
     [Fact]
+    public async Task UnknownApiPathWithoutATokenIsUnauthenticated()
+    {
+        var response = await _factory.Client(null).GetAsync("/api/v1/does-not-exist", TestContext.Current.CancellationToken);
+
+        await AssertProblem(response, HttpStatusCode.Unauthorized, "auth.unauthenticated");
+    }
+
+    [Fact]
+    public async Task WrongMethodOnAKnownPathReturnsMethodNotAllowed()
+    {
+        using var content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await Authenticated().PostAsync("/api/v1/me", content, TestContext.Current.CancellationToken);
+
+        await AssertProblem(response, HttpStatusCode.MethodNotAllowed, "request.rejected");
+    }
+
+    [Fact]
     public async Task UnhandledExceptionReturnsAGenericProblem()
     {
         var response = await Authenticated().GetAsync("/api/v1/__test/throw", TestContext.Current.CancellationToken);

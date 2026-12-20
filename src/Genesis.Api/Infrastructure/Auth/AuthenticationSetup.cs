@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -45,7 +46,10 @@ public static class AuthenticationSetup
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddSingleton<IPostConfigureOptions<JwtBearerOptions>, ConfigureJwtBearer>();
-        builder.Services.AddAuthorization();
+        // Deny by default: an endpoint (or an unmatched path) without explicit metadata requires an authenticated
+        // caller; the anonymous ones (health, development OpenAPI) opt out with AllowAnonymous.
+        builder.Services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         return builder;
     }
