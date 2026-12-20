@@ -1,3 +1,4 @@
+import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata } from "next";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -37,7 +38,9 @@ export default async function LocaleLayout({
   return (
     <html lang={locale} className={`${urbanist.variable} ${inter.variable} ${geistMono.variable}`}>
       <body className="font-ui">
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <SerwistProvider swUrl="/serwist/sw.js">
+          <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        </SerwistProvider>
       </body>
     </html>
   );
