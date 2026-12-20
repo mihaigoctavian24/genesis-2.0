@@ -1,9 +1,12 @@
 version: 2
+# A cooldown leaves new releases a few days in which supply-chain compromises are usually caught.
 updates:
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 5
     groups:
       nuget-minor-patch:
@@ -12,6 +15,8 @@ updates:
     directory: /web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 5
     groups:
       npm-minor-patch:
@@ -20,6 +25,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 5
     groups:
       actions-minor-patch:
@@ -28,7 +35,17 @@ updates:
     directory: /web
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 5
     open-pull-requests-limit: 5
     groups:
       docker-minor-patch:
         update-types: [minor, patch]
+  # The Redis and Caddy digests of the staging stack.
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 5
+    open-pull-requests-limit: 5

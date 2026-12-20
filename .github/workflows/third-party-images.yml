@@ -1,0 +1,47 @@
+name: third-party-images
+
+# Scans the third-party images the staging stack pins by digest (Redis, Caddy), which the image job does not
+# build and Dependabot only bumps. Runs weekly and whenever the compose file changes on main; it does not gate
+# deploys, so an upstream image without a fix yet shows up here as a red run instead of blocking releases.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  push:
+    branches: [main]
+    paths:
+      - deploy/compose/compose.staging.yml
+      - .github/workflows/third-party-images.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: scan (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [redis, caddy]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the pinned reference
+        id: ref
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          ref=$(grep -oE "image: ${IMAGE}:[^@ ]+@sha256:[0-9a-f]{64}" deploy/compose/compose.staging.yml | head -1 | cut -d' ' -f2)
+          [ -n "$ref" ] || { echo "no pinned ${IMAGE} image in the compose file" >&2; exit 1; }
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ steps.ref.outputs.ref }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
