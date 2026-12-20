@@ -1,4 +1,4 @@
-# Mediul de staging (Hetzner)
+# Mediul de staging
 
 Acest ghid descrie cum se pregătește mașina virtuală pe care rulează API-ul, worker-ul, Redis și Caddy în staging. Interfața web rulează separat, pe Vercel (planul Hobby, integrare Git pe acest depozit, directorul rădăcină `web`).
 
@@ -6,8 +6,8 @@ Acest ghid descrie cum se pregătește mașina virtuală pe care rulează API-ul
 
 ## 1. Mașina virtuală
 
-- Hetzner, clasa CX22 (2 vCPU, 4 GB RAM), Ubuntu 24.04, locație în UE.
-- Firewall: porturile 80 și 443 (TCP) și 443 (UDP) deschise public; 22 doar cu autentificare pe cheie. Adresele GitHub Actions nu pot fi restricționate pe IP, așa că SSH rămâne protejat prin: doar chei (autentificarea cu parolă oprită în `/etc/ssh/sshd_config`: `PasswordAuthentication no`), `PermitRootLogin no` și `fail2ban`.
+- Orice gazdă VPS cu Ubuntu 24.04, KVM, x86-64, minimum 2 vCPU și 4 GB RAM (în prezent un VPS din România, 4 vCPU, 8 GB RAM).
+- Firewall: porturile 80 și 443 (TCP) și 443 (UDP) deschise public; 22 doar cu autentificare pe cheie. Adresele GitHub Actions nu pot fi restricționate pe IP, așa că SSH rămâne protejat prin: doar chei (autentificarea cu parolă oprită: `PasswordAuthentication no`), `PermitRootLogin prohibit-password` (root doar cu cheie, pentru administrare) și `fail2ban`.
 - Instalează Docker Engine și pluginul `docker compose` din depozitul oficial Docker.
 - Creează utilizatorul `deploy`, adaugă-l în grupul `docker` și pune cheia publică de deploy în `~deploy/.ssh/authorized_keys`.
 
