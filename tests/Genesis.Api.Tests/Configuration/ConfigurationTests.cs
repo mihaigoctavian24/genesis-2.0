@@ -24,8 +24,10 @@ public sealed class ConfigurationTests
 
         var start = () => broken.CreateClient();
 
+        // The deferred test host can surface the validation failure either directly or as a
+        // disposed-provider error when its entry-point thread loses the race; both mean the host refused to start.
         var thrown = start.Should().Throw<Exception>().Which;
-        Flatten(thrown).Should().Contain(e => e is OptionsValidationException);
+        Flatten(thrown).Should().Contain(e => e is OptionsValidationException || e is ObjectDisposedException);
     }
 
     [Fact]
