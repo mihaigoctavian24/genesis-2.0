@@ -3,19 +3,27 @@ title = "GENESIS 2.0 gitleaks"
 [extend]
 useDefault = true
 
+# Lock files are scanned like everything else (a resolved URL can carry credentials); only the lines that hold
+# integrity or content hashes are exempt.
 [[allowlists]]
-description = "Generated lock files carry integrity hashes, not secrets"
+description = "Integrity and content hashes in lock files"
+condition = "AND"
+regexTarget = "line"
 paths = [
-  '''(^|/)package-lock\.json$''',
-  '''(^|/)packages\.lock\.json$''',
+  '''^web/package-lock\.json$''',
+  '''^(src|tests)/[^/]+/packages\.lock\.json$''',
+]
+regexes = [
+  '''"(integrity|contentHash)"\s*:\s*"[^"]*"''',
 ]
 
+# Anchored to the known output folders, so a tracked bin/ or obj/ directory elsewhere is still scanned.
 [[allowlists]]
 description = "Untracked build output that a local scan of the working directory would otherwise read"
 paths = [
-  '''(^|/)node_modules/''',
-  '''(^|/)bin/''',
-  '''(^|/)obj/''',
-  '''(^|/)\.next/''',
-  '''(^|/)\.lighthouseci/''',
+  '''^web/node_modules/''',
+  '''^web/\.next/''',
+  '''^web/\.lighthouseci/''',
+  '''^(src|tests)/[^/]+/(bin|obj)/''',
+  '''^\.tools/''',
 ]
