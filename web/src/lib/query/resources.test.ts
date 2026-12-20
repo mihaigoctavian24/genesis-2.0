@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { makeQueryClient } from "./client";
-import { staleTime } from "./resources";
+import { meQuery, staleTime } from "./resources";
 
 describe("staleTime registry", () => {
   it("holds positive finite millisecond values", () => {
@@ -17,5 +17,11 @@ describe("staleTime registry", () => {
 
   it("feeds the query client default", () => {
     expect(makeQueryClient().getDefaultOptions().queries?.staleTime).toBe(staleTime.default);
+  });
+
+  it("keys the current user query and uses its registered freshness", () => {
+    const options = meQuery();
+    expect(options.queryKey).toEqual(["me"]);
+    expect(options.staleTime).toBe(staleTime.me);
   });
 });
