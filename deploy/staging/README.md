@@ -1,0 +1,72 @@
+# Mediul de staging (Hetzner)
+
+Acest ghid descrie cum se pregătește mașina virtuală pe care rulează API-ul, worker-ul, Redis și Caddy în staging. Interfața web rulează separat, pe Vercel (planul Hobby, integrare Git pe acest depozit, directorul rădăcină `web`).
+
+În Faza 1 nu există domeniu propriu: API-ul este expus la `<ip-cu-cratime>.sslip.io` (de exemplu `203-0-113-10.sslip.io`), iar Caddy obține singur certificatul Let's Encrypt.
+
+## 1. Mașina virtuală
+
+- Hetzner, clasa CX22 (2 vCPU, 4 GB RAM), Ubuntu 24.04, locație în UE.
+- Firewall: porturile 80 și 443 (TCP) și 443 (UDP) deschise public; 22 doar cu autentificare pe cheie. Adresele GitHub Actions nu pot fi restricționate pe IP, așa că SSH rămâne protejat prin: doar chei (autentificarea cu parolă oprită în `/etc/ssh/sshd_config`: `PasswordAuthentication no`), `PermitRootLogin no` și `fail2ban`.
+- Instalează Docker Engine și pluginul `docker compose` din depozitul oficial Docker.
+- Creează utilizatorul `deploy`, adaugă-l în grupul `docker` și pune cheia publică de deploy în `~deploy/.ssh/authorized_keys`.
+
+```bash
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG docker deploy
+sudo install -d -o deploy -g deploy /opt/genesis/deploy
+```
+
+## 2. Cheia de deploy
+
+Generează pe calculatorul tău o pereche dedicată, fără frază secretă pentru CI:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/genesis-staging-deploy -C genesis-staging-deploy
+ssh-copy-id -i ~/.ssh/genesis-staging-deploy.pub deploy@<IP>
+```
+
+Cheia privată nu se lipește în conversații și nu se pune în depozit: se dă doar calea ei, iar la planul 13 este încărcată ca secret GitHub.
+
+## 3. Configurarea de pe VM
+
+Dosarul `deploy/` din depozit ajunge la `/opt/genesis/deploy` prin job-ul de deploy (rsync). Fișierul `.env.staging` există doar pe VM:
+
+```bash
+cd /opt/genesis/deploy/compose
+cp .env.staging.example .env.staging
+chmod 600 .env.staging
+openssl rand -hex 32   # valoarea pentru REDIS_PASSWORD
+```
+
+Completează în `.env.staging`:
+
+- `API_HOST` și `ACME_EMAIL` (adresa de e-mail a contului Let's Encrypt);
+- `Auth__Issuer` și `Auth__JwksUrl`, din adresele de Auth ale proiectului Supabase (adresa URL de Auth și adresa JWKS din consola proiectului); `Auth__Audience` rămâne `authenticated`;
+- `Cors__AllowedOrigins__0`: originea de producție de pe Vercel, fără caractere de înlocuire;
+- `REDIS_PASSWORD`.
+
+Cheia secretă Supabase nu se pune niciodată pe VM.
+
+## 4. Imaginile din GHCR
+
+Pachetele `genesis-api`, `genesis-worker` și `genesis-web` rămân private. VM-ul nu păstrează nicio credențială permanentă pentru registru. La fiecare deploy, job-ul `deploy-staging` (cu permisiunea `packages: read`) trimite prin SSH `GITHUB_TOKEN`-ul său de scurtă durată către `docker login ghcr.io --password-stdin`, rulează `deploy.sh` și apoi rulează întotdeauna `docker logout ghcr.io` (inclusiv la eșec). Un `docker pull` manual pe VM cere deci propriul tău `docker login ghcr.io` cu un PAT cu scopul `read:packages`, urmat de `docker logout`.
+
+Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semnat și scanat în CI.
+
+## 5. Valorile de predat pentru planul 13
+
+| Valoare | Ce este |
+| --- | --- |
+| `STAGING_HOST` | adresa IPv4 a VM-ului |
+| `STAGING_SSH_USER` | `deploy` |
+| calea cheii private de deploy | pe calculatorul tău (de exemplu `~/.ssh/genesis-staging-deploy`); o încarcă agentul ca secret |
+| `STAGING_SSH_KNOWN_HOSTS` | ieșirea `ssh-keyscan -t ed25519 <IP>` |
+| `API_HOST` | `<ip-cu-cratime>.sslip.io` |
+| `ACME_EMAIL` | adresa de e-mail pentru Let's Encrypt |
+
+Deployul se activează setând variabila de depozit `STAGING_ENABLED` la `true`; până atunci job-ul este sărit și rularea rămâne verde.
+
+## 6. Riscuri și evoluție
+
+Cheia de deploy dă drepturi Docker pe un VM de staging fără date de producție; dacă se pierde, se rotește. Planurile plătite (Vercel Pro, Supabase Pro) se iau înainte de Faza 17, nu în Faza 1.
