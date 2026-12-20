@@ -65,7 +65,8 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
             services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
                 .Configure(options => options.BackchannelHttpHandler = Jwks);
             services.AddOpenTelemetry().WithTracing(tracing => tracing.AddInMemoryExporter(Activities));
-            services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs));
+            // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
+            services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
             services.AddSingleton<IStartupFilter, TestEndpointsStartupFilter>();
             ConfigureTestServices(services);
         });

@@ -16,6 +16,7 @@ builder.AddGenesisAuthentication();
 
 var app = builder.Build();
 
+app.UseCorrelationId();
 app.UseApiResponseHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
