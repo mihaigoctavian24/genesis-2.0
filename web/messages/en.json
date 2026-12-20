@@ -1,0 +1,14 @@
+{
+  "Meta": {
+    "title": "GENESIS 2.0",
+    "description": "University timetable generation and management platform."
+  },
+  "Home": {
+    "heading": "GENESIS 2.0",
+    "lead": "University timetable generation and management platform."
+  },
+  "Offline": {
+    "title": "You are offline",
+    "body": "There is no internet connection. Try again once you are back online."
+  }
+}
