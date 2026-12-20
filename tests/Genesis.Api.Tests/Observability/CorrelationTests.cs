@@ -68,6 +68,24 @@ public sealed class CorrelationTests : IDisposable
         response.Headers.GetValues("X-Correlation-Id").Single().Should().NotBe("attacker-chosen-id").And.MatchRegex("^[0-9a-f]{32}$");
     }
 
+    [Fact]
+    public async Task InboundTraceparentDoesNotChooseTheTraceId()
+    {
+        const string clientTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        request.Headers.Add("traceparent", $"00-{clientTraceId}-00f067aa0ba902b7-01");
+        request.Headers.Add("tracestate", "vendor=attacker");
+        request.Headers.Add("baggage", "user=attacker");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", _factory.Issuer.CreateToken());
+
+        var response = await _factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+
+        var correlation = response.Headers.GetValues("X-Correlation-Id").Single();
+        correlation.Should().MatchRegex("^[0-9a-f]{32}$").And.NotBe(clientTraceId);
+        var activity = await WaitForActivity(correlation);
+        activity.ParentSpanId.Should().Be(default(ActivitySpanId));
+    }
+
     private async Task<Activity> WaitForActivity(string traceId)
     {
         for (var attempt = 0; attempt < 50; attempt++)
