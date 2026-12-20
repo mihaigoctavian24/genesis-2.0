@@ -40,12 +40,14 @@ Coada de joburi stă în PostgreSQL, nu în Redis: o repornire a lui Redis nu pi
 
 | Mediu | Scop | Topologie | Date |
 |-------|------|-----------|------|
-| Local | dezvoltare și depanare | .NET Aspire pornește PostgreSQL 18, Redis 8, `api`, `worker`, `web` și tabloul de bord Aspire (jurnale, trasări, metrici) dintr-o singură comandă | date sintetice și setul mic anonimizat |
+| Local | dezvoltare și depanare | Aspire 17 pornește PostgreSQL 18, Redis 8, `api`, `worker`, `web` și tabloul de bord Aspire (jurnale, trasări, metrici) dintr-o singură comandă (`aspire run`) | date sintetice și setul mic anonimizat |
 | CI | testele automate | runner-e găzduite, containere de test pentru PostgreSQL și Redis | seturile de test |
 | Preproducție (*staging*) | teste end-to-end, demonstrații, acceptanța cu secretariatele | varianta A la scară mică, cu proiect separat la furnizorul bazei de date | doar date anonimizate și utilizatori de test |
 | Performanță | verificarea țintelor N-01…N-03 și campania experimentală | mașină cu 8 vCPU dedicate, creată la cerere; PostgreSQL pe mașină separată | seturile de evaluare |
 | Pilot | pilotul „în umbră” cu facultățile pilot | topologia preproducției, într-o instalare separată | date reale, cu DPA semnat |
 | Producție | o instalare per universitate | varianta A sau B | datele reale ale tuturor facultăților |
+
+Până la pilot, preproducția rulează pe planuri gratuite: aplicația web pe Vercel, un proiect Supabase în UE și o singură mașină virtuală cu Docker Compose și Caddy pentru API, worker și Redis, cu imaginile din GHCR etichetate `sha-<commit>`. Planurile plătite se adoptă înainte de pilot. Secretele stau doar în variabile de mediu sau în depozitele de secrete ale platformelor, niciodată în repository; cheia secretă a furnizorului de autentificare nu se dă niciodată API-ului sau aplicației web.
 
 Pentru că pilotul primește date reale, el rulează într-o instalare proprie, ca preproducția să rămână doar cu date anonimizate. Preproducția diferă de producție doar prin dimensiune și prin date; orice diferență de configurație între ele (altă versiune de PostgreSQL, alt mod de conexiune, alt furnizor de email) este tratată ca defect de infrastructură, pentru că invalidează testele end-to-end.
 
@@ -141,7 +143,8 @@ Diferența reală dintre variante nu este costul infrastructurii, ci timpul de a
 
 - Linux pe 64 de biți, cu Docker Engine și pluginul Docker Compose v2, pe toate mașinile care rulează containere.
 - Pe mașina administratorului: `git`, clientul PostgreSQL (`psql`, `pg_dump`, `pg_restore`, versiunea 18), `curl`, `openssl` și acces SSH la mașini.
-- Versiunile stack-ului (.NET 10 LTS, ASP.NET Core 10, Next.js 16, PostgreSQL 18 în varianta B, Redis 8) sunt incluse în imagini; administratorul nu le instalează separat.
+- Versiunile stack-ului (.NET 11, ASP.NET Core 11, Next.js 16.5, PostgreSQL 18 în varianta B, Redis 8) sunt incluse în imagini; administratorul nu le instalează separat.
+- Pentru dezvoltare locală: SDK-ul .NET 11.0.1xx fixat prin `global.json`, Aspire CLI 17, Docker sau OrbStack, Node.js 26 și Supabase CLI (`supabase start`). Comanda `aspire run` pornește PostgreSQL, Redis, API-ul, workerul și aplicația web, cu tabloul de bord Aspire.
 - În varianta B: pgBackRest (inclus în compunerea bazei de date) și componentele de observabilitate.
 
 ### 5.2 Conturi și acorduri
@@ -385,10 +388,10 @@ Producția are o poartă manuală, pentru că momentul unui deploy contează în
 
 | Imagine | Bază | Conținut | Observații |
 |---------|------|----------|------------|
-| `genesis-api` | imaginea ASP.NET Core 10 minimală (fără *shell* și fără manager de pachete) | API-ul publicat în mod `Release`, șabloanele de email | utilizator neprivilegiat; sistem de fișiere doar pentru citire, cu `/tmp` în memorie; portul 8080 |
-| `genesis-worker` | imaginea runtime .NET 10 minimală | workerul, cu motorul și biblioteca de planificare | fără porturi expuse; perioadă de oprire de 120 s |
-| `genesis-web` | Node.js, varianta *slim*, cu ieșirea *standalone* a Next.js | aplicația web | doar în varianta B |
-| `genesis-migrator` | imaginea minimală de dependențe .NET 10 | pachetul autonom de migrații și scriptul schemei cozii de joburi | rulează ca job unic înainte de fiecare deploy |
+| `genesis-api` | imaginea ASP.NET Core 11 `noble-chiseled-extra` (fără *shell* și fără manager de pachete; include ICU și datele de fus orar necesare pentru limba română și `Europe/Bucharest`) | API-ul publicat în mod `Release`, șabloanele de email | utilizator neprivilegiat; sistem de fișiere doar pentru citire, cu `/tmp` în memorie; portul 8080 |
+| `genesis-worker` | imaginea runtime .NET 11 `noble-chiseled-extra` | workerul, cu motorul și biblioteca de planificare | fără porturi expuse; perioadă de oprire de 120 s |
+| `genesis-web` | Node.js 26 (`node:26-slim`), cu ieșirea *standalone* a Next.js | aplicația web | doar în varianta B |
+| `genesis-migrator` | imaginea minimală de dependențe .NET 11 | pachetul autonom de migrații și scriptul schemei cozii de joburi | rulează ca job unic înainte de fiecare deploy |
 
 Pipeline-ul atașează fiecărei imagini SBOM-ul (CycloneDX, pentru componentele .NET și npm) și atestarea provenienței, o semnează cu identitatea OIDC a fluxului de CI și o scanează înainte de publicare (vezi [Securitate](11-securitate.md#67-dependențele-și-lanțul-de-aprovizionare)).
 

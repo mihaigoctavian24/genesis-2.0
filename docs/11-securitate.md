@@ -453,6 +453,7 @@ Content-Security-Policy:
   img-src 'self' data: blob:;
   font-src 'self';
   worker-src 'self';
+  manifest-src 'self';
   connect-src 'self' https://api.{domeniu} wss://api.{domeniu} https://{proiect}.supabase.co;
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none';
   require-trusted-types-for 'script';
@@ -461,9 +462,9 @@ Content-Security-Policy:
   report-to csp
 ```
 
-Directiva `worker-src 'self'` permite înregistrarea *service worker*-ului aplicației instalabile (PWA), care altfel ar fi blocată de `script-src` bazat pe *nonce*; el este servit doar de pe originea aplicației. Excepția `style-src-attr 'unsafe-inline'` este necesară pentru atributele `style` folosite la transformările cardurilor în timpul tragerii (*drag and drop*) în editorul de orar; ea permite doar stiluri pe atribute, nu scripturi. Bibliotecile de interfață care injectează elemente `<style>` la rulare primesc *nonce*-ul cererii, ca `style-src` să nu trebuiască relaxat.
+Directivele `worker-src 'self'` și `manifest-src 'self'` sunt cerute explicit, pentru că `'strict-dynamic'` face ca `'self'` din `script-src` să fie ignorat. `worker-src 'self'` permite înregistrarea *service worker*-ului aplicației instalabile (PWA), care altfel ar fi blocată de `script-src` bazat pe *nonce*; el este servit doar de pe originea aplicației. Excepția `style-src-attr 'unsafe-inline'` este necesară pentru atributele `style` folosite la transformările cardurilor în timpul tragerii (*drag and drop*) în editorul de orar; ea permite doar stiluri pe atribute, nu scripturi. Bibliotecile de interfață care injectează elemente `<style>` la rulare primesc *nonce*-ul cererii, ca `style-src` să nu trebuiască relaxat.
 
-Politica se introduce în doi pași. Întâi rulează în modul de raportare (`Content-Security-Policy-Report-Only`), pe mediul de preproducție și în pilot, iar încălcările se colectează la un endpoint monitorizat. Ea devine obligatorie abia când rapoartele arată zero încălcări pe toate ecranele. Dacă *Trusted Types* nu poate fi impus fără a bloca aplicația, directiva respectivă rămâne în modul de raportare, riscul furtului de sesiune se reevaluează, iar varianta BFF (§3.4) devine implicită.
+Politica se introduce în doi pași, iar în prima versiune a platformei ea rulează exclusiv în modul de raportare, fără *nonce* injectat în randare, ca paginile să rămână prerandate; trecerea la modul obligatoriu se hotărăște în ADR-0016 (propus), înainte de primele ecrane reale. Întâi rulează în modul de raportare (`Content-Security-Policy-Report-Only`), pe mediul de preproducție și în pilot, iar încălcările se colectează la un endpoint monitorizat. Ea devine obligatorie abia când rapoartele arată zero încălcări pe toate ecranele. Dacă *Trusted Types* nu poate fi impus fără a bloca aplicația, directiva respectivă rămâne în modul de raportare, riscul furtului de sesiune se reevaluează, iar varianta BFF (§3.4) devine implicită.
 
 Celelalte antete ale aplicației web: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (și `no-referrer` pe pagina de acțiune și pe fluxurile ICS), `Permissions-Policy` care dezactivează camera, microfonul, geolocația și plățile, `Cross-Origin-Opener-Policy: same-origin`. API-ul trimite `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` pe toate răspunsurile autentificate și HSTS.
 

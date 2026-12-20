@@ -140,8 +140,8 @@ flowchart TB
     U["«person»<br/>Utilizatori<br/>SG, SF, decanat, profesori, studenți, administrator"]
     subgraph GEN["GENESIS 2.0"]
         WEB["«container»<br/>Aplicația web<br/>Next.js 16, React 19, TypeScript<br/>interfața pe roluri, editorul de orar"]
-        API["«container»<br/>API platformă<br/>ASP.NET Core 10, EF Core 10, SignalR<br/>monolit modular, singurul punct de scriere"]
-        WRK["«container»<br/>Worker de generare<br/>.NET 10 Worker Service<br/>algoritmul memetic, reparări mari"]
+        API["«container»<br/>API platformă<br/>ASP.NET Core 11, EF Core 11, SignalR<br/>monolit modular, singurul punct de scriere"]
+        WRK["«container»<br/>Worker de generare<br/>.NET 11 Worker Service<br/>algoritmul memetic, reparări mari"]
         PG[("«container»<br/>Baza de date<br/>PostgreSQL, schema genesis<br/>sursa de adevăr, registrul de angajamente")]
         Q[("«container»<br/>Coada de joburi<br/>Hangfire pe PostgreSQL<br/>generation, solver, default, notifications")]
         RD[("«container»<br/>Redis 8<br/>progres, anulare, backplane, cache")]
@@ -175,8 +175,8 @@ flowchart TB
 | Container | Tehnologie | Responsabilitate | Ce nu face |
 |-----------|------------|------------------|------------|
 | Aplicația web | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Serwist | interfața pe roluri, editorul de orar, ecranul de rulare, vederile calendaristice; bilingvă (română și engleză); instalabilă ca PWA, cu orarul propriu citit offline | nu are logică de business, nu ține secrete în afara sesiunii, nu citește direct baza de date |
-| API platformă | ASP.NET Core 10, EF Core 10 cu Npgsql, SignalR, Hangfire | toate citirile și scrierile; autorizarea; micro-solverul și raportul de prepublicare; publicarea; notificările (în aplicație, email, push); importul și exportul | nu rulează algoritmul genetic |
-| Worker de generare | .NET 10 Worker Service, Hangfire server | rulările algoritmului memetic și reparările mai grele decât un *what-if* sincron | nu servește cereri HTTP; nu scrie decât rezultatul rulării |
+| API platformă | ASP.NET Core 11, EF Core 11 cu Npgsql, SignalR, Hangfire | toate citirile și scrierile; autorizarea; micro-solverul și raportul de prepublicare; publicarea; notificările (în aplicație, email, push); importul și exportul | nu rulează algoritmul genetic |
+| Worker de generare | .NET 11 Worker Service, Hangfire server | rulările algoritmului memetic și reparările mai grele decât un *what-if* sincron | nu servește cereri HTTP; nu scrie decât rezultatul rulării |
 | Baza de date | PostgreSQL, schema `genesis` | sursa de adevăr; invarianții critici; registrul de angajamente | nu este expusă browserului |
 | Coada de joburi | Hangfire 1.8 cu stocare PostgreSQL, schema `hangfire` | joburile durabile ale API-ului și ale workerului | nu transportă date, doar identificatori |
 | Redis | Redis 8 (sau Valkey, compatibil) | canalele de progres, semnalele de anulare, *backplane*-ul SignalR, cache-ul de roluri și de interogări | nu ține nicio dată durabilă |
@@ -220,7 +220,7 @@ Paginile de citire sunt componente de server care cer datele de la API cu tokenu
 
 ### 5.2 API-ul platformei
 
-API-ul este un monolit modular ASP.NET Core 10, cu *minimal APIs* grupate pe module, EF Core 10 pentru persistență, SignalR pentru timp real, Hangfire pentru joburi, Serilog și OpenTelemetry pentru observabilitate, FluentValidation pentru validare, ClosedXML și PDFsharp/MigraDoc pentru import și export. Documentul OpenAPI este generat din cod.
+API-ul este un monolit modular ASP.NET Core 11, cu *minimal APIs* grupate pe module, EF Core 11 pentru persistență, SignalR pentru timp real, Hangfire pentru joburi, Serilog și OpenTelemetry pentru observabilitate, FluentValidation pentru validare, ClosedXML și PDFsharp/MigraDoc pentru import și export. Documentul OpenAPI este generat din cod.
 
 #### Modulele
 
@@ -351,7 +351,7 @@ flowchart TB
 
 ### 5.3 Workerul de generare
 
-Workerul este un .NET 10 Worker Service care găzduiește un server Hangfire pe cozile `generation` (rulările complete ale motorului) și `solver` (reparări locale mai grele decât un *what-if* sincron, propuneri în masă). El are o structură de conductă: adaptorul de joburi, încărcătorul de snapshot, motorul memetic, publicatorul de progres, observatorul de anulare și scriitorul de rezultat.
+Workerul este un .NET 11 Worker Service care găzduiește un server Hangfire pe cozile `generation` (rulările complete ale motorului) și `solver` (reparări locale mai grele decât un *what-if* sincron, propuneri în masă). El are o structură de conductă: adaptorul de joburi, încărcătorul de snapshot, motorul memetic, publicatorul de progres, observatorul de anulare și scriitorul de rezultat.
 
 - **Intrarea.** Workerul primește doar identificatorul rulării; citește snapshotul construit de API la pornire (JSON comprimat, cu o amprentă SHA-256 a conținutului, verificată înainte de start).
 - **Execuția.** Rulează algoritmul memetic descris în [Algoritmul](06-algoritmul.md): opt insule logice fixe, multiplexate pe firele disponibile, astfel încât rezultatul să nu depindă de numărul de nuclee (N-08).
@@ -402,7 +402,7 @@ flowchart TB
     class WEB,EML js
 ```
 
-Structura are un nucleu de calcul și o coroană de gazde. Regulile de stratificare sunt verificate automat, prin teste de arhitectură rulate în integrarea continuă la fiecare *pull request*:
+Structura are un nucleu de calcul și o coroană de gazde. Regulile de stratificare sunt verificate automat, prin teste de arhitectură (NetArchTest.eNhancedEdition, fork întreținut al NetArchTest) rulate în integrarea continuă la fiecare *pull request*:
 
 | ID | Regulă | Motiv |
 |----|--------|-------|
@@ -678,19 +678,19 @@ Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după r
 | | Serwist | ultima stabilă | *service worker*-ul PWA: cache-ul scheletului și al resurselor statice, primirea notificărilor push |
 | | web-vitals | ultima stabilă | măsurarea LCP, INP și CLS în producție, trimisă prin OpenTelemetry |
 | Autentificare | Supabase Auth | cloud sau găzduit de universitate | chei JWT asimetrice, JWKS |
-| API | .NET și ASP.NET Core | 10.0 LTS | suport până în noiembrie 2028 |
-| | EF Core și Npgsql | 10.0 | |
+| API | .NET și ASP.NET Core | 11.0 (STS), SDK 11.0.1xx | suport până pe 2028-11-14 |
+| | EF Core și Npgsql | 11.0 | |
 | | Hangfire și Hangfire.PostgreSql | 1.8.25 / 1.21 | |
-| | SignalR cu backplane Redis | 10.0 | |
+| | SignalR cu backplane Redis | 11.0 | |
 | | Web Push | protocol standard, chei VAPID | trimiterea notificărilor push; fără furnizor terț |
-| Worker | .NET 10 Worker Service | 10.0 | server Hangfire |
+| Worker | .NET 11 Worker Service | 11.0 | server Hangfire |
 | Date | PostgreSQL | 18.x găzduit de universitate sau versiunea oferită de Supabase | fără funcții exclusive versiunii 18 |
 | | Redis | 8.x | sau Valkey 8, compatibil |
 | Email | Resend și React Email | SDK .NET `Resend` 0.24 | șabloane exportate în HTML, randate cu Fluid |
-| Dezvoltare locală | Aspire | 13.x | orchestrează PostgreSQL, Redis, API, worker și aplicația web |
+| Dezvoltare locală | Aspire | 17.x | orchestrează PostgreSQL, Redis, API, worker și aplicația web |
 | Teste | xUnit v3, Testcontainers, Playwright | 4.x / 4.16 / ultima | |
 
-.NET 11 apare în noiembrie 2026 ca versiune cu suport scurt (STS); recomandarea este ca platforma să rămână pe .NET 10 LTS până la .NET 12 LTS, cu o trecere la .NET 11 doar dacă apare un motiv concret. Motorul (`Genesis.Scheduling`, `Genesis.Engine`) țintește `net10.0` fără dependențe de infrastructură.
+Platforma folosește .NET 11, o versiune cu suport scurt (STS) care se încheie pe 2028-11-14, adică la aceeași dată ca .NET 10 LTS; trecerea la .NET 12 LTS rămâne o opțiune ulterioară. Mediul de execuție al frontendului este Node.js 26 (LTS). Motorul (`Genesis.Scheduling`, `Genesis.Engine`) țintește `net11.0` fără dependențe de infrastructură.
 
 ## 10. Decizii de arhitectură
 
@@ -707,7 +707,7 @@ Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor d
 | 0007 | coada Hangfire pe PostgreSQL, Redis doar pentru date efemere | disponibilitate |
 | 0008 | SignalR cu evenimente subțiri | utilizabilitate, o singură cale de autorizare |
 | 0009 | cod în engleză, interfață în română și engleză | utilizabilitate, mentenabilitate |
-| 0010 | .NET 10 LTS, Next.js 16, fără funcții exclusive PostgreSQL 18 | mentenabilitate, portabilitate |
+| 0010 | .NET 11, Next.js 16.5, fără funcții exclusive PostgreSQL 18 | mentenabilitate, portabilitate |
 | 0011 | grilă proprie pentru editor, componentă de calendar pentru vederile cu date | utilizabilitate, performanță interactivă |
 | 0012 | șabloane de email exportate la build și randate în .NET | disponibilitate, simplitate operațională |
 | 0013 | algoritm memetic cu evaluare incrementală și insule | performanță, reproductibilitate, testabilitate |
@@ -788,7 +788,7 @@ Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor d
 
 **Context.** Platforma are nevoie de progresul în timp real al rulărilor, de prezența și modificările din editorul de orar, de actualizări în discuțiile de conflict și de notificări. Alternativele erau SignalR și canalul de timp real al Supabase.
 
-**Decizie.** SignalR (ASP.NET Core 10): un hub autentificat cu același JWT ca API-ul, grupuri autorizate de server, backplane Redis. Evenimentele sunt notificări subțiri; datele se recitesc prin REST.
+**Decizie.** SignalR (ASP.NET Core 11): un hub autentificat cu același JWT ca API-ul, grupuri autorizate de server, backplane Redis. Evenimentele sunt notificări subțiri; datele se recitesc prin REST.
 
 **Consecințe.** Autorizarea evenimentelor folosește aceleași reguli ca API-ul, fără să depindă de politicile din baza de date. Progresul generării, care nu există în baza de date, are un canal natural: worker → Redis → API → SignalR. Clientul `@microsoft/signalr` este matur și are reconectare automată.
 
@@ -808,11 +808,21 @@ Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor d
 
 **Context.** Cerința T-09 cere ultimele versiuni stabile. La data deciziei, suportul pentru .NET 8 se încheia în noiembrie 2026, iar Next.js 14 era cu două versiuni majore în urmă.
 
-**Decizie.** .NET, ASP.NET Core și EF Core 10.0 LTS; Next.js 16.4; React 19.3; TypeScript 6.0 ca compilator de referință și 7.0 ca verificare suplimentară în CI; Tailwind CSS 4.3; PostgreSQL 18 la instalarea proprie, respectiv versiunea oferită de Supabase în cloud; Redis 8; Hangfire 1.8; Aspire 13 pentru dezvoltarea locală.
+**Decizie.** .NET, ASP.NET Core și EF Core 11.0 (STS, SDK 11.0.1xx fixat prin `global.json`); Next.js 16.5; React 19.3; Node.js 26 (LTS); TypeScript 6.0 ca compilator de referință și 7.0 (`typescript@7`) ca verificare suplimentară în CI; Tailwind CSS 4.3; PostgreSQL 18 la instalarea proprie, respectiv versiunea oferită de Supabase în cloud; Redis 8; Hangfire 1.8; Aspire 17 pentru dezvoltarea locală.
 
-**Consecințe.** Platforma rămâne pe .NET 10 LTS și trece direct la .NET 12 LTS, cu excepția cazului în care .NET 11 aduce ceva necesar. Motorul țintește `net10.0` fără dependențe de infrastructură și beneficiază de `Guid.CreateVersion7()`, de îmbunătățirile de performanță ale runtime-ului și de OpenAPI nativ. Next.js are un ritm alert de versiuni de securitate, deci politica de actualizare este parte din operare. Proiectul nu folosește funcții exclusive PostgreSQL 18.
+**Consecințe.** .NET 11 are suport de 24 de luni, până pe 2028-11-14, deci fereastra de suport acoperă lucrarea, pilotul și primul an de exploatare; trecerea la .NET 12 LTS rămâne o opțiune ulterioară. Motorul țintește `net11.0` fără dependențe de infrastructură și beneficiază de `Guid.CreateVersion7()`, de îmbunătățirile de performanță ale runtime-ului și de OpenAPI nativ. Next.js are un ritm alert de versiuni de securitate, deci politica de actualizare este parte din operare. Proiectul nu folosește funcții exclusive PostgreSQL 18.
 
-**Alternative respinse.** *.NET 8 și Next.js 14*: suportul .NET 8 s-ar încheia înainte de livrare, iar Next.js 14 nu mai primește corecții, deci o migrare majoră ar fi fost forțată în timpul dezvoltării. *.NET 11 (STS)*: suport de doar 18 luni. *TypeScript 7 ca singur compilator*: ecosistemul nu îl suportă încă integral. *Doar PostgreSQL 18, cu funcțiile lui exclusive*: ar exclude varianta Supabase.
+**Alternative respinse.** *.NET 8 și Next.js 14*: suportul .NET 8 s-ar încheia înainte de livrare, iar Next.js 14 nu mai primește corecții, deci o migrare majoră ar fi fost forțată în timpul dezvoltării. *.NET 10 LTS*: aceeași dată de sfârșit a suportului, fără câștig, iar SDK-ul disponibil în mediul de dezvoltare este 11.0.100. *TypeScript 7 ca singur compilator*: ecosistemul nu îl suportă încă integral. *Doar PostgreSQL 18, cu funcțiile lui exclusive*: ar exclude varianta Supabase.
+
+### ADR-0016 · CSP compatibil cu Cache Components
+
+**Status.** Propus.
+
+**Context.** Politica de securitate a conținutului (CSP) bazată pe *nonce* obligă Next.js la randare dinamică, iar prerandarea parțială și Cache Components nu sunt compatibile cu ea. Interfața are nevoie de un înveliș prerandat pentru performanță și pentru citirea offline. În plus, cu `'strict-dynamic'`, sursa `'self'` este ignorată pentru scripturi, deci *service worker*-ul ar fi blocat fără o directivă `worker-src` explicită.
+
+**Decizie.** Prima versiune livrează politica ca `Content-Security-Policy-Report-Only`, cu directivele din forma țintă plus `worker-src 'self'` și `manifest-src 'self'`; rapoartele se colectează la un endpoint dedicat, iar *nonce*-ul nu se injectează în randare, deci paginile rămân prerandate. Înainte de trecerea la modul obligatoriu se alege între: *nonce* doar pe rutele dinamice cu un înveliș static pe hashuri, o politică bazată pe SRI și hashuri sau varianta BFF.
+
+**Consecințe.** Pe durata raportării, CSP-ul nu blochează nimic; trecerea la modul obligatoriu cere zero încălcări pe toate ecranele de preproducție, la primele ecrane reale.
 
 ### ADR-0011 · Editor pe grilă proprie; componentă de calendar pentru vederile cu date
 

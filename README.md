@@ -31,7 +31,7 @@ Documentația completă este în [`docs/`](docs/README.md):
 
 ## Tehnologii
 
-.NET 10 (ASP.NET Core, EF Core), PostgreSQL, Hangfire, SignalR, Redis · Next.js, React, TypeScript, Tailwind CSS · Supabase Auth · Resend.
+.NET 11 (ASP.NET Core, EF Core), PostgreSQL, Hangfire, SignalR, Redis · Next.js, React, TypeScript, Tailwind CSS · Supabase Auth · Resend.
 
 ## Licență
 

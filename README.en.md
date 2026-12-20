@@ -21,7 +21,7 @@ The full documentation, in Romanian, is in [`docs/`](docs/README.md). Start with
 
 ## Technologies
 
-.NET 10 (ASP.NET Core, EF Core), PostgreSQL, Hangfire, SignalR, Redis · Next.js, React, TypeScript, Tailwind CSS · Supabase Auth · Resend.
+.NET 11 (ASP.NET Core, EF Core), PostgreSQL, Hangfire, SignalR, Redis · Next.js, React, TypeScript, Tailwind CSS · Supabase Auth · Resend.
 
 ## License
 
