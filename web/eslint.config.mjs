@@ -28,11 +28,15 @@ export default defineConfig([
       "no-restricted-syntax": [
         "error",
         {
-          selector: "Property[key.name='staleTime']",
+          // Identifier and string keys; destructuring patterns (`const { staleTime } = x`) are reads, not declarations.
+          selector:
+            "Property:not(ObjectPattern > Property):matches([key.name='staleTime'], [key.value='staleTime'])",
           message: "staleTime is declared only in src/lib/query/resources.ts (ADR-0015)",
         },
         {
-          selector: "CallExpression[callee.name=/^use(Suspense)?Query$/] > ObjectExpression",
+          // Hooks and client methods that take inline query options instead of a factory from src/lib/query.
+          selector:
+            "CallExpression:matches([callee.name=/^use(Suspense)?(Infinite)?Quer(y|ies)$/], [callee.property.name=/^(prefetch|fetch|ensure)(Infinite)?Query(Data)?$|^setQueryDefaults$/]) > ObjectExpression",
           message: "use a query option factory from src/lib/query",
         },
       ],
