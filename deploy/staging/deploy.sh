@@ -36,7 +36,9 @@ compose_with() {
 # One line per expected service: "<service> <state> <health> <restarts>", exited containers included.
 service_states() {
   local env_file=$1 service id
-  for service in $(compose_with "$env_file" config --services); do
+  # Sorted: `config --services` does not keep one order between calls, and the stability check compares
+  # consecutive snapshots as strings.
+  for service in $(compose_with "$env_file" config --services | sort); do
     id=$(compose_with "$env_file" ps --all --quiet "$service" | head -1)
     if [ -z "$id" ]; then
       echo "$service missing - 0"
