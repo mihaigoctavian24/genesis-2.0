@@ -4,12 +4,42 @@ import type { components, paths } from "./schema";
 export type MeDto = components["schemas"]["MeDto"];
 export type GenesisProblem = components["schemas"]["GenesisProblem"];
 
-/** Thrown by query functions when the API answers with a problem document. */
+/** Thrown by query functions for every non-2xx answer, whatever its body. */
 export class ApiError extends Error {
-  constructor(readonly problem: GenesisProblem) {
+  constructor(
+    readonly problem: GenesisProblem,
+    readonly status: number = problem.status ?? 0,
+  ) {
     super(problem.title ?? problem.code);
     this.name = "ApiError";
   }
+
+  /**
+   * Builds the error from a failed response. The body is trusted as a problem only when it looks like one;
+   * otherwise (a proxy's HTML or text page, an empty body) a problem is synthesised from the HTTP status.
+   */
+  static from(response: Response, body: unknown): ApiError {
+    if (isProblem(body)) {
+      return new ApiError(body, response.status);
+    }
+    return new ApiError(
+      {
+        status: response.status,
+        title: response.statusText || `HTTP ${response.status}`,
+        code: "http.unexpected",
+        traceId: response.headers.get("X-Correlation-Id") ?? "",
+      },
+      response.status,
+    );
+  }
+}
+
+function isProblem(value: unknown): value is GenesisProblem {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.code === "string" && typeof candidate.traceId === "string";
 }
 
 export type AccessTokenSource = () => string | null | Promise<string | null>;

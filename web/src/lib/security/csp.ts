@@ -1,7 +1,6 @@
 export const CSP_HEADER = "Content-Security-Policy-Report-Only";
 
 export interface CspInput {
-  nonce: string;
   apiOrigin?: string | undefined;
   supabaseOrigin?: string | undefined;
 }
@@ -22,7 +21,14 @@ function websocketForm(origin: string): string {
   return origin.replace(/^https:/, "wss:").replace(/^http:/, "ws:");
 }
 
-export function buildCspReportOnly({ nonce, apiOrigin, supabaseOrigin }: CspInput): string {
+/**
+ * The Report-Only policy (D-13). It matches what the prerendered pages really load, so a report means a real
+ * deviation: a script, style, connection or frame from somewhere the app never uses. Inline scripts and styles
+ * are allowed because Next.js emits them in prerendered HTML and no nonce reaches rendering; covering them, and
+ * Trusted Types (Next.js itself writes to a sink), waits for the nonce/PPR decision (ADR-0016). `scripts/smoke-csp.mjs`
+ * keeps the policy at zero violations on the shipped pages.
+ */
+export function buildCspReportOnly({ apiOrigin, supabaseOrigin }: CspInput): string {
   const connect = ["'self'"];
   if (apiOrigin) {
     connect.push(apiOrigin, websocketForm(apiOrigin));
@@ -33,9 +39,8 @@ export function buildCspReportOnly({ nonce, apiOrigin, supabaseOrigin }: CspInpu
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
-    `style-src 'self' 'nonce-${nonce}'`,
-    "style-src-attr 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
@@ -45,9 +50,25 @@ export function buildCspReportOnly({ nonce, apiOrigin, supabaseOrigin }: CspInpu
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",
-    "require-trusted-types-for 'script'",
-    "trusted-types nextjs default 'allow-duplicates'",
-    "upgrade-insecure-requests",
+    // report-to for Chromium, report-uri for browsers without the Reporting API (Firefox).
+    "report-uri /csp-report",
     "report-to csp",
   ].join("; ");
+}
+
+/**
+ * The enforced policy, independent of the Report-Only one: framing is denied now, not at the Phase 6 CSP
+ * enforcement. `upgrade-insecure-requests` only has an effect when enforced, and only on HTTPS deployments
+ * (it would break plain-HTTP local and CI servers).
+ */
+export function buildEnforcedCsp({
+  upgradeInsecureRequests,
+}: {
+  upgradeInsecureRequests: boolean;
+}): string {
+  const directives = ["frame-ancestors 'none'"];
+  if (upgradeInsecureRequests) {
+    directives.push("upgrade-insecure-requests");
+  }
+  return directives.join("; ");
 }

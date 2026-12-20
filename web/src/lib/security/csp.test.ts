@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildCspReportOnly, CSP_HEADER, originOf } from "./csp";
+import { buildCspReportOnly, buildEnforcedCsp, CSP_HEADER, originOf } from "./csp";
 
 const input = {
-  nonce: "bm9uY2U=",
   apiOrigin: "https://api.example.test",
   supabaseOrigin: "https://auth.example.test",
 };
+
+const directive = (csp: string, name: string) =>
+  csp.split("; ").find((d) => d === name || d.startsWith(`${name} `));
 
 describe("buildCspReportOnly", () => {
   it("uses the Report-Only header name", () => {
@@ -18,20 +20,25 @@ describe("buildCspReportOnly", () => {
     expect(csp).toContain("manifest-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("upgrade-insecure-requests");
   });
 
-  it("embeds the nonce in script and style sources", () => {
+  it("matches the prerendered output: no nonce and no strict-dynamic, which would report every script", () => {
     const csp = buildCspReportOnly(input);
-    expect(csp).toContain("script-src 'self' 'nonce-bm9uY2U=' 'strict-dynamic'");
-    expect(csp).toContain("style-src 'self' 'nonce-bm9uY2U='");
+    expect(directive(csp, "script-src")).toBe("script-src 'self' 'unsafe-inline'");
+    expect(directive(csp, "style-src")).toBe("style-src 'self' 'unsafe-inline'");
+    expect(csp).not.toContain("nonce-");
+    expect(csp).not.toContain("strict-dynamic");
+  });
+
+  it("drops directives that do nothing in Report-Only and reports to both endpoints", () => {
+    const csp = buildCspReportOnly(input);
+    expect(csp).not.toContain("upgrade-insecure-requests");
+    expect(directive(csp, "report-uri")).toBe("report-uri /csp-report");
+    expect(directive(csp, "report-to")).toBe("report-to csp");
   });
 
   it("allows the API, its websocket form and Supabase in connect-src", () => {
-    const connect = buildCspReportOnly(input)
-      .split("; ")
-      .find((directive) => directive.startsWith("connect-src"));
-    expect(connect).toBe(
+    expect(directive(buildCspReportOnly(input), "connect-src")).toBe(
       "connect-src 'self' https://api.example.test wss://api.example.test https://auth.example.test",
     );
   });
@@ -41,10 +48,19 @@ describe("buildCspReportOnly", () => {
   });
 
   it("adds no origin when the environment is unset", () => {
-    const connect = buildCspReportOnly({ nonce: "n" })
-      .split("; ")
-      .find((directive) => directive.startsWith("connect-src"));
-    expect(connect).toBe("connect-src 'self'");
+    expect(directive(buildCspReportOnly({}), "connect-src")).toBe("connect-src 'self'");
+  });
+});
+
+describe("buildEnforcedCsp", () => {
+  it("denies framing", () => {
+    expect(buildEnforcedCsp({ upgradeInsecureRequests: false })).toBe("frame-ancestors 'none'");
+  });
+
+  it("upgrades insecure requests only when asked", () => {
+    expect(buildEnforcedCsp({ upgradeInsecureRequests: true })).toBe(
+      "frame-ancestors 'none'; upgrade-insecure-requests",
+    );
   });
 });
 

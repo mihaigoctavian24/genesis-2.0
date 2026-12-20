@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createApiClient, type GenesisProblem } from "./client";
+import { ApiError, createApiClient, type GenesisProblem } from "./client";
 
 const baseUrl = "https://api.test";
 const meId = "2f6c0a0e-0000-4000-8000-000000000001";
@@ -53,5 +53,49 @@ describe("createApiClient", () => {
     expect(data).toBeUndefined();
     expect(error?.code).toBe("auth.unauthorized");
     expect(error?.traceId).toBe(problem.traceId);
+  });
+});
+
+describe("ApiError.from", () => {
+  it("keeps a problem body as the typed problem", () => {
+    const problem: GenesisProblem = { status: 401, code: "auth.unauthenticated", traceId: "abc" };
+
+    const error = ApiError.from(new Response(null, { status: 401 }), problem);
+
+    expect(error.problem).toEqual(problem);
+    expect(error.status).toBe(401);
+  });
+
+  it("synthesises a problem from the status for a non-JSON body", async () => {
+    const { fetch } = fakeFetch(
+      () =>
+        new Response("<html>502 Bad Gateway</html>", {
+          status: 502,
+          statusText: "Bad Gateway",
+          headers: { "content-type": "text/html" },
+        }),
+    );
+    const client = createApiClient({ baseUrl, getAccessToken: () => null, fetch });
+
+    const { error, response } = await client.GET("/api/v1/me");
+    const apiError = ApiError.from(response, error);
+
+    expect(apiError.status).toBe(502);
+    expect(apiError.problem.code).toBe("http.unexpected");
+    expect(apiError.message).toBe("Bad Gateway");
+  });
+
+  it("synthesises a problem for an empty body", async () => {
+    const { fetch } = fakeFetch(
+      () => new Response(null, { status: 503, headers: { "content-length": "0" } }),
+    );
+    const client = createApiClient({ baseUrl, getAccessToken: () => null, fetch });
+
+    const { error, response } = await client.GET("/api/v1/me");
+    const apiError = ApiError.from(response, error);
+
+    expect(apiError.status).toBe(503);
+    expect(apiError.problem.code).toBe("http.unexpected");
+    expect(apiError.message).toBe("HTTP 503");
   });
 });

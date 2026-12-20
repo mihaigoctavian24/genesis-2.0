@@ -15,9 +15,10 @@ export function meQuery() {
   return queryOptions({
     queryKey: ["me"],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/me");
-      if (error) {
-        throw new ApiError(error);
+      const { data, error, response } = await api.GET("/api/v1/me");
+      // `error` is a string for non-JSON bodies and undefined for empty ones, so the status decides.
+      if (!response.ok || data === undefined) {
+        throw ApiError.from(response, error);
       }
       return data;
     },

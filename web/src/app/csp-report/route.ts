@@ -1,5 +1,16 @@
+import {
+  clientKey,
+  createRateLimiter,
+  readCappedBody,
+  sanitizeReportedUrl,
+} from "@/lib/security/csp-report";
+
 const MAX_BODY_BYTES = 64 * 1024;
+const MAX_ENTRIES = 10;
 const ACCEPTED_TYPES = ["application/reports+json", "application/csp-report"];
+
+// Per function instance: at most 10 reports a minute per address and 300 overall.
+const allow = createRateLimiter({ perKey: 10, total: 300, windowMs: 60_000, maxKeys: 1_000 });
 
 interface CspFields {
   blockedUri: string | undefined;
@@ -15,9 +26,12 @@ function readFields(entry: unknown): CspFields {
   const record = (entry ?? {}) as Record<string, unknown>;
   const body = (record["csp-report"] ?? record["body"] ?? record) as Record<string, unknown>;
   return {
-    blockedUri: text(body["blocked-uri"] ?? body["blockedURL"]),
-    effectiveDirective: text(body["effective-directive"] ?? body["effectiveDirective"]),
-    documentUrl: text(body["document-uri"] ?? body["documentURL"]),
+    blockedUri: sanitizeReportedUrl(text(body["blocked-uri"] ?? body["blockedURL"])),
+    effectiveDirective: text(body["effective-directive"] ?? body["effectiveDirective"])?.slice(
+      0,
+      64,
+    ),
+    documentUrl: sanitizeReportedUrl(text(body["document-uri"] ?? body["documentURL"])),
   };
 }
 
@@ -32,20 +46,25 @@ export async function POST(request: Request) {
     return new Response(null, { status: 413 });
   }
 
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
+  if (!allow(clientKey(request.headers))) {
+    return new Response(null, { status: 429 });
+  }
+
+  // The declared length is advisory (chunked bodies have none), so the stream itself is capped.
+  const body = await readCappedBody(request.body, MAX_BODY_BYTES);
+  if (!body.ok) {
     return new Response(null, { status: 413 });
   }
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(body.text);
   } catch {
     return new Response(null, { status: 204 });
   }
 
   const entries: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
-  for (const entry of entries.slice(0, 20)) {
+  for (const entry of entries.slice(0, MAX_ENTRIES)) {
     console.warn(JSON.stringify({ type: "csp-violation", ...readFields(entry) }));
   }
   return new Response(null, { status: 204 });

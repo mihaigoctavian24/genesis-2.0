@@ -5,9 +5,10 @@ namespace Genesis.Api.Infrastructure.Http;
 
 /// <summary>
 /// Exposes the W3C trace id of the request as <c>X-Correlation-Id</c>, so a response, its problem body and
-/// its log records share one id. The W3C <c>traceparent</c> header is the propagation mechanism; an inbound
-/// <c>X-Correlation-Id</c> is never used as the trace id and only appears in logs as <c>ClientCorrelationId</c>
-/// after it passes a length and character check. Request headers (Authorization included) are never logged.
+/// its log records share one id. The trace id is never client-controlled: an inbound <c>traceparent</c> is ignored
+/// (see <see cref="UntrustedTraceContext"/>, and Caddy strips it at the edge), and an inbound <c>X-Correlation-Id</c>
+/// only appears in logs as <c>ClientCorrelationId</c> after it passes a length and character check.
+/// Request headers (Authorization included) are never logged.
 /// </summary>
 internal sealed class CorrelationIdMiddleware(RequestDelegate next)
 {

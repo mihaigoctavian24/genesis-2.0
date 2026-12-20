@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpenTelemetry.Metrics;
@@ -43,17 +44,32 @@ public static class ServiceDefaultsExtensions
         return builder;
     }
 
-    /// <summary>Maps <c>/health/live</c> and <c>/health/ready</c>; both are anonymous in every environment.</summary>
+    /// <summary>
+    /// Maps <c>/health/live</c> (process only) and <c>/health/ready</c> (every check); both are anonymous in every
+    /// environment and are reachable from the internet, so they answer with the overall status word only: no
+    /// component names, descriptions or exceptions.
+    /// </summary>
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {
             Predicate = registration => registration.Tags.Contains(LiveTag),
+            ResponseWriter = WriteStatusOnly,
         }).AllowAnonymous();
 
-        app.MapHealthChecks("/health/ready").AllowAnonymous();
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions
+        {
+            ResponseWriter = WriteStatusOnly,
+        }).AllowAnonymous();
 
         return app;
+    }
+
+    private static Task WriteStatusOnly(HttpContext context, HealthReport report)
+    {
+        context.Response.ContentType = "text/plain";
+        context.Response.Headers.CacheControl = "no-store";
+        return context.Response.WriteAsync(report.Status.ToString());
     }
 
     private static string? OtlpEndpoint<TBuilder>(this TBuilder builder)
@@ -76,12 +92,15 @@ public static class ServiceDefaultsExtensions
                 .ReadFrom.Configuration(builder.Configuration)
                 .Enrich.FromLogContext();
 
+            // The console stays on even with a collector: `docker logs` keeps working and nothing is lost while it is down.
+            logger.WriteTo.Console(new RenderedCompactJsonFormatter());
             if (endpoint is null)
             {
-                logger.WriteTo.Console(new RenderedCompactJsonFormatter());
                 return;
             }
 
+            // The sink also reads OTEL_EXPORTER_OTLP_HEADERS and appends /v1/logs for http/protobuf itself
+            // (checked against Serilog.Sinks.OpenTelemetry 4.3.1).
             logger.WriteTo.OpenTelemetry(options =>
             {
                 options.Endpoint = endpoint;

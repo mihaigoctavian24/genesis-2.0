@@ -11,6 +11,7 @@ if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
     builder.AddServiceDefaults();
 }
 
+builder.IgnoreInboundTraceContext();
 builder.Services.AddGenesisProblemDetails();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
@@ -38,7 +39,9 @@ if (app.Environment.IsDevelopment())
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
 v1.MapIdentityEndpoints();
-v1.Map("/{**path}", () => Results.NotFound());
+
+// No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems
+// (UseStatusCodePages); the fallback authorization policy still answers 401 to anonymous callers first.
 
 app.Run();
 

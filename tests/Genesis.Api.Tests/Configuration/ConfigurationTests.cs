@@ -1,33 +1,73 @@
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Tests.Infrastructure;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Genesis.Api.Tests.Configuration;
 
+/// <summary>Settings are validated by the startup validator, so a bad value refuses the start instead of failing requests.</summary>
 public sealed class ConfigurationTests
 {
-    public static TheoryData<string, string> InvalidSettings() => new()
+    private static readonly Dictionary<string, string?> ValidSettings = new()
     {
-        { "Auth:Issuer", "" },
-        { "Auth:JwksUrl", "not-a-url" },
-        { "Auth:Audience", "" },
+        ["Auth:Issuer"] = TestIssuer.DefaultIssuer,
+        ["Auth:JwksUrl"] = $"{TestIssuer.DefaultIssuer}/.well-known/jwks.json",
+        ["Auth:Audience"] = TestIssuer.DefaultAudience,
+        ["Cors:AllowedOrigins:0"] = "https://web.test",
+    };
+
+    public static TheoryData<string, string, string> InvalidSettings() => new()
+    {
+        { "Auth:Issuer", "", "Issuer" },
+        { "Auth:JwksUrl", "not-a-url", "JwksUrl" },
+        { "Auth:Audience", "", "Audience" },
+        { "Auth:JwksUrl", "http://idp.test/.well-known/jwks.json", "JwksUrl must be an https://" },
+        { "Auth:Issuer", "http://idp.test/auth/v1", "Issuer must be an https://" },
+        { "Cors:AllowedOrigins:0", "ftp://web.test", "ftp://web.test" },
+        { "Cors:AllowedOrigins:0", "http://web.test", "http://web.test" },
+        { "Cors:AllowedOrigins:0", "https://web.test?x=1", "https://web.test?x=1" },
+        { "Cors:AllowedOrigins:0", "https://web.test/app", "https://web.test/app" },
+        { "Cors:AllowedOrigins:0", "https://*.web.test", "https://*.web.test" },
     };
 
     [Theory]
     [MemberData(nameof(InvalidSettings))]
-    public void HostRefusesToStartWithInvalidAuthSettings(string key, string value)
+    public async Task StartupValidationRejectsTheInvalidSetting(string key, string value, string expectedInFailure)
     {
-        using var factory = new GenesisApiFactory();
-        using var broken = factory.WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value })));
+        await using var services = BuildServices("Testing", new() { [key] = value });
 
-        var start = () => broken.CreateClient();
+        Func<Task> validate = () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
 
-        // The deferred test host can surface the validation failure either directly or as a
-        // disposed-provider error when its entry-point thread loses the race; both mean the host refused to start.
-        var thrown = start.Should().Throw<Exception>().Which;
-        Flatten(thrown).Should().Contain(e => e is OptionsValidationException || e is ObjectDisposedException);
+        (await validate.Should().ThrowAsync<OptionsValidationException>())
+            .Which.Failures.Should().Contain(failure => failure.Contains(expectedInFailure, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task StartupValidationAcceptsValidSettings()
+    {
+        await using var services = BuildServices("Testing", []);
+
+        Func<Task> validate = () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+
+        await validate.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task DevelopmentAcceptsPlainHttpForLocalServices()
+    {
+        await using var services = BuildServices("Development", new()
+        {
+            ["Auth:Issuer"] = "http://127.0.0.1:54321/auth/v1",
+            ["Auth:JwksUrl"] = "http://127.0.0.1:54321/auth/v1/.well-known/jwks.json",
+            ["Cors:AllowedOrigins:0"] = "http://localhost:3000",
+        });
+
+        Func<Task> validate = () => services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current.CancellationToken);
+
+        await validate.Should().NotThrowAsync();
     }
 
     [Fact]
@@ -40,15 +80,13 @@ public sealed class ConfigurationTests
         start.Should().NotThrow();
     }
 
-    private static IEnumerable<Exception> Flatten(Exception exception)
+    private static ServiceProvider BuildServices(string environment, Dictionary<string, string?> overrides)
     {
-        for (var current = exception; current is not null; current = current.InnerException!)
-        {
-            yield return current;
-            if (current.InnerException is null)
-            {
-                yield break;
-            }
-        }
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = environment });
+        builder.Configuration.Sources.Clear();
+        builder.Configuration.AddInMemoryCollection(ValidSettings).AddInMemoryCollection(overrides);
+        builder.AddGenesisCors();
+        builder.AddGenesisAuthentication();
+        return builder.Services.BuildServiceProvider();
     }
 }

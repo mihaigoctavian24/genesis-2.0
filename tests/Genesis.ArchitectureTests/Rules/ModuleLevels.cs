@@ -42,15 +42,19 @@ internal static class ModuleLevels
         && Levels.TryGetValue(to, out var toLevel)
         && (toLevel < fromLevel || AllowedSameLevelEdges.Contains(from + ">" + to));
 
-    /// <summary>True when <paramref name="targetNamespace"/> is the Public namespace of module <paramref name="to"/> or below it.</summary>
-    public static bool IsPublic(string to, string targetNamespace)
+    /// <summary>
+    /// True when <paramref name="targetNamespace"/> is exactly <c>{modulesRoot}.{to}.Public</c> or below it; a
+    /// look-alike nested elsewhere (<c>...Spaces.Domain.Spaces.Public</c>) is not Public.
+    /// </summary>
+    public static bool IsPublic(string modulesRoot, string to, string targetNamespace)
     {
         ArgumentNullException.ThrowIfNull(targetNamespace);
-        return targetNamespace.EndsWith("." + to + ".Public", StringComparison.Ordinal)
-            || targetNamespace.Contains("." + to + ".Public.", StringComparison.Ordinal);
+        var published = $"{modulesRoot}.{to}.Public";
+        return targetNamespace == published
+            || targetNamespace.StartsWith(published + ".", StringComparison.Ordinal);
     }
 
     /// <summary>Decision of the boundary rule for one dependency.</summary>
-    public static bool IsAllowed(string from, string to, string targetNamespace) =>
-        MayCall(from, to) && IsPublic(to, targetNamespace);
+    public static bool IsAllowed(string modulesRoot, string from, string to, string targetNamespace) =>
+        MayCall(from, to) && IsPublic(modulesRoot, to, targetNamespace);
 }

@@ -30,6 +30,32 @@ public sealed class JwtValidationTests : IDisposable
     }
 
     [Fact]
+    public async Task TamperedTokenIsRejectedOnlyBecauseOfItsSignature()
+    {
+        var original = _factory.Issuer.CreateToken();
+        var tampered = TestIssuer.Tamper(original);
+
+        // Control: the untampered token is accepted, and the tampered one still carries a UUID subject.
+        (await _factory.Client(original).GetAsync(MePath, TestContext.Current.CancellationToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        var tamperedSubject = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(tampered).Subject;
+        Guid.TryParse(tamperedSubject, out _).Should().BeTrue();
+        tamperedSubject.Should().NotBe(new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(original).Subject);
+
+        await AssertUnauthenticated(await _factory.Client(tampered).GetAsync(MePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task NonAnonymousSessionIsAccepted()
+    {
+        var token = _factory.Issuer.CreateToken(extraClaims: new Dictionary<string, object> { ["is_anonymous"] = false });
+
+        var response = await _factory.Client(token).GetAsync(MePath, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task TokenExpiredWithinTheClockSkewIsAccepted()
     {
         var token = _factory.Issuer.CreateToken(expiresIn: TimeSpan.FromSeconds(-20));
@@ -50,6 +76,7 @@ public sealed class JwtValidationTests : IDisposable
         "alg-none",
         "no-kid",
         "non-uuid-sub",
+        "anonymous",
         "no-token",
     ];
 
@@ -69,6 +96,7 @@ public sealed class JwtValidationTests : IDisposable
             "alg-none" => issuer.CreateNoneToken(),
             "no-kid" => issuer.CreateToken(omitKid: true),
             "non-uuid-sub" => issuer.CreateToken(subject: "not-a-uuid"),
+            "anonymous" => issuer.CreateToken(extraClaims: new Dictionary<string, object> { ["is_anonymous"] = true }),
             _ => null,
         };
 
@@ -116,13 +144,15 @@ public sealed class JwtValidationTests : IDisposable
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
-        _factory.Jwks.RequestCount.Should().BeLessThanOrEqualTo(2);
+        // The initial load plus exactly one rate-limited reload for the unknown kids.
+        _factory.Jwks.RequestCount.Should().Be(2);
     }
 
     private static async Task AssertUnauthenticated(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         problem.GetProperty("code").GetString().Should().Be("auth.unauthenticated");
         problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();

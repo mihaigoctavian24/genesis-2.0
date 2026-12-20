@@ -65,16 +65,21 @@ public sealed class OpenApiDocumentTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var served = JsonNode.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken))!;
-        served["paths"]!["/api/v1/me"]!["get"]!["operationId"]!.GetValue<string>().Should().Be("getMe");
+
+        // The runtime document must match the build-time contract, apart from the server list the host adds.
+        served.AsObject().Remove("servers");
+        var contract = Document.DeepClone().AsObject();
+        contract.Remove("servers");
+        JsonNode.DeepEquals(served, contract).Should().BeTrue("the served document must equal contracts/openapi.json");
     }
 
     [Fact]
     public async Task OutsideDevelopmentTheDocumentIsNotServed()
     {
         using var factory = new GenesisApiFactory();
-        var response = await factory.CreateClient().GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        var response = await factory.Client(factory.Issuer.CreateToken()).GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().NotBe(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     private static string ContractPath()
@@ -92,6 +97,8 @@ public sealed class OpenApiDocumentTests
 
     private sealed class DevelopmentFactory : GenesisApiFactory
     {
+        protected override bool IncludeTestEndpoints => false;
+
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             base.ConfigureWebHost(builder);

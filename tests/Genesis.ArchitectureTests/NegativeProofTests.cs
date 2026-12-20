@@ -16,6 +16,17 @@ public class NegativeProofTests
     }
 
     [Fact]
+    public void InfrastructureRuleSeesAnAssemblyWhoseTypesUseAForeignNamespace()
+    {
+        // Genesis.ServiceDefaults declares its types in Microsoft.Extensions.Hosting, invisible to a namespace check.
+        var api = typeof(Genesis.Api.Modules.Identity.Public.IdentityModule).Assembly;
+
+        var failing = InfrastructureFreeRule.Check(api, banInfrastructure: false, "Genesis.Api", "Genesis.Contracts", "Genesis.Scheduling");
+
+        failing.Should().Contain("assembly reference Genesis.ServiceDefaults");
+    }
+
+    [Fact]
     public void PackageGraphRuleReportsAspNetCoreFrameworkReferenceOfFixtures()
     {
         var hits = PackageGraphRule.Check(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"), InfrastructureFreeRule.InfrastructurePrefixes);
@@ -52,8 +63,33 @@ public class NegativeProofTests
     public void ModuleRuleReportsSidewaysAccessWithoutAllowedEdge()
     {
         var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
-        violations.Where(v => v.StartsWith(FixtureModules + ".Spaces.Domain.ReachesSideways", StringComparison.Ordinal))
-            .Should().HaveCountGreaterThanOrEqualTo(1);
+        var sideways = violations.Where(v => v.StartsWith(FixtureModules + ".Spaces.Domain.ReachesSideways ", StringComparison.Ordinal)).ToList();
+        sideways.Should().HaveCount(2);
+        sideways.Should().Contain(v => v.Contains("non-Public", StringComparison.Ordinal));
+        sideways.Should().Contain(v => v.Contains("may not call", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ModuleRuleReportsSameLevelEdgeThatIsNotAllowedEvenThroughPublic()
+    {
+        var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
+        violations.Where(v => v.StartsWith(FixtureModules + ".Spaces.Domain.ReachesSidewaysPublic ", StringComparison.Ordinal))
+            .Should().ContainSingle().Which.Should().Contain("Spaces (level 1) may not call Bookings (level 1)");
+    }
+
+    [Fact]
+    public void ModuleRuleDoesNotReportLegalUseOfPublicNextToARootNamespaceType()
+    {
+        var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
+        violations.Should().NotContain(v => v.StartsWith(FixtureModules + ".Bookings.Domain.UsesSpacesPublic ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ModuleRuleReportsANamespaceThatOnlyLooksPublic()
+    {
+        var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
+        violations.Where(v => v.StartsWith(FixtureModules + ".Bookings.Domain.UsesNestedLookalike ", StringComparison.Ordinal))
+            .Should().ContainSingle().Which.Should().Contain("non-Public");
     }
 
     [Fact]

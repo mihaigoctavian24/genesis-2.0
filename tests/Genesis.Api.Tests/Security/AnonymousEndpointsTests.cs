@@ -1,5 +1,6 @@
 using Genesis.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -12,10 +13,29 @@ public sealed class AnonymousEndpointsTests : IDisposable
     public void Dispose() => _factory.Dispose();
 
     [Fact]
+    public async Task AuthenticationIsRequiredByDefault()
+    {
+        var provider = _factory.Services.GetRequiredService<IAuthorizationPolicyProvider>();
+
+        var fallback = await provider.GetFallbackPolicyAsync();
+
+        fallback.Should().NotBeNull();
+        fallback!.Requirements.Should().ContainSingle(r => r is DenyAnonymousAuthorizationRequirement);
+    }
+
+    [Fact]
+    public async Task UnknownPathOutsideTheApiAlsoRequiresAuthentication()
+    {
+        var response = await _factory.CreateClient().GetAsync("/not-mapped", TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public void OnlyTheHealthEndpointsAreAnonymous()
     {
         var anonymous = Endpoints()
-            .Where(e => !RequiresAuthorization(e))
+            .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
             .Select(e => e.RoutePattern.RawText)
             .Order()
             .ToList();

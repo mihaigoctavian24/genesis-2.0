@@ -24,11 +24,23 @@ internal static class ModuleBoundaryRule
             violations.Add($"{ns} : unknown module '{ModuleOf(ns, prefix)}'");
         }
 
+        // Dependencies are matched against the exact top-level types of each namespace, not the namespace string:
+        // NetArchTest matches namespaces by prefix, so "...Spaces" would also catch every use of "...Spaces.Public".
+        var typesByNamespace = assembly.GetTypes()
+            .Where(t => !t.IsNested && t.Namespace is not null && t.FullName is not null)
+            .GroupBy(t => t.Namespace!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(t => t.FullName!).ToArray(), StringComparer.Ordinal);
+
         foreach (var target in namespaces)
         {
             var to = ModuleOf(target, prefix);
+            if (!typesByNamespace.TryGetValue(target, out var targetTypes) || targetTypes.Length == 0)
+            {
+                continue;
+            }
+
             var result = Types.InAssembly(assembly)
-                .Should().NotHaveDependencyOnAny(target)
+                .Should().NotHaveDependencyOnAny(targetTypes)
                 .GetResult();
             if (result.IsSuccessful)
             {
@@ -56,7 +68,7 @@ internal static class ModuleBoundaryRule
                     continue;
                 }
 
-                if (!ModuleLevels.IsPublic(to, target))
+                if (!ModuleLevels.IsPublic(modulesRoot, to, target))
                 {
                     violations.Add($"{edge} : non-Public namespace of {to}");
                 }

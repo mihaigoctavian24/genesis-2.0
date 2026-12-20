@@ -17,6 +17,9 @@ internal sealed partial class TestEndpointsStartupFilter : IStartupFilter
             endpoints.MapGet("/api/v1/__test/throw", (Func<IResult>)(() =>
                 throw new InvalidOperationException("secret internal failure detail"))).RequireAuthorization();
 
+            endpoints.MapGet("/api/v1/__test/throw-json", (Func<IResult>)(() =>
+                throw new System.Text.Json.JsonException("stored payload is corrupt"))).RequireAuthorization();
+
             endpoints.MapPost("/api/v1/__test/echo", (EchoBody body) => Results.Ok(body)).RequireAuthorization();
 
             endpoints.MapGet("/api/v1/__test/log", (ILogger<TestEndpointsStartupFilter> logger) =>

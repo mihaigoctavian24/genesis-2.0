@@ -53,7 +53,8 @@ public sealed class TestIssuer : IDisposable
         TimeSpan? notBeforeIn = null,
         string algorithm = SecurityAlgorithms.EcdsaSha256,
         string? kid = null,
-        bool omitKid = false)
+        bool omitKid = false,
+        IReadOnlyDictionary<string, object>? extraClaims = null)
     {
         var now = DateTime.UtcNow;
         var notBefore = now + (notBeforeIn ?? TimeSpan.FromMinutes(-5));
@@ -84,19 +85,31 @@ public sealed class TestIssuer : IDisposable
             Audience = audience,
             NotBefore = notBefore,
             Expires = expires,
-            Claims = new Dictionary<string, object> { ["sub"] = subject ?? Guid.NewGuid().ToString() },
+            Claims = new Dictionary<string, object>(extraClaims ?? new Dictionary<string, object>())
+            {
+                ["sub"] = subject ?? Guid.NewGuid().ToString(),
+            },
             SigningCredentials = new SigningCredentials(key, algorithm),
         };
 
         return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 
-    /// <summary>Flips the payload so the signature no longer matches.</summary>
+    /// <summary>
+    /// Swaps the subject for another valid UUID and keeps the original signature: the token stays well formed
+    /// in every other respect, so only signature verification can reject it.
+    /// </summary>
     public static string Tamper(string token)
     {
         var parts = token.Split('.');
         var payload = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(parts[1]));
-        var tampered = payload.Replace("\"sub\":\"", "\"sub\":\"0", StringComparison.Ordinal);
+        var subject = new JsonWebToken(token).Subject;
+        var tampered = payload.Replace(subject, Guid.NewGuid().ToString(), StringComparison.Ordinal);
+        if (tampered == payload)
+        {
+            throw new InvalidOperationException("The token has no subject to tamper with.");
+        }
+
         parts[1] = Base64UrlEncoder.Encode(tampered);
         return string.Join('.', parts);
     }

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using MvcProblemDetails = Microsoft.AspNetCore.Mvc.ProblemDetails;
 
@@ -10,7 +9,9 @@ internal sealed partial class GlobalExceptionHandler(IProblemDetailsService prob
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        var malformed = exception is BadHttpRequestException or JsonException;
+        // Only the request pipeline's own parse failures are the caller's fault; a JsonException from server code
+        // (stored data, a downstream response) is a defect and stays on the 500 path.
+        var malformed = exception is BadHttpRequestException;
         var problem = malformed
             ? new MvcProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "The request is malformed" }
             : new MvcProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "An unexpected error occurred" };

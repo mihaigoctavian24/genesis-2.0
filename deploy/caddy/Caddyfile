@@ -21,6 +21,10 @@
 	@proxied path /health/* /api/*
 	handle @proxied {
 		reverse_proxy api:8080 {
+			# The trace id doubles as the correlation id, so callers do not get to choose it.
+			header_up -traceparent
+			header_up -tracestate
+			header_up -baggage
 			health_uri /health/live
 			health_interval 15s
 		}
