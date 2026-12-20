@@ -7,7 +7,10 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 dotnet build src/Genesis.Api -c Release -nologo
 npm --prefix web run gen:api
 
-if ! git diff --exit-code -- contracts web/src/lib/api; then
+# git status also lists new untracked files, which git diff would not report.
+if [ -n "$(git status --porcelain -- contracts web/src/lib/api)" ]; then
+  git status --short -- contracts web/src/lib/api >&2
+  git diff -- contracts web/src/lib/api >&2
   echo "contract out of sync: commit the regenerated files" >&2
   exit 1
 fi
