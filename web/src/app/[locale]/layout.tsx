@@ -3,6 +3,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { geistMono, inter, urbanist } from "@/app/fonts";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -34,8 +35,8 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   return (
-    <html lang={locale}>
-      <body>
+    <html lang={locale} className={`${urbanist.variable} ${inter.variable} ${geistMono.variable}`}>
+      <body className="font-ui">
         <NextIntlClientProvider>{children}</NextIntlClientProvider>
       </body>
     </html>
