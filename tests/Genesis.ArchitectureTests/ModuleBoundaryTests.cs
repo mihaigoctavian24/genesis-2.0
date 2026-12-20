@@ -28,6 +28,8 @@ public class ModuleBoundaryTests
     [InlineData("Publishing", "Timetabling", "A.Modules.Timetabling.Public", true)]
     [InlineData("Timetabling", "Publishing", "A.Modules.Publishing.Public", false)]
     [InlineData("Conflicts", "Timetable", "A.Modules.Timetable.Public", false)]
+    [InlineData("Bookings", "Spaces", "A.Modules.Spaces.Domain.Spaces.Public", false)]
+    [InlineData("Bookings", "Spaces", "A.Modules.Spaces.PublicExtra", false)]
     public void IsAllowedFollowsLevelsEdgesAndPublicNamespaces(string from, string to, string targetNamespace, bool expected) =>
-        ModuleLevels.IsAllowed(from, to, targetNamespace).Should().Be(expected);
+        ModuleLevels.IsAllowed("A.Modules", from, to, targetNamespace).Should().Be(expected);
 }

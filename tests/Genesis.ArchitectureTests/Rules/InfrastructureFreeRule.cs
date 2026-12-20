@@ -53,6 +53,16 @@ internal static class InfrastructureFreeRule
             .ShouldNot()
             .HaveDependencyOnAny([.. forbidden])
             .GetResult();
-        return result.IsSuccessful ? [] : [.. (result.FailingTypes ?? []).Select(t => t.FullName ?? t.Name)];
+        var failing = result.IsSuccessful ? [] : (result.FailingTypes ?? []).Select(t => t.FullName ?? t.Name);
+
+        // Namespaces alone miss assemblies whose types live in someone else's namespace (Genesis.ServiceDefaults
+        // declares Microsoft.Extensions.Hosting), so the assembly references are checked by name as well.
+        var references = assembly.GetReferencedAssemblies()
+            .Select(r => r.Name)
+            .OfType<string>()
+            .Where(name => forbidden.Any(f => name == f || name.StartsWith(f + ".", StringComparison.Ordinal)))
+            .Select(name => $"assembly reference {name}");
+
+        return [.. failing, .. references];
     }
 }
