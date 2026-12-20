@@ -92,12 +92,15 @@ public static class ServiceDefaultsExtensions
                 .ReadFrom.Configuration(builder.Configuration)
                 .Enrich.FromLogContext();
 
+            // The console stays on even with a collector: `docker logs` keeps working and nothing is lost while it is down.
+            logger.WriteTo.Console(new RenderedCompactJsonFormatter());
             if (endpoint is null)
             {
-                logger.WriteTo.Console(new RenderedCompactJsonFormatter());
                 return;
             }
 
+            // The sink also reads OTEL_EXPORTER_OTLP_HEADERS and appends /v1/logs for http/protobuf itself
+            // (checked against Serilog.Sinks.OpenTelemetry 4.3.1).
             logger.WriteTo.OpenTelemetry(options =>
             {
                 options.Endpoint = endpoint;
