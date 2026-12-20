@@ -44,6 +44,8 @@ public static class AuthenticationSetup
             })
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
 
+        builder.Services.AddHealthChecks().AddCheck<JwksHealthCheck>(JwksHealthCheck.Name, tags: ["ready"]);
+
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddSingleton<IPostConfigureOptions<JwtBearerOptions>, ConfigureJwtBearer>();
         // Deny by default: an endpoint (or an unmatched path) without explicit metadata requires an authenticated
