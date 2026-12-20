@@ -143,18 +143,24 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: PWA smoke
+      # Both smokes run against the standalone server, the one the image ships, not `next start`.
+      - name: PWA and CSP smoke
         run: |
           set -euo pipefail
-          npm run start -- -p 3000 &
+          npm run start:standalone -- 3000 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for _ in $(seq 1 30); do
             if curl -fsS -o /dev/null http://localhost:3000/manifest.webmanifest; then break; fi
             sleep 1
           done
+          curl -fsS -o /dev/null http://localhost:3000/manifest.webmanifest \
+            || { echo "the web server did not start within 30 s" >&2; exit 1; }
           npm run smoke:pwa
+          npm run smoke:csp
 
+      # Lab runs have no user input, so ADR-0015's INP budget (<= 200 ms) is proxied by Total Blocking Time;
+      # INP itself is measured on real users once field data exists.
       - name: Lighthouse CI
         run: npm run lhci
 
