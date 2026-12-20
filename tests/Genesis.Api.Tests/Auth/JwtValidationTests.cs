@@ -30,6 +30,16 @@ public sealed class JwtValidationTests : IDisposable
     }
 
     [Fact]
+    public async Task NonAnonymousSessionIsAccepted()
+    {
+        var token = _factory.Issuer.CreateToken(extraClaims: new Dictionary<string, object> { ["is_anonymous"] = false });
+
+        var response = await _factory.Client(token).GetAsync(MePath, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task TokenExpiredWithinTheClockSkewIsAccepted()
     {
         var token = _factory.Issuer.CreateToken(expiresIn: TimeSpan.FromSeconds(-20));
@@ -50,6 +60,7 @@ public sealed class JwtValidationTests : IDisposable
         "alg-none",
         "no-kid",
         "non-uuid-sub",
+        "anonymous",
         "no-token",
     ];
 
@@ -69,6 +80,7 @@ public sealed class JwtValidationTests : IDisposable
             "alg-none" => issuer.CreateNoneToken(),
             "no-kid" => issuer.CreateToken(omitKid: true),
             "non-uuid-sub" => issuer.CreateToken(subject: "not-a-uuid"),
+            "anonymous" => issuer.CreateToken(extraClaims: new Dictionary<string, object> { ["is_anonymous"] = true }),
             _ => null,
         };
 

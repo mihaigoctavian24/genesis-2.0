@@ -53,7 +53,8 @@ public sealed class TestIssuer : IDisposable
         TimeSpan? notBeforeIn = null,
         string algorithm = SecurityAlgorithms.EcdsaSha256,
         string? kid = null,
-        bool omitKid = false)
+        bool omitKid = false,
+        IReadOnlyDictionary<string, object>? extraClaims = null)
     {
         var now = DateTime.UtcNow;
         var notBefore = now + (notBeforeIn ?? TimeSpan.FromMinutes(-5));
@@ -84,7 +85,10 @@ public sealed class TestIssuer : IDisposable
             Audience = audience,
             NotBefore = notBefore,
             Expires = expires,
-            Claims = new Dictionary<string, object> { ["sub"] = subject ?? Guid.NewGuid().ToString() },
+            Claims = new Dictionary<string, object>(extraClaims ?? new Dictionary<string, object>())
+            {
+                ["sub"] = subject ?? Guid.NewGuid().ToString(),
+            },
             SigningCredentials = new SigningCredentials(key, algorithm),
         };
 

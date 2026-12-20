@@ -143,6 +143,11 @@ public static class AuthenticationSetup
             {
                 context.Fail("Token has no kid or its sub is not a UUID.");
             }
+            else if (token.TryGetPayloadValue<bool>("is_anonymous", out var anonymous) && anonymous)
+            {
+                // Supabase anonymous sign-ins also get aud "authenticated"; they are not callers of the API.
+                context.Fail("Anonymous sessions are not accepted.");
+            }
 
             return Task.CompletedTask;
         }
