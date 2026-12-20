@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { geistMono, inter, urbanist } from "@/app/fonts";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
+import { Providers } from "./providers";
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -39,7 +40,9 @@ export default async function LocaleLayout({
     <html lang={locale} className={`${urbanist.variable} ${inter.variable} ${geistMono.variable}`}>
       <body className="font-ui">
         <SerwistProvider swUrl="/serwist/sw.js">
-          <NextIntlClientProvider>{children}</NextIntlClientProvider>
+          <NextIntlClientProvider>
+            <Providers>{children}</Providers>
+          </NextIntlClientProvider>
         </SerwistProvider>
       </body>
     </html>
