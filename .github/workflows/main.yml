@@ -30,21 +30,16 @@ jobs:
       worker_digest: ${{ steps.digests.outputs.worker }}
       web_digest: ${{ steps.web.outputs.digest }}
     env:
+      # Images are pushed under a candidate tag; the sha-* tag is added only after the scan and the signature,
+      # by digest, so a sha-* tag never points at an unscanned or unsigned image.
+      CANDIDATE: candidate-${{ github.sha }}
       TAG: sha-${{ github.sha }}
-      TRIVY_USERNAME: ${{ github.actor }}
-      TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: web/package-lock.json
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -62,37 +57,47 @@ jobs:
           dotnet publish src/Genesis.Api -c Release /t:PublishContainer
           -p ContainerRegistry=ghcr.io
           -p ContainerRepository=mihaigoctavian24/genesis-api
-          -p ContainerImageTags=sha-${{ github.sha }}
+          -p ContainerImageTags=${{ env.CANDIDATE }}
 
       - name: Publish worker image
         run: >
           dotnet publish src/Genesis.Worker -c Release /t:PublishContainer
           -p ContainerRegistry=ghcr.io
           -p ContainerRepository=mihaigoctavian24/genesis-worker
-          -p ContainerImageTags=sha-${{ github.sha }}
+          -p ContainerImageTags=${{ env.CANDIDATE }}
 
+      # The public values the browser bundle needs come from repository variables; empty when unset, which
+      # leaves a build-verification image (Vercel builds the deployed web app with its own environment).
       - name: Build and push web image
         id: web
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: web
           push: true
-          tags: ghcr.io/mihaigoctavian24/genesis-web:sha-${{ github.sha }}
+          tags: ghcr.io/mihaigoctavian24/genesis-web:${{ env.CANDIDATE }}
           provenance: mode=max
           sbom: true
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.NEXT_PUBLIC_API_BASE_URL }}
+            NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
       - name: Resolve api and worker digests
         id: digests
         run: |
           set -euo pipefail
           for name in api worker; do
-            digest=$(docker buildx imagetools inspect "ghcr.io/mihaigoctavian24/genesis-${name}:${TAG}" --format '{{json .Manifest}}' | jq -r '.digest')
+            digest=$(docker buildx imagetools inspect "ghcr.io/mihaigoctavian24/genesis-${name}:${CANDIDATE}" --format '{{json .Manifest}}' | jq -r '.digest')
             case "$digest" in sha256:*) ;; *) echo "no digest for ${name}" >&2; exit 1 ;; esac
             echo "${name}=${digest}" >> "$GITHUB_OUTPUT"
           done
 
+      # Registry credentials are scoped to the scan steps instead of the whole job.
       - name: Trivy scan api
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           image-ref: ghcr.io/mihaigoctavian24/genesis-api@${{ steps.digests.outputs.api }}
           severity: HIGH,CRITICAL
@@ -101,6 +106,9 @@ jobs:
 
       - name: Trivy scan worker
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           image-ref: ghcr.io/mihaigoctavian24/genesis-worker@${{ steps.digests.outputs.worker }}
           severity: HIGH,CRITICAL
@@ -109,6 +117,9 @@ jobs:
 
       - name: Trivy scan web
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
           image-ref: ghcr.io/mihaigoctavian24/genesis-web@${{ steps.web.outputs.digest }}
           severity: HIGH,CRITICAL
@@ -126,15 +137,49 @@ jobs:
           cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST}"
           cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-web@${WEB_DIGEST}"
 
+      - name: Tag the scanned and signed digests
+        env:
+          API_DIGEST: ${{ steps.digests.outputs.api }}
+          WORKER_DIGEST: ${{ steps.digests.outputs.worker }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-api "$API_DIGEST" "$TAG"
+          bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-worker "$WORKER_DIGEST" "$TAG"
+          bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-web "$WEB_DIGEST" "$TAG"
+
+  # Separate from the image job on purpose: installing the npm tree runs no lifecycle script here, and even if
+  # one ran it would hold no registry token and no signing identity.
+  sbom:
+    name: sbom
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
       - name: Generate SBOMs (CycloneDX)
         run: |
           set -euo pipefail
           mkdir -p sbom
           dotnet tool install CycloneDX --tool-path .tools --version 6.3.2
           .tools/dotnet-CycloneDX genesis.slnx -o sbom -fn dotnet.cdx.json -F Json
-          npm --prefix web ci
+          npm --prefix web ci --ignore-scripts
           cd web
-          npx cyclonedx-npm --package-lock-only --output-file ../sbom/web.cdx.json
+          npx --no-install cyclonedx-npm --package-lock-only --output-file ../sbom/web.cdx.json
 
       - name: Upload SBOMs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -191,6 +236,29 @@ jobs:
           rsync -az --exclude '.env.staging' --exclude '.env.images' \
             -e "ssh -F $SSH_CONFIG" deploy/ "staging:/opt/genesis/deploy/"
 
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only images signed by this workflow on main are deployed.
+      - name: Verify image signatures
+        env:
+          API_DIGEST: ${{ needs.images.outputs.api_digest }}
+          WORKER_DIGEST: ${{ needs.images.outputs.worker_digest }}
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/main.yml@refs/heads/main
+        run: |
+          set -euo pipefail
+          for ref in "ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}" "ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST}"; do
+            cosign verify --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" > /dev/null
+            echo "signature ok: $ref"
+          done
+
       - name: Log the VM in to GHCR
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -225,9 +293,18 @@ jobs:
           curl -sI "$base/health/live" | grep -qi '^strict-transport-security:' \
             || { echo "HSTS header missing" >&2; exit 1; }
 
-          if curl -s -o /dev/null --tls-max 1.1 "$base/health/live"; then
+          # The client must really offer TLS 1.1 (OpenSSL 3 refuses it at the default security level), so the
+          # check fails on "no protocols available" and passes only on the server's protocol_version alert.
+          tls11=$(openssl s_client -connect "${API_HOST}:443" -servername "$API_HOST" \
+            -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' < /dev/null 2>&1 || true)
+          if echo "$tls11" | grep -qi 'no protocols available'; then
+            echo "this OpenSSL cannot offer TLS 1.1; the check proves nothing" >&2; exit 1
+          fi
+          if echo "$tls11" | grep -qE '^ *Protocol *: *TLSv1(\.1)?$'; then
             echo "TLS 1.1 was accepted" >&2; exit 1
           fi
+          echo "$tls11" | grep -qi 'protocol version' \
+            || { echo "TLS 1.1 was not refused with a protocol_version alert:" >&2; echo "$tls11" >&2; exit 1; }
 
           headers=$(curl -s -o /dev/null -D - "$base/api/v1/me")
           echo "$headers" | head -1 | grep -q ' 401' || { echo "expected 401 on /api/v1/me" >&2; exit 1; }
