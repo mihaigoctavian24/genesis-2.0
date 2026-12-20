@@ -1,0 +1,246 @@
+name: main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: mihaigoctavian24
+
+jobs:
+  images:
+    name: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      api_digest: ${{ steps.digests.outputs.api }}
+      worker_digest: ${{ steps.digests.outputs.worker }}
+      web_digest: ${{ steps.web.outputs.digest }}
+    env:
+      TAG: sha-${{ github.sha }}
+      TRIVY_USERNAME: ${{ github.actor }}
+      TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Publish api image
+        run: >
+          dotnet publish src/Genesis.Api -c Release /t:PublishContainer
+          -p ContainerRegistry=ghcr.io
+          -p ContainerRepository=mihaigoctavian24/genesis-api
+          -p ContainerImageTags=sha-${{ github.sha }}
+
+      - name: Publish worker image
+        run: >
+          dotnet publish src/Genesis.Worker -c Release /t:PublishContainer
+          -p ContainerRegistry=ghcr.io
+          -p ContainerRepository=mihaigoctavian24/genesis-worker
+          -p ContainerImageTags=sha-${{ github.sha }}
+
+      - name: Build and push web image
+        id: web
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: web
+          push: true
+          tags: ghcr.io/mihaigoctavian24/genesis-web:sha-${{ github.sha }}
+          provenance: mode=max
+          sbom: true
+
+      - name: Resolve api and worker digests
+        id: digests
+        run: |
+          set -euo pipefail
+          for name in api worker; do
+            digest=$(docker buildx imagetools inspect "ghcr.io/mihaigoctavian24/genesis-${name}:${TAG}" --format '{{json .Manifest}}' | jq -r '.digest')
+            case "$digest" in sha256:*) ;; *) echo "no digest for ${name}" >&2; exit 1 ;; esac
+            echo "${name}=${digest}" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Trivy scan api
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/mihaigoctavian24/genesis-api@${{ steps.digests.outputs.api }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Trivy scan worker
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/mihaigoctavian24/genesis-worker@${{ steps.digests.outputs.worker }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Trivy scan web
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ghcr.io/mihaigoctavian24/genesis-web@${{ steps.web.outputs.digest }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Sign images (keyless)
+        env:
+          API_DIGEST: ${{ steps.digests.outputs.api }}
+          WORKER_DIGEST: ${{ steps.digests.outputs.worker }}
+          WEB_DIGEST: ${{ steps.web.outputs.digest }}
+        run: |
+          set -euo pipefail
+          cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}"
+          cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST}"
+          cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-web@${WEB_DIGEST}"
+
+      - name: Generate SBOMs (CycloneDX)
+        run: |
+          set -euo pipefail
+          mkdir -p sbom
+          dotnet tool install CycloneDX --tool-path .tools --version 6.3.2
+          .tools/dotnet-CycloneDX genesis.slnx -o sbom -fn dotnet.cdx.json -F Json
+          npm --prefix web ci
+          cd web
+          npx cyclonedx-npm --package-lock-only --output-file ../sbom/web.cdx.json
+
+      - name: Upload SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-main-${{ github.sha }}
+          path: sbom/
+
+  deploy-staging:
+    name: deploy-staging
+    concurrency:
+      group: staging-deploy
+      cancel-in-progress: false
+    needs: images
+    if: ${{ vars.STAGING_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    env:
+      API_HOST: ${{ vars.API_HOST }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
+          STAGING_HOST: ${{ vars.STAGING_HOST }}
+          STAGING_USER: ${{ vars.STAGING_SSH_USER }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/ssh/id"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/ssh/id" "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/ssh/config" <<CONF
+          Host staging
+            HostName ${STAGING_HOST}
+            User ${STAGING_USER}
+            IdentityFile $RUNNER_TEMP/ssh/id
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile $RUNNER_TEMP/ssh/known_hosts
+          CONF
+          echo "SSH_CONFIG=$RUNNER_TEMP/ssh/config" >> "$GITHUB_ENV"
+
+      - name: Sync deploy bundle
+        run: |
+          set -euo pipefail
+          # No --delete: the VM keeps its own .env.staging and .env.images.
+          rsync -az --exclude '.env.staging' --exclude '.env.images' \
+            -e "ssh -F $SSH_CONFIG" deploy/ "staging:/opt/genesis/deploy/"
+
+      - name: Log the VM in to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | ssh -F "$SSH_CONFIG" staging "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+
+      - name: Deploy by digest
+        env:
+          API_DIGEST: ${{ needs.images.outputs.api_digest }}
+          WORKER_DIGEST: ${{ needs.images.outputs.worker_digest }}
+        run: |
+          set -euo pipefail
+          ssh -F "$SSH_CONFIG" staging "bash /opt/genesis/deploy/staging/deploy.sh '${API_DIGEST}' '${WORKER_DIGEST}'"
+
+      - name: Smoke tests
+        run: |
+          set -euo pipefail
+          base="https://${API_HOST}"
+          ready=0
+          for _ in $(seq 1 18); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$base/health/ready" || true)
+            if [ "$code" = "200" ]; then ready=1; break; fi
+            sleep 5
+          done
+          [ "$ready" = "1" ] || { echo "/health/ready did not return 200 in 90 s" >&2; exit 1; }
+
+          redirect=$(curl -s -o /dev/null -w '%{http_code}' "http://${API_HOST}/health/live")
+          case "$redirect" in 301|308) ;; *) echo "HTTP did not redirect (got $redirect)" >&2; exit 1 ;; esac
+
+          curl -sI "$base/health/live" | grep -qi '^strict-transport-security:' \
+            || { echo "HSTS header missing" >&2; exit 1; }
+
+          if curl -s -o /dev/null --tls-max 1.1 "$base/health/live"; then
+            echo "TLS 1.1 was accepted" >&2; exit 1
+          fi
+
+          headers=$(curl -s -o /dev/null -D - "$base/api/v1/me")
+          echo "$headers" | head -1 | grep -q ' 401' || { echo "expected 401 on /api/v1/me" >&2; exit 1; }
+          echo "$headers" | grep -qi '^content-type: application/problem+json' \
+            || { echo "expected application/problem+json" >&2; exit 1; }
+
+      - name: Log the VM out of GHCR
+        if: always()
+        run: ssh -F "$SSH_CONFIG" staging "docker logout ghcr.io" || true
+
+      - name: Remove the deploy key
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/ssh" ]; then
+            shred -u "$RUNNER_TEMP/ssh/id" "$RUNNER_TEMP/ssh/known_hosts" || true
+          fi
