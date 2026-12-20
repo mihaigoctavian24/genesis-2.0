@@ -144,7 +144,8 @@ public sealed class JwtValidationTests : IDisposable
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
 
-        _factory.Jwks.RequestCount.Should().BeLessThanOrEqualTo(2);
+        // The initial load plus exactly one rate-limited reload for the unknown kids.
+        _factory.Jwks.RequestCount.Should().Be(2);
     }
 
     private static async Task AssertUnauthenticated(HttpResponseMessage response)
