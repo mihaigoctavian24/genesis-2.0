@@ -1,0 +1,32 @@
+{
+	email {$ACME_EMAIL}
+	servers {
+		protocols h1 h2 h3
+	}
+}
+
+{$API_HOST} {
+	tls {
+		protocols tls1.2 tls1.3
+	}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+
+	@proxied path /health/* /api/*
+	handle @proxied {
+		reverse_proxy api:8080 {
+			health_uri /health/live
+			health_interval 15s
+		}
+	}
+
+	handle {
+		respond 404
+	}
+}

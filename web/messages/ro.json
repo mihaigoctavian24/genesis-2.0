@@ -1,0 +1,14 @@
+{
+  "Meta": {
+    "title": "GENESIS 2.0",
+    "description": "Platforma de generare și gestionare a orarelor universitare."
+  },
+  "Home": {
+    "heading": "GENESIS 2.0",
+    "lead": "Platforma de generare și gestionare a orarelor universitare."
+  },
+  "Offline": {
+    "title": "Ești offline",
+    "body": "Conexiunea la internet lipsește. Reîncearcă după ce te reconectezi."
+  }
+}

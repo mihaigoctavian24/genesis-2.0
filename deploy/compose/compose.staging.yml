@@ -1,0 +1,58 @@
+name: genesis-staging
+
+x-app: &app
+  env_file: ${STAGING_ENV_FILE:-.env.staging}
+  read_only: true
+  tmpfs:
+    - /tmp
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  depends_on:
+    - redis
+
+services:
+  api:
+    <<: *app
+    image: ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST:?API_DIGEST is required}
+    environment:
+      ConnectionStrings__redis: redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+
+  worker:
+    <<: *app
+    image: ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST:?WORKER_DIGEST is required}
+    stop_grace_period: 120s
+    environment:
+      ConnectionStrings__redis: redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+
+  redis:
+    image: redis:8@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "no"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+
+  caddy:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_HOST: ${API_HOST:?API_HOST is required}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:

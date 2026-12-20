@@ -1,0 +1,46 @@
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
+using Genesis.Api.Infrastructure.OpenApi;
+using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Modules.Identity.Endpoints;
+
+var builder = WebApplication.CreateBuilder(args);
+
+if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
+{
+    builder.AddServiceDefaults();
+}
+
+builder.Services.AddGenesisProblemDetails();
+builder.AddGenesisCors();
+builder.AddGenesisAuthentication();
+builder.Services.AddGenesisOpenApi();
+
+var app = builder.Build();
+
+app.UseCorrelationId();
+app.UseApiResponseHeaders();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
+if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
+{
+    app.MapDefaultEndpoints();
+}
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
+}
+
+var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
+v1.MapIdentityEndpoints();
+v1.Map("/{**path}", () => Results.NotFound());
+
+app.Run();
+
+/// <summary>Entry-point marker so integration tests can host the API with <c>WebApplicationFactory</c>.</summary>
+public partial class Program;

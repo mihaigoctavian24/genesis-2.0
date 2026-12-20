@@ -266,7 +266,8 @@ Rezultatele obținute pe runner-ele CI partajate nu se folosesc pentru pragurile
 
 | Scop | Instrument |
 |------|-----------|
-| Teste unitare și de componentă .NET | xUnit v3, FluentAssertions, Verify (instantanee), `WebApplicationFactory`, `FakeTimeProvider` |
+| Teste unitare și de componentă .NET | xUnit v3, AwesomeAssertions (licență Apache-2.0), Verify (instantanee), `WebApplicationFactory`, `FakeTimeProvider` |
+| Teste de arhitectură .NET | NetArchTest.eNhancedEdition (fork întreținut al NetArchTest) |
 | Teste pe proprietăți | FsCheck 3 |
 | Infrastructură în teste | Testcontainers 4 (PostgreSQL 18, Redis 8), Respawn |
 | Teste de mutație | Stryker.NET, StrykerJS |
@@ -274,8 +275,8 @@ Rezultatele obținute pe runner-ele CI partajate nu se folosesc pentru pragurile
 | E2E și accesibilitate | Playwright, `@axe-core/playwright`; NVDA pentru verificarea manuală |
 | Contract | generatorul de client OpenAPI, `oasdiff`, Schemathesis |
 | Notificări push | serviciu de push simulat (dublură a protocolului Web Push, cu verificarea semnăturii VAPID și răspunsuri `404`/`410` configurabile) |
-| Performanță | BenchmarkDotNet, NBomber, k6, Lighthouse CI (bugetele interfeței) |
-| Securitate | OWASP ZAP, auditul dependențelor .NET și npm, actualizări automate, scanarea secretelor, Trivy pe imagini |
+| Performanță | BenchmarkDotNet, NBomber, k6, Lighthouse CI (LCP ≤ 2,5 s, CLS ≤ 0,1, TBT ≤ 200 ms ca proxy de laborator pentru INP, JavaScript ≤ 200 KB comprimat pe rută) |
+| Securitate | OWASP ZAP, auditul dependențelor .NET și npm, actualizări automate, gitleaks (scanarea secretelor), Trivy pe imagini, verificarea licențelor cu listă de permisiuni, SBOM CycloneDX |
 | Acoperire | Coverlet (.NET), acoperirea V8 (Vitest), raport combinat |
 | Defecte și cazuri de test | GitHub Issues, cu șabloane de defect și etichete de severitate |
 

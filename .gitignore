@@ -1,2 +1,55 @@
 .DS_Store
 ._*
+Thumbs.db
+
+## .NET
+bin/
+obj/
+*.user
+*.suo
+*.rsuser
+*.DotSettings.user
+.vs/
+TestResults/
+BenchmarkDotNet.Artifacts/
+coverage/
+*.nupkg
+
+## Node / Next.js
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+pnpm-debug.log*
+.pnpm-store/
+
+## Tool output
+.lighthouseci/
+.vercel/
+.tools/
+sbom/
+
+## Env & secrets
+.env
+.env.*
+!.env.example
+!.env.staging.example
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+*.key
+deploy/compose/.env.staging
+
+## Supabase local
+supabase/signing_keys.json
+supabase/.temp/
+supabase/.branches/
+
+## Editor
+.idea/
+.vscode/*
+!.vscode/extensions.json

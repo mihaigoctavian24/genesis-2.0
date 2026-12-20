@@ -1,5 +1,7 @@
 # GENESIS 2.0
 
+[![PR](https://github.com/mihaigoctavian24/genesis-2.0/actions/workflows/pr.yml/badge.svg)](https://github.com/mihaigoctavian24/genesis-2.0/actions/workflows/pr.yml)
+
 *[English](README.en.md)*
 
 **GENESIS 2.0** este o platformă web pentru generarea și gestionarea orarelor într-o universitate cu mai multe facultăți. Fiecare secretariat de facultate își generează orarul cu un **algoritm genetic memetic**, iar resursele comune (săli, profesori care predau la mai multe facultăți, discipline cuplate) sunt corelate automat între facultăți. Conflictele rămase se rezolvă în threaduri de discuție, cu propuneri verificate automat, iar orarele se publică fără riscul de dublă rezervare.
@@ -14,6 +16,15 @@
 - **Ajustare interactivă**: mutarea activităților prin drag & drop, cu harta locurilor posibile calculată în timp real.
 - **Conflicte și publicare**: threaduri de conflict cu propuneri de rezolvare, publicare serializată garantată la nivelul bazei de date.
 - **Orare personale** pentru profesori și studenți, în română și engleză.
+
+## Structura codului
+
+- `src/` — backend .NET (API, motor de generare, planificare, worker, Aspire)
+- `tests/` — teste automate
+- `web/` — aplicația Next.js
+- `contracts/` — contractul OpenAPI
+- `deploy/` — imagini și artefacte de implementare
+- `docs/` — documentația
 
 ## Documentația
 
@@ -31,7 +42,7 @@ Documentația completă este în [`docs/`](docs/README.md):
 
 ## Tehnologii
 
-.NET 10 (ASP.NET Core, EF Core), PostgreSQL, Hangfire, SignalR, Redis · Next.js, React, TypeScript, Tailwind CSS · Supabase Auth · Resend.
+.NET 11 (ASP.NET Core, EF Core), PostgreSQL, Hangfire, SignalR, Redis · Next.js, React, TypeScript, Tailwind CSS · Supabase Auth · Resend.
 
 ## Licență
 

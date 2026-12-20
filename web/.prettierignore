@@ -1,0 +1,9 @@
+.next/
+.lighthouseci/
+coverage/
+node_modules/
+package-lock.json
+next-env.d.ts
+public/sw.js*
+public/swe-worker*
+src/lib/api/schema.d.ts

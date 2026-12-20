@@ -1,0 +1,34 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
+
+namespace Genesis.Api.Tests.Infrastructure;
+
+/// <summary>Adds endpoints that exist only in tests, to exercise error handling and logging.</summary>
+internal sealed partial class TestEndpointsStartupFilter : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        next(app);
+        app.UseEndpoints(endpoints =>
+        {
+            endpoints.MapGet("/api/v1/__test/throw", (Func<IResult>)(() =>
+                throw new InvalidOperationException("secret internal failure detail"))).RequireAuthorization();
+
+            endpoints.MapPost("/api/v1/__test/echo", (EchoBody body) => Results.Ok(body)).RequireAuthorization();
+
+            endpoints.MapGet("/api/v1/__test/log", (ILogger<TestEndpointsStartupFilter> logger) =>
+            {
+                LogTestRecord(logger);
+                return Results.NoContent();
+            }).RequireAuthorization();
+        });
+    };
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "test log record")]
+    private static partial void LogTestRecord(ILogger logger);
+
+    internal sealed record EchoBody(string Name);
+}

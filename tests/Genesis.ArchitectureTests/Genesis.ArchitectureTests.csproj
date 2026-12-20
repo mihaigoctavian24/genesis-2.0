@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NetArchTest.eNhancedEdition" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Genesis.Scheduling\Genesis.Scheduling.csproj" />
+    <ProjectReference Include="..\..\src\Genesis.Engine\Genesis.Engine.csproj" />
+    <ProjectReference Include="..\..\src\Genesis.Contracts\Genesis.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Genesis.ServiceDefaults\Genesis.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\src\Genesis.Api\Genesis.Api.csproj" />
+    <ProjectReference Include="..\..\src\Genesis.Worker\Genesis.Worker.csproj" />
+    <ProjectReference Include="..\Genesis.ArchitectureTests.Fixtures\Genesis.ArchitectureTests.Fixtures.csproj" />
+  </ItemGroup>
+
+</Project>

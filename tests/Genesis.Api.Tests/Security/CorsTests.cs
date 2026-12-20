@@ -1,0 +1,51 @@
+using System.Net;
+using Genesis.Api.Tests.Infrastructure;
+
+namespace Genesis.Api.Tests.Security;
+
+public sealed class CorsTests : IDisposable
+{
+    private readonly GenesisApiFactory _factory = new();
+
+    public void Dispose() => _factory.Dispose();
+
+    private async Task<HttpResponseMessage> Preflight(string origin)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/api/v1/me");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "GET");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization");
+        return await _factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task ConfiguredOriginIsAllowedWithoutCredentials()
+    {
+        var response = await Preflight("https://web.test");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle().Which.Should().Be("https://web.test");
+        response.Headers.Contains("Access-Control-Allow-Credentials").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UnknownOriginGetsNoAllowOriginHeader()
+    {
+        var response = await Preflight("https://evil.test");
+
+        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CorrelationIdIsExposedToBrowsers()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");
+        request.Headers.Add("Origin", "https://web.test");
+
+        var response = await _factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.Headers.GetValues("Access-Control-Expose-Headers").Single()
+            .Split(',', StringSplitOptions.TrimEntries)
+            .Should().Contain(["X-Correlation-Id", "ETag", "Retry-After", "Location"]);
+    }
+}
