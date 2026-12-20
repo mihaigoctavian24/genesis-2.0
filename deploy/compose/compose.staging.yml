@@ -11,7 +11,8 @@ x-app: &app
   cap_drop:
     - ALL
   depends_on:
-    - redis
+    redis:
+      condition: service_healthy
 
 services:
   api:
@@ -31,6 +32,13 @@ services:
     image: redis:8@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a
     command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "no"]
     restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     security_opt:
       - no-new-privileges:true
 
@@ -47,7 +55,9 @@ services:
     volumes:
       - caddy_data:/data
       - caddy_config:/config
-      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The directory, not the file: rsync replaces the Caddyfile with a new inode, which a single-file bind
+      # mount would never see. deploy.sh reloads Caddy after every deploy.
+      - ../caddy:/etc/caddy:ro
     security_opt:
       - no-new-privileges:true
     depends_on:

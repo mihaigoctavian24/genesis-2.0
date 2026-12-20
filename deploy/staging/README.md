@@ -52,7 +52,15 @@ Cheia secretă Supabase nu se pune niciodată pe VM.
 
 Pachetele `genesis-api`, `genesis-worker` și `genesis-web` rămân private. VM-ul nu păstrează nicio credențială permanentă pentru registru. La fiecare deploy, job-ul `deploy-staging` (cu permisiunea `packages: read`) trimite prin SSH `GITHUB_TOKEN`-ul său de scurtă durată către `docker login ghcr.io --password-stdin`, rulează `deploy.sh` și apoi rulează întotdeauna `docker logout ghcr.io` (inclusiv la eșec). Un `docker pull` manual pe VM cere deci propriul tău `docker login ghcr.io` cu un PAT cu scopul `read:packages`, urmat de `docker logout`.
 
-Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semnat și scanat în CI.
+Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semnat și scanat în CI. Înainte de deploy, job-ul verifică semnătura (`cosign verify`, identitatea fluxului `main.yml` de pe `main`).
+
+## 4.1 Ce face `deploy.sh`
+
+- scrie digesturile noi în `.env.images.new` și pornește serviciile cu ele;
+- reîncarcă întotdeauna Caddy (dosarul `deploy/caddy` e montat întreg, deci o modificare a `Caddyfile` ajunge în container);
+- așteaptă ca toate serviciile, inclusiv cele oprite, să fie `running` (și `healthy` unde au verificare: Redis) fără nicio repornire timp de 45 s;
+- verifică `/health/ready` prin Caddy și că worker-ul a scris un heartbeat după pornire;
+- abia apoi mută `.env.images.new` peste `.env.images`. La eșec revine la digesturile din `.env.images` (ultimul deploy reușit) și iese cu eroare.
 
 ## 5. Valorile de predat pentru planul 13
 
