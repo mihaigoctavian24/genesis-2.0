@@ -280,7 +280,7 @@ flowchart LR
     PR --- D2["Absențe, vot"]
     PR --- B3
     ST --- E1["Orarul grupei, notificări"]
-    AD --- F1["Instalare, SSO, utilizatori"]
+    AD --- F1["Instalare, autentificare, utilizatori"]
     DE --- G1["Urmărire, aprobări configurabile"]
 ```
 
@@ -333,7 +333,7 @@ Modelul are 51 de cazuri de utilizare ale actorilor și 7 subfuncții comune, re
 
 | ID | Caz | Rezumat | Cerințe |
 |----|-----|---------|---------|
-| UC-PR-01 | Prima autentificare | Deschide invitația, se autentifică cu contul instituțional; contul se leagă de profilul existent, cu afilierile la toate facultățile. | R-18 |
+| UC-PR-01 | Prima autentificare | Deschide invitația, se autentifică cu emailul instituțional, prin parolă sau cu un cod primit pe email; contul se leagă de profilul existent, cu afilierile la toate facultățile. | R-18 |
 | UC-PR-02 | Își declară disponibilitatea | Pictează pe grila săptămânală intervalele „indisponibil”, „de evitat”, „preferat”; aceeași disponibilitate e folosită de toate facultățile. | R-03, R-08 |
 | UC-PR-03 | Își vede orarul la toate facultățile | Vede săptămâna curentă, cu activitățile colorate pe facultate, și tiparul semestrului. | R-08, R-18 |
 | UC-PR-04 | Declară o indisponibilitate punctuală | Alege intervalul; vede ocurențele afectate; la confirmare se deschide câte un thread cu propuneri pentru fiecare. | R-14, R-15 |
@@ -346,8 +346,8 @@ Modelul are 51 de cazuri de utilizare ale actorilor și 7 subfuncții comune, re
 | UC-ST-03 | Se abonează la calendar | Generează adresa ICS personală, secretă și revocabilă. | R-20 |
 | UC-ST-04 | Înțelege săptămânile și modulele | Atinge insigna unei activități și vede banda săptămânilor în care are loc. | R-09, R-10 |
 | UC-AD-01 | Instalează și inițializează instanța | Alege varianta de găzduire, inițializează instituția, facultățile și primele conturi, verifică starea serviciilor, își înrolează al doilea factor de autentificare. | R-22 |
-| UC-AD-02 | Configurează autentificarea instituțională și emailul | Conectează furnizorul de identitate al universității și domeniul de trimitere al emailurilor; trimite un email de test. | T-04, T-05 |
-| UC-AD-03 | Gestionează utilizatorii și rolurile | Invită utilizatori în bloc, atribuie și retrage roluri cu efect imediat, dezactivează conturi; execută cererile privind datele personale. | R-18, N-06 |
+| UC-AD-02 | Configurează autentificarea și emailul | Stabilește domeniile de email permise ale instituției (ale personalului și ale studenților) și domeniul de trimitere al emailurilor; trimite un email de test; conectează SSO-ul doar dacă instituția are un director propriu. | T-04, T-05 |
+| UC-AD-03 | Gestionează utilizatorii și rolurile | Invită personalul în bloc, atribuie și retrage roluri cu efect imediat, dezactivează conturi; execută cererile privind datele personale. | R-18, N-06 |
 | UC-AD-04 | Monitorizează sistemul | Primește alerte, urmărește generările, cozile, emailurile și backupurile; aplică la termen corecturile de securitate. | N-09 |
 | UC-DE-01 | Urmărește orarul facultății | Vede stadiul și orarul publicat al facultății, citește și comentează threadurile care o ating, consultă jurnalul de audit al facultății. | R-18 |
 | UC-DE-02 | Aprobă forța majoră | Dacă instituția cere dubla aprobare, decide cererile care privesc grupele facultății, în paralel cu secretariatul general. | R-07 |
@@ -445,9 +445,9 @@ O parte din regulile domeniului — mai ales cele despre cuplaje și forța majo
 | IPZ-13 | Se presupune că „1 curs și 3 seminarii pe săptămână” înseamnă trei formații de seminar, fiecare cu frecvența dublată pe modul. | regula de derivare |
 | IPZ-14 | Se presupune că clădirile diferite cer cel puțin o pauză între două activități consecutive ale aceleiași persoane; matricea timpilor de deplasare este opțională. | preferința de deplasare |
 | IPZ-15 | Se presupune că sursele de date existente sunt fișiere Excel/CSV. | importurile |
-| IPZ-16 | Se presupune că studenții au conturi, invitate în bloc pe grupe, și își văd orarul doar din cont; abonarea la calendar folosește o adresă personală, secretă și revocabilă. Nu există orar public, fără cont. | autentificarea, datele personale |
+| IPZ-16 | Se presupune că studenții au conturi și își văd orarul doar din cont: își creează singuri contul, cu adresa de pe domeniul studenților, iar secretariatul facultății îi leagă de grupă, manual sau din importul grupelor (ADR-0017); abonarea la calendar folosește o adresă personală, secretă și revocabilă. Nu există orar public, fără cont. | autentificarea, datele personale |
 | IPZ-17 | Se presupune că mesajele din threaduri se anonimizează la 2 ani după arhivarea semestrului, iar jurnalul de audit se păstrează cât se păstrează semestrul arhivat. | politica de retenție |
-| IPZ-18 | Se presupune că autentificarea instituțională folosește Microsoft Entra ID; Google Workspace e o alternativă configurabilă. | configurarea autentificării |
+| IPZ-18 | Se presupune că universitatea pilot nu oferă autentificare unică (SSO): utilizatorii se autentifică cu emailul instituțional și parolă sau cu un cod de 6 cifre primit pe email, doar de pe domeniile permise (la universitatea pilot, `rau.ro` pentru personal și `stud.rau.ro` pentru studenți). SSO-ul cu Microsoft Entra ID sau Google Workspace rămâne o capacitate opțională, pentru instituțiile cu director propriu (ADR-0017). | configurarea autentificării |
 | IPZ-19 | Se presupune că găzduirea în cloud, în UE, este acceptabilă pentru pilot; varianta găzduită integral de universitate rămâne pregătită. | varianta de instalare |
 | IPZ-20 | Se presupune că pilotul se face cu o facultate cu program standard, una cu program modular în limba engleză și un master, cu cel puțin un cuplaj și profesori comuni între ele. | planul pilotului |
 | IPZ-21 | Se presupune că instanțele universității pot fi publicate anonimizat (identificatori în loc de nume, structura păstrată), după verificarea că persoanele nu pot fi reidentificate și cu aprobarea secretariatului general. | setul de date publicat |

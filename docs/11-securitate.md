@@ -75,7 +75,7 @@ flowchart LR
     end
     subgraph G4["Baza de date și identitatea (UE)"]
         PG[("PostgreSQL<br/>schema genesis")]
-        AUTH(("Supabase Auth<br/>+ SSO"))
+        AUTH(("Supabase Auth"))
     end
     subgraph G5["Furnizorul de email"]
         RS(("Resend"))
@@ -140,7 +140,7 @@ Amenințarea cu riscul inițial cel mai mare ($R = 9$) este referința directă 
 |------------|----------------------------|----------------------------------|
 | Furtul tokenurilor de sesiune prin XSS | cookie-urile de sesiune sunt accesibile din JavaScript, pentru că clientul de autentificare din browser are nevoie de tokenuri | CSP introdus întâi în modul de raportare, teste dinamice; varianta BFF (§3.4) reduce riscul la scăzut și devine implicită dacă *Trusted Types* nu poate fi impus sau dacă auditul universității o cere |
 | Dependență, acțiune de CI sau imagine de container compromisă în amonte | măsurile reduc, dar nu elimină riscul unei componente compromise la sursă | verificarea semnăturii și a provenienței imaginilor la deploy, inventarul componentelor (SBOM), urmărirea avizelor de securitate |
-| Legarea greșită a unui cont sau o vulnerabilitate a cadrului Next.js care ocolește stratul de sesiune | depinde de viteza de remediere a unui terț | legarea contului doar pe email verificat și cu invitație; stratul de sesiune din aplicația web nu autorizează nimic; patch-urile critice se aplică în 72 de ore |
+| Legarea greșită a unui cont sau o vulnerabilitate a cadrului Next.js care ocolește stratul de sesiune | depinde de viteza de remediere a unui terț | legarea contului doar pe email verificat, dintr-un domeniu permis și cu invitație (studenții, fără grupă până la legarea de către secretariat); stratul de sesiune din aplicația web nu autorizează nimic; patch-urile critice se aplică în 72 de ore |
 
 ## 3. Autentificarea
 
@@ -148,23 +148,31 @@ Amenințarea cu riscul inițial cel mai mare ($R = 9$) este referința directă 
 
 Furnizorul de identitate este Supabase Auth [Supabase, f.a.], dar API-ul depinde doar de un JWT OIDC standard. Furnizorul se poate deci înlocui — cu Keycloak, cu Microsoft Entra ID direct sau cu varianta *self-hosted* a Supabase Auth — fără modificarea restului aplicației.
 
-Metodele de autentificare, în ordinea preferinței, sunt:
+Universitatea pilot nu oferă acces la directorul ei de conturi, deci autentificarea unică (SSO) nu este disponibilă acolo. Toți utilizatorii au însă un email instituțional, iar autentificarea se sprijină pe el (ADR-0017). Metodele sunt:
 
-1. **SSO instituțional**, ca metodă principală: OAuth/OIDC cu Microsoft Entra ID sau Google Workspace, după ce folosește universitatea pentru conturile instituționale, ori SAML 2.0, pe planurile furnizorului care îl includ;
-2. **legătura de autentificare** (*magic link*) trimisă pe emailul instituțional;
-3. **email și parolă**, doar dacă instituția o cere, cu minimum 12 caractere și respingerea parolelor compromise.
+1. **email și parolă**, ca metodă principală, cu parole de minimum 12 caractere și respingerea parolelor compromise;
+2. **un cod de 6 cifre trimis pe email** (*email OTP*, fără parolă), ca variantă secundară.
 
-**Autentificarea multifactor.** Pentru conturile SSO, MFA ține de politicile furnizorului instituțional (de exemplu, accesul condiționat din directorul universității). Pentru conturile fără SSO, rolurile `admin` și `general_secretariat` cer un al doilea factor (TOTP). API-ul verifică nivelul de asigurare al sesiunii (`aal2`) pe endpoint-urile de administrare, la aprobarea forței majore și la atribuirea rolurilor; fără al doilea factor, răspunde `403 auth.mfa_required`. În interfață, înrolarea se face la prima autentificare fără SSO, cu un cod QR pentru aplicația de autentificare; apoi codul se cere la fiecare autentificare și, printr-un dialog de verificare, la o acțiune care cere factorul.
+Ecranul de autentificare are un singur buton, „Intră în GENESIS”, care deschide fereastra de autentificare. **SSO-ul** (OAuth/OIDC cu Microsoft Entra ID sau Google Workspace, ori SAML 2.0, pe planurile furnizorului care îl includ) rămâne o capacitate opțională, pentru o instituție care are director propriu: se activează din configurația instalării și abia atunci apare și butonul lui.
+
+**Domeniile permise.** Se acceptă doar adrese din lista de domenii a instituției, `institution.settings.allowed_email_domains`; la universitatea pilot, `rau.ro` pentru personal și `stud.rau.ro` pentru studenți (cel din urmă trecut și în `student_email_domains`). Lista se verifică de două ori: în furnizorul de identitate, printr-un *hook* care refuză crearea unui utilizator din alt domeniu, și în API, la legarea contului de profilul aplicației.
+
+**Protecțiile autentificării.** Încercările de autentificare și trimiterile de cod sunt limitate pe adresă și pe IP, iar mesajele de eroare nu spun dacă un email există. Emailul trebuie verificat (prin cod sau prin linkul de confirmare) înainte ca un cont să primească vreun acces.
+
+**Autentificarea multifactor.** Rolurile `admin` și `general_secretariat` cer obligatoriu un al doilea factor (TOTP). API-ul verifică nivelul de asigurare al sesiunii (`aal2`) pe endpoint-urile de administrare, la aprobarea forței majore și la atribuirea rolurilor; fără al doilea factor, răspunde `403 auth.mfa_required`. În interfață, înrolarea se face la prima autentificare, cu un cod QR pentru aplicația de autentificare; apoi codul se cere la fiecare autentificare și, printr-un dialog de verificare, la o acțiune care cere factorul. La o instituție cu SSO, MFA-ul conturilor SSO poate ține și de politicile directorului ei.
 
 ### 3.2 Provizionarea conturilor
 
-Utilizatorii nu se înregistrează singuri. Accesul îl dă exclusiv o invitație:
+**Personalul** intră doar prin invitație, trimisă pe un domeniu de personal (la pilot, `rau.ro`):
 
 - administratorul și SG pot invita utilizatori, individual sau în bloc;
-- un SF poate invita doar profesori, în propria facultate;
-- studenții se invită în bloc, pe grupe.
+- un SF poate invita doar profesori, în propria facultate.
 
-Invitațiile sunt gestionate de aplicație, nu de furnizorul de identitate, pentru că invitațiile native ale furnizorului cer cheia de serviciu cu drepturi complete (`service_role`), pe care aplicația nu o folosește nicăieri. API-ul păstrează invitația în tabela `user_invitation` (email, roluri, expirare) și trimite emailul prin propriul *outbox*. La prima autentificare, pe un email verificat de furnizor și cu o invitație validă, se creează rândul `genesis.app_user` cu același identificator ca în furnizor; un cont autentificat fără invitație nu primește niciun rol și vede doar mesajul că nu are încă acces. Contul se leagă de profilul existent — de exemplu, de fișa unui profesor importată de secretariat — numai pe un email verificat și numai dacă există o invitație pentru el.
+**Studenții se înscriu singuri**, cu adresa de pe domeniul studenților (la pilot, `stud.rau.ro`). La prima autentificare reușită, cu emailul verificat, se creează contul aplicației cu rolul `student`, fără grupă. Un student fără grupă vede doar mesajul „Contul tău nu e încă legat de o grupă. Secretariatul facultății te adaugă la grupa ta.” și nu are acces la niciun orar. Secretariatul facultății îl leagă de grupă (`student_membership`), manual sau din importul grupelor, potrivind emailul; un student importat înainte de prima lui autentificare este legat automat, după email.
+
+Invitațiile sunt gestionate de aplicație, nu de furnizorul de identitate, pentru că invitațiile native ale furnizorului cer cheia de serviciu cu drepturi complete (`service_role`), pe care aplicația nu o folosește nicăieri. API-ul păstrează invitația în tabela `user_invitation` (email, roluri, expirare) și trimite emailul prin propriul *outbox*. La prima autentificare, pe un email verificat de furnizor și cu o invitație validă, se creează rândul `genesis.app_user` cu același identificator ca în furnizor; un cont de personal autentificat fără invitație nu primește niciun rol și vede doar mesajul că nu are încă acces. Contul se leagă de profilul existent — de exemplu, de fișa unui profesor importată de secretariat — numai pe un email verificat și numai dacă există o invitație pentru el.
+
+Înscrierea liberă a studenților aduce trei amenințări noi, tratate prin măsurile de mai sus: înscrierile în masă cu adrese de student (limitate de verificarea emailului și de limitele pe IP, iar un cont fără grupă nu vede nimic), ghicirea parolelor (parole lungi, respingerea celor compromise, limitarea încercărilor, al doilea factor pentru rolurile privilegiate) și abuzul trimiterii de coduri (limite pe adresă și pe IP).
 
 Nu există un orar public, fără cont: studentul își vede orarul grupei după autentificare.
 
@@ -260,7 +268,7 @@ Platforma are șase roluri. Un utilizator poate avea mai multe roluri, fiecare c
 | Secretariat de facultate (SF) | `faculty_secretariat` | facultatea proprie | construiește, generează și publică orarul facultății |
 | Decanat | `dean_office` | facultatea proprie | citește stadiul planificării și orarele publicate; poate aproba forțe majore, dacă instituția o configurează |
 | Profesor | `teacher` | propriile activități, la toate facultățile | își gestionează disponibilitatea, votează în conflictele în care e implicat |
-| Student | `student` | grupa proprie | își vede orarul grupei |
+| Student | `student` | grupa proprie | își vede orarul grupei; fără grupă, nu vede niciun orar |
 
 ### 4.2 Modelul de autorizare
 
@@ -474,7 +482,7 @@ CORS pe API este limitat la originea exactă a aplicației web, printr-o listă 
 
 ### 6.3 Limitarea ratei
 
-Limitarea ratei (*rate limiting*) folosește middleware-ul ASP.NET Core, cu partiționare pe utilizator pentru cererile autentificate și pe adresa IP pentru cele publice; autentificarea propriu-zisă este limitată de furnizorul de identitate. Valorile inițiale (Tabelul 11.6) se calibrează în pilot, pe traficul real. Limitatoarele țin starea în memoria procesului: cu o singură instanță a API-ului, valorile sunt exacte; peste două instanțe se adoptă un limitator distribuit pe Redis, cu aceleași politici.
+Limitarea ratei (*rate limiting*) folosește middleware-ul ASP.NET Core, cu partiționare pe utilizator pentru cererile autentificate și pe adresa IP pentru cele publice; autentificarea propriu-zisă — încercările de autentificare și trimiterile de cod pe email, pe adresă și pe IP — este limitată de furnizorul de identitate. Valorile inițiale (Tabelul 11.6) se calibrează în pilot, pe traficul real. Limitatoarele țin starea în memoria procesului: cu o singură instanță a API-ului, valorile sunt exacte; peste două instanțe se adoptă un limitator distribuit pe Redis, cu aceleași politici.
 
 *Tabelul 11.6 — Politicile inițiale de limitare a ratei.*
 
@@ -543,7 +551,7 @@ Niciun secret nu stă în repository sau în imaginile de container. Secretele d
 | Cheia privată VAPID a notificărilor push (perechea publică e servită prin `GET /push/vapid-public-key`) | API | doar la compromitere: o pereche nouă invalidează toate abonamentele push, iar dispozitivele trebuie reabonate |
 | Cheia HMAC a tokenurilor de acțiune (cu `kid`) | API | la 90 de zile; cheia veche validează până la expirarea tokenurilor emise (cel mult 7 zile) |
 | Cheia de semnare JWT a furnizorului de identitate | furnizorul de identitate | după politica furnizorului; API-ul preia cheia nouă din JWKS fără repornire |
-| Secretele aplicației OAuth la Entra ID sau Google | furnizorul de identitate | după politica universității, înainte de expirare |
+| Secretele aplicației OAuth la Entra ID sau Google (doar la o instituție cu SSO) | furnizorul de identitate | după politica universității, înainte de expirare |
 | Certificatele TLS interne | API, worker, Redis | anual |
 | Cheile depozitului de backup și cheia de criptare a copiilor | jobul de backup | anual; cheia veche se păstrează pentru restaurarea copiilor vechi |
 | Cheia publică `anon` a furnizorului | aplicația web | publică prin natura ei, nu este secret |
@@ -695,7 +703,7 @@ Matricea de permisiuni generează teste de integrare care rulează API-ul pe o b
 | Capitol ASVS | Cum este acoperit |
 |--------------|-------------------|
 | 1 · Arhitectură și modelarea amenințărilor | modelul STRIDE, revizuit la fiecare decizie de arhitectură nouă; autorizarea doar în API, RLS ca strat secundar |
-| 2 · Autentificare | SSO ca metodă principală; politica de parole și limitele furnizorului; MFA pentru administrare fără SSO |
+| 2 · Autentificare | email și parolă sau cod pe email, doar de pe domeniile permise; parole de minimum 12 caractere, fără parole compromise; limitarea încercărilor și a trimiterilor de cod; MFA obligatoriu pentru administrare și SG |
 | 3 · Sesiuni | tokenul de reîmprospătare revocat la deconectare; `HttpOnly` lipsește intenționat în varianta implicită (abatere compensată de CSP), prezent în BFF; validarea JWT cu listă permisă de algoritmi |
 | 4 · Controlul accesului | politici și verificări pe resursă; roluri de bază de date dedicate; RLS *fail closed*; Bearer în loc de cookie (fără CSRF); MFA pentru administrare |
 | 5 · Validare și codificare | validarea DTO-urilor; escaparea implicită în React și *Trusted Types*; interogări parametrizate; importuri fără entități externe XML |
@@ -719,7 +727,7 @@ Acoperirea este, în acest stadiu, de proiectare. ASVS a ajuns între timp la ve
 
 ## 11. Rezumat
 
-- **Autentificarea** depinde doar de un JWT OIDC standard, validat local cu chei asimetrice și listă permisă de algoritmi; rolurile se încarcă din baza aplicației, nu din token, deci retragerea unui rol are efect imediat. Accesul se dă doar prin invitație.
+- **Autentificarea** depinde doar de un JWT OIDC standard, validat local cu chei asimetrice și listă permisă de algoritmi; rolurile se încarcă din baza aplicației, nu din token, deci retragerea unui rol are efect imediat. Se acceptă doar adrese de pe domeniile instituției; personalul intră doar prin invitație, iar studenții se înscriu singuri, dar nu văd niciun orar până nu îi leagă secretariatul de o grupă.
 - **Autorizarea** este centralizată în API, pe trei niveluri (endpoint, resursă, câmp), cu refuz implicit; matricea de permisiuni este și generator de teste.
 - **Apărarea în adâncime** face ca separarea facultăților și garanția împotriva dublei rezervări să nu depindă de corectitudinea API-ului: schema `genesis` neexpusă, roluri de bază de date fără privilegii de ocolire, RLS *fail closed* pe tabelele sensibile, contexte de sistem verificate în bază, scrieri în registrul de angajamente serializate pe semestru și constrângerea de excludere.
 - **Votul din email** folosește tokenuri opace, de unică folosință, cu un singur scop, purtate în fragmentul adresei și confirmate explicit.

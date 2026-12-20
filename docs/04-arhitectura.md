@@ -78,7 +78,7 @@ Tacticile alese pentru aceste scenarii sunt prezentate pe parcursul capitolului.
 | **Decanat** | Urmărește orarul facultății; comentează și urmărește discuțiile care o ating, fără să voteze; aprobă forța majoră pentru grupele facultății, dacă instituția configurează dubla aprobare. | Vederea facultății, coada de forță majoră, jurnalul de audit al facultății. |
 | **Profesor** | Își vede orarul la toate facultățile; își declară disponibilitatea recurentă și indisponibilitățile punctuale; votează propunerile de rezolvare. | „Orarul meu”, disponibilitatea, conflictele proprii. |
 | **Student** | Își vede orarul grupei, cu cont; se abonează la calendar printr-un flux ICS personal. | Orarul grupei (doar citire). |
-| **Administrator tehnic** | Utilizatori, roluri, setări instituționale, integrarea autentificării unice (SSO), operarea. | Consola de administrare. |
+| **Administrator tehnic** | Utilizatori, roluri, setări instituționale (inclusiv domeniile de email permise), configurarea autentificării, operarea. | Consola de administrare. |
 
 Toate vederile sunt în aceeași aplicație web, separate pe zone de rută per rol și protejate pe rol în API ([Interfața](09-interfata.md), [Securitate](11-securitate.md)).
 
@@ -97,7 +97,7 @@ flowchart LR
     ST["«person»<br/>Student<br/>orarul grupei"]
     AD["«person»<br/>Administrator<br/>utilizatori, roluri, operare"]
     G["«software system»<br/>GENESIS 2.0<br/>generarea și gestionarea colaborativă<br/>a orarelor universității"]
-    IDP["«external system»<br/>Furnizor de identitate<br/>Supabase Auth sau SSO instituțional"]
+    IDP["«external system»<br/>Furnizor de identitate<br/>Supabase Auth: email instituțional,<br/>parolă sau cod pe email"]
     MAIL["«external system»<br/>Resend<br/>email tranzacțional"]
     CAL["«external system»<br/>Calendare personale<br/>Google, Outlook, Apple"]
     SRC["«external system»<br/>Surse de date existente<br/>fișiere Excel și CSV"]
@@ -123,7 +123,7 @@ flowchart LR
     class IDP,MAIL,CAL,SRC,PUSH external
 ```
 
-Sistemele externe sunt cinci și toate comunică prin interfețe standard. Furnizorul de identitate (Supabase Auth sau autentificarea unică a universității) este folosit doar prin protocolul OpenID Connect (OIDC): API-ul validează local *tokenul* JWT (*JSON Web Token*) [Jones et al., 2015] cu cheile publice ale emitentului (JWKS), iar rolurile utilizatorilor **nu** sunt în token, ci în baza aplicației. Serviciul de email primește mesaje deja randate, le livrează și trimite înapoi, prin *webhook*, stările de livrare. Calendarele personale citesc fluxuri iCalendar (ICS) [Desruisseaux, 2009]. Fișierele Excel și CSV exportate din sursele existente ajung la secretariate, care le încarcă prin aplicație. Serviciile de push sunt cele ale browserelor (Google, Mozilla, Apple), apelate prin protocolul standard Web Push, cu chei VAPID: platforma le trimite notificări criptate pentru dispozitivele abonate, fără un furnizor intermediar (ADR-0015).
+Sistemele externe sunt cinci și toate comunică prin interfețe standard. Furnizorul de identitate (Supabase Auth, cu emailul instituțional și parolă sau cod pe email, doar de pe domeniile permise ale instituției; ADR-0017) este folosit doar prin protocolul OpenID Connect (OIDC): API-ul validează local *tokenul* JWT (*JSON Web Token*) [Jones et al., 2015] cu cheile publice ale emitentului (JWKS), iar rolurile utilizatorilor **nu** sunt în token, ci în baza aplicației. Serviciul de email primește mesaje deja randate, le livrează și trimite înapoi, prin *webhook*, stările de livrare. Calendarele personale citesc fluxuri iCalendar (ICS) [Desruisseaux, 2009]. Fișierele Excel și CSV exportate din sursele existente ajung la secretariate, care le încarcă prin aplicație. Serviciile de push sunt cele ale browserelor (Google, Mozilla, Apple), apelate prin protocolul standard Web Push, cu chei VAPID: platforma le trimite notificări criptate pentru dispozitivele abonate, fără un furnizor intermediar (ADR-0015).
 
 Contează și ce lipsește din diagramă. Nu există o integrare directă cu un sistem de școlaritate: planurile de învățământ se importă din fișiere. Nu există nicio cale de la browser direct la baza de date. Absența acestei căi este o decizie, nu o omisiune: platforma Supabase oferă un API REST generat automat peste tabele, protejat de securitatea la nivel de rând, dar folosirea lui ar fi împărțit regulile de autorizare între SQL și C# (ADR-0006).
 
@@ -426,7 +426,7 @@ Trei artefacte sunt generate la build și versionate în depozit: documentul Ope
 | **Hangfire** | Coada durabilă de joburi, pe PostgreSQL. Patru cozi, cu procesoare și concurență configurate explicit; joburile primesc doar identificatori. | [API și timp real](10-api-si-timp-real.md#4-joburile-și-cozile) |
 | **Redis** | Date efemere: canalele de progres, indicatorii de anulare, *backplane*-ul SignalR (magistrala dintre instanțele API), cache-ul de roluri (60 s) și al interogărilor grele, prezența în editor. Poate fi golit oricând fără pierderi. | [API și timp real](10-api-si-timp-real.md) |
 | **SignalR** | Un singur hub autentificat, cu grupuri autorizate de server (rulare, versiune, facultate, discuție, utilizator); evenimente subțiri, transport exclusiv WebSocket. | [API și timp real](10-api-si-timp-real.md#5-timp-real-signalr) |
-| **Supabase Auth** | Furnizorul de identitate implicit (cloud sau găzduit de universitate), cu chei JWT asimetrice publicate prin JWKS. API-ul depinde doar de un JWT OIDC standard, deci furnizorul se poate înlocui (Microsoft Entra ID, Keycloak) prin configurare. Invitațiile și rolurile sunt gestionate de aplicație, nu de furnizor. | [Securitate](11-securitate.md) |
+| **Supabase Auth** | Furnizorul de identitate implicit (cloud sau găzduit de universitate), cu chei JWT asimetrice publicate prin JWKS. Autentificarea se face cu emailul instituțional, prin parolă sau cu un cod de 6 cifre primit pe email, doar pe domeniile permise ale instituției, verificate de un *hook* al furnizorului și din nou în API (ADR-0017); SSO-ul unei instituții cu director propriu se poate activa din configurație. API-ul depinde doar de un JWT OIDC standard, deci furnizorul se poate înlocui (Microsoft Entra ID, Keycloak) prin configurare. Invitațiile personalului, înscrierea studenților și rolurile sunt gestionate de aplicație, nu de furnizor. | [Securitate](11-securitate.md) |
 | **Servicii de push** | Livrarea notificărilor Web Push pe dispozitivele abonate (desktop, Android, iOS cu aplicația instalată). API-ul semnează cererile cu cheile VAPID ale instalării; conținutul notificării e criptat pentru dispozitiv și minim (titlul și legătura). | [API și timp real](10-api-si-timp-real.md#7-notificări-și-email) |
 | **Resend** | Trimiterea emailurilor tranzacționale. Șabloanele se scriu în React Email, se exportă la build în HTML cu marcaje Liquid și se randează în .NET; trimiterea pleacă din outbox, cu reîncercări și cheie de idempotență. | [API și timp real](10-api-si-timp-real.md#7-notificări-și-email) |
 
@@ -694,7 +694,7 @@ Platforma folosește .NET 11, o versiune cu suport scurt (STS) care se încheie 
 
 ## 10. Decizii de arhitectură
 
-Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor de arhitectură (*Architecture Decision Records*, ADR), fiecare cu context, decizie, consecințe și alternativele respinse. Secțiunea le rezumă pe toate cele cincisprezece. Ele sunt legate între ele: de exemplu, ADR-0005 și ADR-0014 împreună dau garanția împotriva dublei rezervări, iar ADR-0002, ADR-0004 și ADR-0007 împreună dau separarea calculului de API.
+Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor de arhitectură (*Architecture Decision Records*, ADR), fiecare cu context, decizie, consecințe și alternativele respinse. Secțiunea le rezumă pe toate cele șaptesprezece. Ele sunt legate între ele: de exemplu, ADR-0005 și ADR-0014 împreună dau garanția împotriva dublei rezervări, iar ADR-0002, ADR-0004 și ADR-0007 împreună dau separarea calculului de API.
 
 | ADR | Decizie | Atribut susținut în primul rând |
 |-----|---------|---------------------------------|
@@ -713,6 +713,8 @@ Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor d
 | 0013 | algoritm memetic cu evaluare incrementală și insule | performanță, reproductibilitate, testabilitate |
 | 0014 | toate scrierile în registru serializate pe semestru, în `READ COMMITTED` | integritate, performanța publicării |
 | 0015 | tipar unic de încărcare rapidă, cache pe server și în browser, PWA cu citire offline, notificări Web Push | performanță percepută, disponibilitatea informației |
+| 0016 | CSP livrat întâi în modul de raportare, compatibil cu paginile prerandate (propus) | securitate, performanță |
+| 0017 | autentificare cu emailul instituțional (parolă sau cod pe email), doar pe domeniile permise; personalul prin invitație, studenții se înscriu singuri (propus) | disponibilitate pentru pilot, securitate |
 
 ### ADR-0001 · O instalare per universitate (*single-tenant*)
 
@@ -886,6 +888,25 @@ Scorul de 0–100 % rămâne doar un indicator de interfață pentru soluțiile 
 **Consecințe.** Ecranele se încarcă repede pe telefon și pe rețele slabe, orarul se poate consulta fără rețea, iar profesorii și studenții află imediat de o modificare, fără să depindă de email. Fiecare ecran nou urmează același tipar. În schimb, fiecare tip de resursă cere declarate durata de valabilitate și eticheta de invalidare, ecranele-tablou cer endpointuri în plus, iar *service worker*-ul cere versionare atentă: o versiune nouă a aplicației înlocuiește cache-ul vechi. Cheile VAPID devin un secret de instalare, tabela `push_subscription` intră în registrul prelucrărilor și în politicile de securitate la nivel de rând, iar utilizatorii de iOS trebuie îndrumați să instaleze aplicația.
 
 **Alternative respinse.** *Aplicații mobile native*: rămân în afara versiunii 2.0; PWA dă instalarea, offline-ul și notificările fără un al doilea cod sursă și fără publicare în magazinele de aplicații. *Polling pentru prospețimea datelor*: SignalR există deja (ADR-0008) și invalidează exact ce s-a schimbat. *Firebase Cloud Messaging sau alt serviciu terț de notificări*: Web Push standard lucrează direct cu serviciile de push ale browserelor, fără un furnizor în plus în registrul prelucrărilor. *Un endpoint generic de tip GraphQL*: ar fi schimbat stilul întregului API pentru un câștig pe care endpointurile agregate îl dau doar pe ecranele unde contează.
+
+### ADR-0017 · Autentificare cu emailul instituțional: parolă și cod pe email, domenii permise, înscrierea studenților
+
+**Status.** Propus.
+
+**Context.** Specificația punea pe primul loc autentificarea unică (SSO) cu directorul universității (Microsoft Entra ID sau Google Workspace). Pentru universitatea pilot, proiectul nu are acces la directorul universității, deci nu poate înregistra o aplicație în el. Toți utilizatorii au în schimb un email instituțional: personalul pe `rau.ro`, studenții pe `stud.rau.ro`. Invitațiile pentru toți studenții ar fi însemnat mii de emailuri, legate de importul grupelor.
+
+**Decizie.**
+
+- *Metodele.* Email și parolă, ca metodă principală, și un cod de 6 cifre trimis pe email, ca variantă secundară, prin Supabase Auth. Ecranul de autentificare are un singur buton, „Intră în GENESIS”; butonul pentru SSO nu se afișează. SSO-ul rămâne o capacitate pentru instituțiile cu director propriu și se activează din configurația instalării.
+- *Domeniile permise.* Se acceptă doar adrese din lista instituției (`allowed_email_domains`; la pilot, `rau.ro` și `stud.rau.ro`), verificată de două ori: de un *hook* al furnizorului, care refuză crearea unui utilizator din alt domeniu, și de API, la legarea contului de profilul aplicației.
+- *Personalul* intră doar prin invitație, trimisă pe un domeniu de personal.
+- *Studenții* se înscriu singuri, cu adresa de pe domeniul studenților: la prima autentificare cu emailul verificat primesc rolul `student`, fără grupă, și nu văd niciun orar până când secretariatul facultății nu îi leagă de grupă, manual sau din importul grupelor; un student importat înainte de prima autentificare se leagă automat, după email.
+- *Al doilea factor* (TOTP) este obligatoriu pentru `admin` și `general_secretariat`.
+- *Protecțiile:* parole de minimum 12 caractere, cu respingerea celor compromise; limitarea încercărilor de autentificare și a trimiterilor de cod, pe adresă și pe IP; mesaje de eroare care nu spun dacă un email există.
+
+**Consecințe.** Pilotul nu depinde de directorul universității, iar secretariatele nu mai trimit mii de invitații. În schimb, aplicația are parole de gestionat (resetare, reguli, limitarea încercărilor), livrarea emailului devine critică pentru coduri și confirmări, iar starea „student fără grupă” trebuie tratată în interfață și în autorizare. Modelul amenințărilor primește înscrierile în masă cu adrese de student, ghicirea parolelor și abuzul trimiterii de coduri ([Securitate](11-securitate.md)).
+
+**Alternative respinse.** *SSO cu directorul universității*: nu e disponibil pentru pilot; rămâne opțiunea preferată pentru o instituție care îl oferă. *Doar invitații, și pentru studenți*: sigur, dar scump pentru secretariate și dependent de importul complet al studenților înainte de semestru. *Rolul dat după domeniu, pentru toți*: un angajat care nu e profesor ar primi rolul de profesor. *Doar cod pe email, fără parole*: fiecare autentificare ar depinde de livrarea emailului; rămâne varianta secundară.
 
 ## 11. Riscuri arhitecturale și datorie tehnică asumată
 

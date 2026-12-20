@@ -26,7 +26,7 @@ GENESIS 2.0 este *single-tenant*: o instalare servește o singură universitate,
 | `worker` | generarea orarelor (procesul de calcul, motorul GA) | fără stare; primește instantanee fără date personale; nu expune porturi |
 | `migrator` | migrațiile bazei de date și schema cozii de joburi | job unic, rulat înaintea fiecărui deploy |
 | PostgreSQL | baza de date a aplicației (schema `genesis`) și coada de joburi Hangfire (schema `hangfire`) | singura sursă de adevăr |
-| Furnizorul de identitate | emite JWT OIDC; federat cu SSO-ul universității | Supabase Auth sau orice furnizor OIDC |
+| Furnizorul de identitate | emite JWT OIDC; autentificare cu emailul instituțional (parolă sau cod pe email), doar de pe domeniile permise; opțional, SSO-ul universității | Supabase Auth sau orice furnizor OIDC |
 | Redis | evenimente de progres, anularea rapidă a rulărilor, *backplane* SignalR, *cache*-ul scurt al rolurilor | doar date efemere; persistență dezactivată |
 | `caddy` | proxy invers și TLS automat | singurul punct expus pe internet în varianta *self-hosted* |
 | `otel-collector` | colectarea telemetriei (trasări, metrici, jurnale) | filtrează datele sensibile înainte de export |
@@ -159,7 +159,7 @@ Diferența reală dintre variante nu este costul infrastructurii, ci timpul de a
 | Resend | emailul | A; opțional în B |
 | Serviciul de observabilitate (UE) | metrici, jurnale, trasări | A, opțional |
 | GitHub | accesul la imaginile din registry și mediile de deploy | A, B |
-| Directorul universității (Entra ID sau Google Workspace) | SSO; drepturi de înregistrare a unei aplicații | A, B |
+| Directorul universității (Entra ID sau Google Workspace), doar dacă instituția folosește SSO | SSO; drepturi de înregistrare a unei aplicații | A, B, opțional |
 | Zona DNS a universității | domeniile aplicației, ale API-ului și ale emailului | A, B |
 
 Datele personale se găzduiesc în UE. Înainte de a încărca date reale, universitatea semnează acorduri de prelucrare a datelor cu fiecare furnizor care le prelucrează (N-06; vezi [Securitate](11-securitate.md)).
@@ -169,6 +169,7 @@ Datele personale se găzduiesc în UE. Înainte de a încărca date reale, unive
 - numele de domeniu: aplicația web, API-ul și adresa de trimitere a emailurilor;
 - datele instituției: numele, sigla, fusul orar (`Europe/Bucharest`), limba implicită și regula de aprobare a forței majore (doar SG sau SG și decanatul facultății afectate);
 - lista facultăților: cod, nume, culoare, clădirea principală;
+- domeniile de email permise: cele ale personalului, pe care se trimit invitații, și cel al studenților, pe care studenții își creează singuri contul (la universitatea pilot, `rau.ro` și `stud.rau.ro`);
 - adresele primului administrator și ale primului cont SG;
 - un seif pentru secrete, accesibil doar administratorilor.
 
@@ -186,8 +187,8 @@ flowchart TD
     MIG --> UP["Pornirea api, worker, web"]
     UP --> EM["Domeniul de email verificat"]
     EM --> INIT["Inițializarea instanței"]
-    INIT --> SSO["SSO și emailul de test"]
-    SSO --> HC{"Verificările de sănătate<br/>trec?"}
+    INIT --> AUTHCFG["Domeniile permise, emailul de test<br/>și, opțional, SSO"]
+    AUTHCFG --> HC{"Verificările de sănătate<br/>trec?"}
     HC -- nu --> FIX["Corectarea configurației<br/>componentei raportate"]
     FIX --> HC
     HC -- da --> BK["Primul backup și<br/>primul test de restaurare"]
@@ -205,7 +206,7 @@ flowchart TD
 3. În setările API-ului de date al furnizorului, schema `genesis` **nu** se expune. Aplicația nu folosește schema `public`, iar cheia `service_role` nu se configurează în niciun container.
 4. Conexiunile folosesc fie *pooler*-ul furnizorului (Supavisor) în *session mode* (portul 5432), fie conexiunea directă. *Transaction mode* (portul 6543) **nu** se folosește: reutilizează conexiunea serverului între tranzacțiile unor clienți diferiți, ceea ce este incompatibil cu instrucțiunile pregătite automat de Npgsql [Npgsql, f.a.] și cu interogările de durată ale cozii de joburi [Hangfire, f.a.-b].
 5. Conexiunile folosesc TLS cu verificarea completă a certificatului (`SSL Mode=VerifyFull`), cu certificatul rădăcină al furnizorului.
-6. În setările de autentificare: înregistrarea liberă dezactivată, durata maximă a sesiunii de 7 zile, timpul de inactivitate de 12 ore, adresa aplicației web în lista de redirecționări permise, factorul secundar TOTP activat.
+6. În setările de autentificare: metodele email și parolă și cod pe email activate; parole de minimum 12 caractere, cu respingerea celor compromise; confirmarea emailului obligatorie; *hook*-ul de dinaintea creării utilizatorului, care refuză adresele din afara domeniilor permise ale instituției (înscrierea rămâne posibilă doar pe ele, ADR-0017); limitele de rată pentru autentificare și pentru trimiterea codurilor; durata maximă a sesiunii de 7 zile, timpul de inactivitate de 12 ore, adresa aplicației web în lista de redirecționări permise, factorul secundar TOTP activat.
 
 În varianta B, se pornește containerul PostgreSQL cu depozitul pgBackRest, se configurează `shared_buffers` și `max_connections` ca în Tabelul 12.4 și se alege furnizorul de identitate, configurat apoi prin variabilele `Auth__*` (§7.1).
 
@@ -219,7 +220,7 @@ Aplicația folosește trei roluri dedicate, niciunul superutilizator sau cu drep
 
 ### 6.4 Pornirea serviciilor
 
-Repository-ul conține un șablon de deploy (planificat), cu fișierele Compose pentru nodurile fiecărei variante, un fișier de exemplu cu toate variabilele documentate și fără valori secrete, configurația proxy-ului (TLS automat, rutarea spre `web`, `api`, hubul de timp real și fluxurile ICS, cu eliminarea tokenurilor din jurnale), configurația de observabilitate, configurația de backup și lista de verificare a instalării (DNS, certificate, SPF/DKIM/DMARC, SSO, primul backup, primul test de restaurare).
+Repository-ul conține un șablon de deploy (planificat), cu fișierele Compose pentru nodurile fiecărei variante, un fișier de exemplu cu toate variabilele documentate și fără valori secrete, configurația proxy-ului (TLS automat, rutarea spre `web`, `api`, hubul de timp real și fluxurile ICS, cu eliminarea tokenurilor din jurnale), configurația de observabilitate, configurația de backup și lista de verificare a instalării (DNS, certificate, SPF/DKIM/DMARC, domeniile de email permise și *hook*-ul de autentificare, SSO dacă instituția îl folosește, primul backup, primul test de restaurare).
 
 Fragmentul următor arată forma pornirii în varianta B; numele fișierelor și ale serviciilor se confirmă la primul *release*.
 
@@ -245,17 +246,23 @@ Inițializarea se face o singură dată, după primul deploy, cu un utilitar de 
 6. invită primul administrator și primul cont SG;
 7. rulează verificările de sănătate și afișează pașii rămași din lista de verificare.
 
-Rulat a doua oară, utilitarul refuză crearea unei a doua instituții și nu dublează facultățile. Domeniul de email trebuie să fie verificat înainte de inițializare, pentru că aceasta trimite invitații. Dacă primele conturi nu folosesc SSO, la prima autentificare își înrolează al doilea factor (TOTP).
+Rulat a doua oară, utilitarul refuză crearea unei a doua instituții și nu dublează facultățile. Domeniul de email trebuie să fie verificat înainte de inițializare, pentru că aceasta trimite invitații. Primul administrator și primul cont SG își înrolează la prima autentificare al doilea factor (TOTP), obligatoriu pentru rolurile lor.
 
-### 6.6 Configurarea SSO
+### 6.6 Configurarea autentificării
 
-Ordinea de preferință a metodelor de autentificare este SSO instituțional, legătura de autentificare pe email, email și parolă (doar dacă instituția o cere). Până la validarea SSO, legătura pe email rămâne disponibilă, ca primele conturi să se poată autentifica.
+Metodele de autentificare sunt emailul instituțional cu parolă, ca metodă principală, și codul de 6 cifre trimis pe email, ca variantă secundară (ADR-0017). Configurarea are trei pași:
+
+1. în setările instituției se trec domeniile de email permise (`allowed_email_domains`) și, dintre ele, domeniile studenților (`student_email_domains`); la universitatea pilot, `rau.ro` și `stud.rau.ro`;
+2. în furnizorul de identitate se activează *hook*-ul care refuză crearea unui utilizator din afara acestor domenii; API-ul repetă verificarea la legarea contului;
+3. se verifică livrarea emailurilor de autentificare (codurile și confirmările), care trec prin același domeniu de trimitere ca restul emailurilor (§6.7).
+
+**SSO-ul** este opțional, pentru o instituție care are director propriu; universitatea pilot nu îl folosește. Dacă se activează:
 
 - **Microsoft Entra ID:** se înregistrează o aplicație *single-tenant* (doar conturile directorului universității), cu adresa de *callback* a furnizorului de identitate; secretul de client se păstrează în seif, cu data expirării; furnizorul Microsoft se activează în furnizorul de identitate; în setările instituției se verifică lista domeniilor de email acceptate. Politicile MFA ale conturilor SSO rămân în sarcina directorului universității.
 - **Google Workspace:** se creează un client OAuth de tip aplicație web, cu aceeași adresă de *callback*, restricționat la domeniul universității.
 - **SAML 2.0** este disponibil prin furnizorul de identitate, pe planurile care îl includ; în varianta B, aceeași configurare se face în GoTrue sau Keycloak.
 
-**Testul:** autentificarea cu un cont de probă din directorul universității. Dacă API-ul respinge tokenul, jurnalul indică revendicarea greșită: emitentul (`iss`), audiența (`aud = authenticated`) sau algoritmul (trebuie să fie asimetric, ES256 sau RS256). Un cont autentificat fără invitație vede mesajul că nu are încă acces — comportamentul este corect. Rotirea cheilor de semnare la furnizor nu cere repornirea API-ului.
+**Testul:** autentificarea cu un cont de probă de pe un domeniu de personal (și, dacă e activat, din directorul universității); o adresă din afara domeniilor permise trebuie refuzată, iar o adresă de student trebuie să ajungă la mesajul că nu e încă legată de o grupă. Dacă API-ul respinge tokenul, jurnalul indică revendicarea greșită: emitentul (`iss`), audiența (`aud = authenticated`) sau algoritmul (trebuie să fie asimetric, ES256 sau RS256). Un cont de personal autentificat fără invitație vede mesajul că nu are încă acces — comportamentul este corect. Rotirea cheilor de semnare la furnizor nu cere repornirea API-ului.
 
 ### 6.7 Configurarea emailului
 
@@ -684,7 +691,8 @@ curl -fsS https://api.<domeniu>/health/ready
 | Simptom | Cauza probabilă | Rezolvare |
 |---------|-----------------|-----------|
 | Toate cererile API răspund 401 | emitentul sau audiența greșite; JWKS inaccesibil | verificarea `Auth__Authority`, `Auth__Audience`, `Auth__JwksUrl` și a alertei JWKS |
-| Utilizatorii văd mesajul că nu au încă acces | lipsa invitației sau email neverificat de furnizor | trimiterea invitației; verificarea domeniilor de email din setări |
+| Utilizatorii văd mesajul că nu au încă acces | lipsa invitației (personal), email neverificat de furnizor sau adresă din afara domeniilor permise | trimiterea invitației; verificarea domeniilor de email din setări și a *hook*-ului de autentificare |
+| Studenții nu își văd orarul după înscriere | contul nu e încă legat de o grupă | legarea de grupă de către secretariatul facultății, manual sau din importul grupelor |
 | Erori de tip *prepared statement* sau joburi blocate | conexiune prin *transaction mode* | *session mode* sau conexiune directă |
 | Generările durează mult mai mult decât de obicei | vCPU partajate; `DOTNET_PROCESSOR_COUNT` greșit; colectorul *Server* activat | verificarea tipului mașinii și a variabilelor workerului |
 | Rularea rămâne în coadă | worker oprit sau absent din coada de joburi | procedura „Rulare blocată sau worker absent”; jurnalele și conexiunea workerului |

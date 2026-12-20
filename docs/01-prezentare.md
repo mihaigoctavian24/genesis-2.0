@@ -183,7 +183,7 @@ Exemplele din documentație folosesc câteva personaje fictive, construite din s
 | **Mihaela** | secretariatul unei facultăți, primitoare de cuplaje | să știe din timp ce cuplaje are, să le poată accepta sau negocia, și ca orarul ei să fie construit în jurul lor | află ora cursului cuplat după ce și-a făcut orarul; refacerea durează zile |
 | **Radu** | profesor la trei facultăți și la un master modular | un singur orar cu tot ce are; să nu mai fie programat în două locuri deodată; să-și poată muta o oră fără zece emailuri | trei orare separate, în formate diferite; suprapuneri descoperite de el; reprogramări prin telefon |
 | **Ioana** | studentă la un master modular în limba engleză | să știe pe telefon unde și când are ore săptămâna aceasta; să afle imediat de o mutare | nu e clar ce se ține în săptămâna pară și ce în cea impară; află de mutări din grupul de mesagerie |
-| **Bogdan** | administrator IT | o instalare simplu de întreținut, cu autentificare instituțională, backup verificat și fără surprize de securitate | — |
+| **Bogdan** | administrator IT | o instalare simplu de întreținut, cu autentificare pe emailul instituțional, backup verificat și fără surprize de securitate | — |
 | **Decanatul** | conducerea facultății | vizibilitate asupra orarului, a discuțiilor și a excepțiilor facultății | excepții acordate fără urmă scrisă |
 
 ### 4.3 Contextul sistemului
@@ -201,7 +201,7 @@ flowchart LR
         IT["Administratorul IT"]
     end
     G["GENESIS 2.0"]
-    IDP["Furnizorul de identitate<br/>(autentificare instituțională)"]
+    IDP["Furnizorul de identitate<br/>(autentificare cu emailul instituțional)"]
     MAIL["Serviciul de email"]
     CAL["Calendarele personale (ICS)"]
     SRC["Surse de date existente<br/>(Excel / CSV)"]
