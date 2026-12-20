@@ -27,14 +27,14 @@ Există și o a șasea categorie, a **comutatoarelor experimentale**, care activ
 Parametrii algoritmului formează o configurație, `GaConfig`, care face parte din instantaneul imutabil al problemei (*snapshot*). Drumul ei este următorul (Figura 7.1):
 
 1. **Profilul.** Ponderile soft și configurația algoritmului se păstrează în profiluri de parametri (`engine_profile`), la nivelul instituției sau al unei facultăți (§12).
-2. **Ajustările de rulare.** La pornirea unei generări, secretariatul alege un profil și poate ajusta câțiva parametri peste el (populația, insulele, ponderile, bugetul de timp, seed-ul).
+2. **Ajustările de rulare.** La pornirea unei generări, secretariatul alege un profil și poate ajusta câțiva parametri peste el (populația, operatorii, ponderile, bugetul de timp, seed-ul); parametrii structurali, inclusiv numărul de insule, nu se ajustează.
 3. **Validarea.** API-ul validează configurația rezultată înainte de a salva instantaneul: intervalele din tabelele acestui capitol sunt **limite stricte**, iar comutatoarele experimentale sunt respinse în afara aplicației de experimente.
 4. **Copierea.** Configurația validată se copiază în instantaneu și în înregistrarea rulării (`generation_run.ga_config`). O modificare ulterioară a profilului nu schimbă rulările vechi, ceea ce păstrează reproductibilitatea ([N-08](02-cerinte.md)).
 
 ```mermaid
 flowchart LR
     P1[("Profilul instituției<br/>sau al facultății")] --> SEL["Secretariatul alege profilul"]
-    SEL --> ADJ["Ajustări opționale:<br/>populație, insule, ponderi,<br/>buget de timp, seed"]
+    SEL --> ADJ["Ajustări opționale:<br/>populație, operatori, ponderi,<br/>buget de timp, seed"]
     ADJ --> VAL{"Validare în API:<br/>intervale stricte,<br/>fără comutatoare experimentale"}
     VAL -- "respinsă" --> ERR["Eroare de validare"]
     VAL -- "acceptată" --> SNAP[("Instantaneul problemei<br/>cu GaConfig și seed")]
@@ -132,7 +132,7 @@ Imigranții constructivi urmează ideea imigranților aleatori, găsiți mai rob
 | Parametru | Simbol | Implicit | Interval | Efect | Stabilire |
 |-----------|--------|---------:|----------|-------|-----------|
 | `Mode` | — | `generate` | `generate`, `replan` | scorul $(h, s)$ la generare sau $(h, p, s)$ la replanificare; pornirea la cald din versiunea publicată | rulare |
-| `TimeBudgetSeconds` | — | 300 s | 10–3 600 s în configurația motorului; 10–1 800 s la pornirea unei generări din API | bugetul de timp real al rulării | rulare |
+| `TimeBudgetSeconds` | — | 300 s | 10–1 800 s (aceeași limită în configurația motorului și la pornirea unei generări din API) | bugetul de timp real al rulării | rulare |
 | `StagnationGenerations` | $S$ | 100 de generații | 50–1 000 | oprirea prin convergență: soluție fezabilă și cost soft neîmbunătățit de $S$ generații | fix |
 | `MaxGenerations` | $G_{\max}$ | nelimitat | ≥ 1 | plafonul de generații; criteriul primar când se cere replicarea exactă | rulare |
 | seed | — | generat de server | întreg pe 64 de biți | sămânța generatoarelor pseudoaleatoare; salvată cu rularea | rulare |
@@ -262,7 +262,7 @@ Fiecare facultate își poate crea profiluri proprii, pornind de la cele ale ins
 
 ### 12.3 Ajustările de rulare
 
-În dialogul de pornire a generării, secretariatul vede profilul ales și poate ajusta, opțional, câțiva parametri peste el: populația, numărul de insule, ponderile, bugetul de timp și seed-ul. Interfața arată câte valori diferă de profil, ca ajustarea să rămână vizibilă. Cât rulează generarea, parametrii sunt doar de citit; ei apar, împreună cu seed-ul, într-o secțiune „Detalii tehnice”, restrânsă implicit, singurul loc din interfața secretariatelor unde apar termeni ca „algoritm genetic”, „insule” sau „LAHC” (vezi [Interfața](09-interfata.md)).
+În dialogul de pornire a generării, secretariatul vede profilul ales și poate ajusta, opțional, câțiva parametri peste el: populația, operatorii, ponderile, bugetul de timp și seed-ul (numărul de insule e fix). Interfața arată câte valori diferă de profil, ca ajustarea să rămână vizibilă. Cât rulează generarea, parametrii sunt doar de citit; ei apar, împreună cu seed-ul, într-o secțiune „Detalii tehnice”, restrânsă implicit, singurul loc din interfața secretariatelor unde apar termeni ca „algoritm genetic”, „insule” sau „LAHC” (vezi [Interfața](09-interfata.md)).
 
 ## 13. Cine ce poate ajusta
 
@@ -273,7 +273,7 @@ Tabelul 7.14 rezumă drepturile asupra parametrilor, după rolurile definite în
 | Ce | Secretariatul facultății | Secretariatul general | Profesorul | Administratorul |
 |----|:------------------------:|:---------------------:|:----------:|:---------------:|
 | alege profilul și pornește o generare | ✓ | — | — | — |
-| ajustări de rulare (populație, insule, ponderi, buget de timp, seed) | ✓ | — | — | — |
+| ajustări de rulare (populație, operatori, ponderi, buget de timp, seed) | ✓ | — | — | — |
 | creează și modifică profilurile facultății (ponderi, configurație) | ✓ | — | — | — |
 | vede profilurile instituției și ale facultății | ✓ | ✓ | — | — |
 | modifică profilurile instituției (create la instalare; API-ul nu expune modificarea lor) | — | — | — | — |
