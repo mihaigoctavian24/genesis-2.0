@@ -34,7 +34,8 @@
   "overrides": {
     "openapi-typescript": {
       "typescript": "$typescript"
-    }
+    },
+    "tar": "8.1.10"
   },
   "devDependencies": {
     "@cyclonedx/cyclonedx-npm": "7.0.1",
