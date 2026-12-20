@@ -95,12 +95,21 @@ public sealed class TestIssuer : IDisposable
         return new JsonWebTokenHandler().CreateToken(descriptor);
     }
 
-    /// <summary>Flips the payload so the signature no longer matches.</summary>
+    /// <summary>
+    /// Swaps the subject for another valid UUID and keeps the original signature: the token stays well formed
+    /// in every other respect, so only signature verification can reject it.
+    /// </summary>
     public static string Tamper(string token)
     {
         var parts = token.Split('.');
         var payload = Encoding.UTF8.GetString(Base64UrlEncoder.DecodeBytes(parts[1]));
-        var tampered = payload.Replace("\"sub\":\"", "\"sub\":\"0", StringComparison.Ordinal);
+        var subject = new JsonWebToken(token).Subject;
+        var tampered = payload.Replace(subject, Guid.NewGuid().ToString(), StringComparison.Ordinal);
+        if (tampered == payload)
+        {
+            throw new InvalidOperationException("The token has no subject to tamper with.");
+        }
+
         parts[1] = Base64UrlEncoder.Encode(tampered);
         return string.Join('.', parts);
     }

@@ -30,6 +30,22 @@ public sealed class JwtValidationTests : IDisposable
     }
 
     [Fact]
+    public async Task TamperedTokenIsRejectedOnlyBecauseOfItsSignature()
+    {
+        var original = _factory.Issuer.CreateToken();
+        var tampered = TestIssuer.Tamper(original);
+
+        // Control: the untampered token is accepted, and the tampered one still carries a UUID subject.
+        (await _factory.Client(original).GetAsync(MePath, TestContext.Current.CancellationToken))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        var tamperedSubject = new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(tampered).Subject;
+        Guid.TryParse(tamperedSubject, out _).Should().BeTrue();
+        tamperedSubject.Should().NotBe(new Microsoft.IdentityModel.JsonWebTokens.JsonWebToken(original).Subject);
+
+        await AssertUnauthenticated(await _factory.Client(tampered).GetAsync(MePath, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task NonAnonymousSessionIsAccepted()
     {
         var token = _factory.Issuer.CreateToken(extraClaims: new Dictionary<string, object> { ["is_anonymous"] = false });
