@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Security.Claims;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
@@ -12,6 +13,15 @@ namespace Genesis.Api.Infrastructure.Auth;
 
 public static class AuthenticationSetup
 {
+    /// <summary>The named <see cref="HttpClient"/> that fetches the issuer's JWKS.</summary>
+    public const string JwksHttpClientName = "jwks";
+
+    private static readonly TimeSpan JwksTimeout = TimeSpan.FromSeconds(10);
+    private const long JwksMaxResponseBytes = 1024 * 1024;
+
+    // A revoked or compromised provider key stops being trusted within this window.
+    private static readonly TimeSpan JwksRefreshInterval = TimeSpan.FromMinutes(30);
+
     /// <summary>Registers JWT bearer validation against the configured issuer's JWKS.</summary>
     public static WebApplicationBuilder AddGenesisAuthentication(this WebApplicationBuilder builder)
     {
@@ -22,6 +32,15 @@ public static class AuthenticationSetup
             options.ValidateDataAnnotations().ValidateOnStart();
         }
 
+        builder.Services.TryAddSingleton(TimeProvider.System);
+
+        // The key-set backchannel: short timeout, small response cap, pooled connections recycled so DNS changes apply.
+        builder.Services.AddHttpClient(JwksHttpClientName, client =>
+            {
+                client.Timeout = JwksTimeout;
+                client.MaxResponseContentBufferSize = JwksMaxResponseBytes;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) });
 
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         builder.Services.AddSingleton<IPostConfigureOptions<JwtBearerOptions>, ConfigureJwtBearer>();
@@ -30,7 +49,12 @@ public static class AuthenticationSetup
         return builder;
     }
 
-    private sealed class ConfigureJwtBearer(IOptions<AuthOptions> authOptions, IHostEnvironment environment)
+    private sealed class ConfigureJwtBearer(
+        IOptions<AuthOptions> authOptions,
+        IHostEnvironment environment,
+        IHttpClientFactory httpClientFactory,
+        TimeProvider timeProvider,
+        ILoggerFactory loggerFactory)
         : IPostConfigureOptions<JwtBearerOptions>
     {
         private static readonly string[] AllowedAlgorithms = [SecurityAlgorithms.EcdsaSha256, SecurityAlgorithms.RsaSha256];
@@ -49,14 +73,14 @@ public static class AuthenticationSetup
             options.MapInboundClaims = false;
             options.RefreshOnIssuerKeyNotFound = false; // JwksConfigurationManager reloads unknown kids itself
 
-            var backchannel = options.Backchannel ?? new HttpClient(options.BackchannelHttpHandler ?? new HttpClientHandler());
             options.ConfigurationManager = new JwksConfigurationManager(
                 auth.JwksUrl,
                 new JwksOnlyRetriever(auth.Issuer),
-                new HttpDocumentRetriever(backchannel) { RequireHttps = !environment.IsDevelopment() },
-                automaticRefreshInterval: TimeSpan.FromHours(12),
+                new HttpDocumentRetriever(Backchannel(options)) { RequireHttps = !environment.IsDevelopment() },
+                automaticRefreshInterval: JwksRefreshInterval,
                 unknownKidRefreshInterval: TimeSpan.FromMinutes(1), // an unknown kid reloads the key set at most once a minute
-                TimeProvider.System);
+                timeProvider,
+                loggerFactory.CreateLogger<JwksConfigurationManager>());
 
             options.TokenValidationParameters = new TokenValidationParameters
             {
@@ -121,6 +145,21 @@ public static class AuthenticationSetup
             }
 
             return Task.CompletedTask;
+        }
+
+        // Tests swap the primary handler through BackchannelHttpHandler; everywhere else the named client is used.
+        private HttpClient Backchannel(JwtBearerOptions options)
+        {
+            if (options.BackchannelHttpHandler is null)
+            {
+                return httpClientFactory.CreateClient(JwksHttpClientName);
+            }
+
+            return new HttpClient(options.BackchannelHttpHandler, disposeHandler: false)
+            {
+                Timeout = JwksTimeout,
+                MaxResponseContentBufferSize = JwksMaxResponseBytes,
+            };
         }
 
         private static async Task WriteUnauthenticatedProblem(JwtBearerChallengeContext context)
