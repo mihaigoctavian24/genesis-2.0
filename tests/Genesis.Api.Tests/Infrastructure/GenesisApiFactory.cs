@@ -41,6 +41,9 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>Whether the test-only endpoints (<c>/api/v1/__test/*</c>) are mapped.</summary>
+    protected virtual bool IncludeTestEndpoints => true;
+
     /// <summary>Hook for derived factories to add test-only services or endpoints.</summary>
     protected virtual void ConfigureTestServices(IServiceCollection services)
     {
@@ -67,7 +70,11 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
             services.AddOpenTelemetry().WithTracing(tracing => tracing.AddInMemoryExporter(Activities));
             // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
             services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
-            services.AddSingleton<IStartupFilter, TestEndpointsStartupFilter>();
+            if (IncludeTestEndpoints)
+            {
+                services.AddSingleton<IStartupFilter, TestEndpointsStartupFilter>();
+            }
+
             ConfigureTestServices(services);
         });
     }
