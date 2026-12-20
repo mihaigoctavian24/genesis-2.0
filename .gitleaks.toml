@@ -1,0 +1,21 @@
+title = "GENESIS 2.0 gitleaks"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated lock files carry integrity hashes, not secrets"
+paths = [
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)packages\.lock\.json$''',
+]
+
+[[allowlists]]
+description = "Untracked build output that a local scan of the working directory would otherwise read"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)bin/''',
+  '''(^|/)obj/''',
+  '''(^|/)\.next/''',
+  '''(^|/)\.lighthouseci/''',
+]
