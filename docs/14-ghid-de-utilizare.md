@@ -143,9 +143,29 @@ Dacă universitatea nu folosește autentificarea instituțională pentru toți u
 
 ### 2.3 Notificările și preferințele
 
-Ecranul de notificări grupează notificările pe zile, cu tipul, rezumatul și legătura spre obiectul lor; „Marchează tot ca citit” le golește. În preferințe se alege, pentru fiecare tip de notificare, canalul: în aplicație, email imediat sau rezumat zilnic. Unele tipuri sunt obligatorii prin decizia instituției — de exemplu, cererile de vot pentru participanții obligatorii — și apar blocate, cu explicația. Tot din preferințe se descarcă datele personale („Descarcă datele mele”, §9).
+Ecranul de notificări grupează notificările pe zile, cu tipul, rezumatul și legătura spre obiectul lor; „Marchează tot ca citit” le golește. În preferințe se alege, pentru fiecare tip de notificare, canalul: în aplicație, email imediat, rezumat zilnic și, pe dispozitivele abonate, notificare push (§2.4). Unele tipuri sunt obligatorii prin decizia instituției — de exemplu, cererile de vot pentru participanții obligatorii — și apar blocate, cu explicația. Tot din preferințe se descarcă datele personale („Descarcă datele mele”, §9).
 
-### 2.4 Ce se face dacă…
+### 2.4 Aplicația pe telefon, orarul offline și notificările push
+
+**Instalarea aplicației.** GENESIS nu se descarcă din magazinele de aplicații: se instalează direct din browser, după autentificare.
+
+- Pe Android (Chrome): meniul browserului → „Instalează aplicația” (sau „Adaugă pe ecranul de pornire”).
+- Pe iPhone și iPad (Safari): butonul Partajează → „Adaugă pe ecranul principal” → „Adaugă”.
+- Pe calculator (Chrome, Edge): iconița de instalare din bara de adrese.
+
+Aplicația instalată apare cu iconița ei pe ecranul principal, se deschide fără bara browserului și se actualizează singură odată cu versiunea web.
+
+**Orarul fără rețea.** Profesorii și studenții își pot citi orarul propriu și fără conexiune: aplicația păstrează ultima versiune primită. În acest caz, sus apare marcajul „Ești offline. Vezi orarul salvat la 08:12.”, cu ora ultimei actualizări. Fără rețea nu se poate modifica nimic — votul, declararea unei absențe sau editarea așteaptă revenirea conexiunii —, iar la revenire orarul se reîmprospătează singur.
+
+**Notificările push.** Ca să afle imediat de o oră mutată sau anulată, chiar cu aplicația închisă, utilizatorul activează notificările push pe fiecare dispozitiv:
+
+1. Se deschide Notificări → Preferințe → secțiunea Dispozitive.
+2. Se apasă „Activează notificările pe acest dispozitiv” și se acceptă permisiunea cerută de browser.
+3. Dispozitivul apare în listă, cu eticheta lui (de exemplu „iPhone · Safari”); „Elimină” îl dezabonează, fără să le afecteze pe celelalte.
+
+Pe iPhone și iPad, notificările push funcționează doar după instalarea aplicației pe ecranul principal: activarea se face din aplicația instalată, nu din Safari. Până atunci, secțiunea Dispozitive afișează „Adaugă aplicația pe ecranul principal ca să primești notificări”. Notificarea conține doar titlul și legătura, de exemplu „Ora de luni 10:00 s-a mutat · Deschide orarul”; detaliile se văd după deschiderea aplicației. Tipurile de notificare primite și pe push se aleg în aceeași matrice de preferințe.
+
+### 2.5 Ce se face dacă…
 
 *Tabelul 2.1 — Mesajele frecvente la autentificare și pe toate ecranele.*
 
@@ -693,6 +713,7 @@ Dacă o sală e prea mică sau o oră nu convine, în Săptămâna mea se deschi
 | Disponibilitatea a fost modificată de un secretariat | A sosit o notificare; se verifică grila și se corectează, dacă e cazul. Jurnalul reține cine a făcut modificarea. |
 | Calendarul personal nu arată o mutare recentă | Aplicația de calendar reîmprospătează abonamentul la intervalul ei; Săptămâna mea e mereu actualizată. |
 | „Nu ai ore săptămâna aceasta.” | Săptămâna nu are activități (de exemplu, toate sunt în celălalt modul). |
+| Notificările push nu sosesc pe iPhone | Aplicația trebuie instalată pe ecranul principal, iar notificările activate din aplicația instalată (§2.4); se verifică și permisiunea de notificări din setările telefonului. |
 
 ## 6. Studentul
 
@@ -700,12 +721,12 @@ Studenții folosesc aplicația cu contul instituțional, primit prin invitație;
 
 ### 6.1 Orarul pe telefon
 
-1. După autentificare se alege fila Azi. Pagina se poate adăuga pe ecranul de start al telefonului.
+1. După autentificare se alege fila Azi. Aplicația se poate instala pe ecranul principal al telefonului (§2.4), ca să pornească direct pe orar și să primească notificări push.
 2. Blocul de dată de sus arată ziua, săptămâna didactică, paritatea și modulul: „Joi / 12 nov” și „Săpt. 7 · impară · M1”.
 3. Lista zilei arată, în ordine, fiecare activitate: ora, disciplina, tipul (curs, seminar, laborator), sala, profesorul și insigna de recurență.
 4. Selectorul L M M J V (și S, D, dacă programul are ore în weekend) schimbă ziua; fila Săptămâna arată toată săptămâna.
 
-Dacă azi nu sunt ore, aplicația arată următoarea activitate: „Azi nu ai ore. Următoarea: luni, 18:00, Metodologia și etica cercetării.” Fără rețea se vede ultima săptămână consultată, cu ora actualizării. Pe laptop, fila Săptămâna arată orarul săptămânal al grupei, cu selectorul de săptămână și exportul PDF. După sfârșitul semestrului, ecranele arată „Semestrul I s-a încheiat. Orarul semestrului II apare aici după publicare.”; la publicarea semestrului următor, ecranele și abonarea la calendar trec singure pe el.
+Dacă azi nu sunt ore, aplicația arată următoarea activitate: „Azi nu ai ore. Următoarea: luni, 18:00, Metodologia și etica cercetării.” Fără rețea se vede ultima săptămână consultată, cu ora actualizării (§2.4). Pe laptop, fila Săptămâna arată orarul săptămânal al grupei, cu selectorul de săptămână și exportul PDF. După sfârșitul semestrului, ecranele arată „Semestrul I s-a încheiat. Orarul semestrului II apare aici după publicare.”; la publicarea semestrului următor, ecranele și abonarea la calendar trec singure pe el.
 
 ### 6.2 Săptămânile și modulele
 
@@ -715,7 +736,7 @@ Atingerea insignei arată banda săptămânilor: „Are loc în săptămânile 1
 
 ### 6.3 Modificările
 
-La fiecare schimbare, pe ecranul Azi apare un banner și sosește o notificare (și un email, după preferințe), în limba contului:
+La fiecare schimbare, pe ecranul Azi apare un banner și sosește o notificare (și un email sau o notificare push pe telefon, după preferințe), în limba contului:
 
 - oră mutată: „Cursul de joi, 13:30, s-a mutat vineri 20 nov, 13:30, sala 321.”;
 - profesor înlocuitor: „Cursul de joi seara are alt profesor”, cu ora, sala și numele înlocuitorului;

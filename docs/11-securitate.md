@@ -452,6 +452,7 @@ Content-Security-Policy:
   style-src-attr 'unsafe-inline';
   img-src 'self' data: blob:;
   font-src 'self';
+  worker-src 'self';
   connect-src 'self' https://api.{domeniu} wss://api.{domeniu} https://{proiect}.supabase.co;
   frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none';
   require-trusted-types-for 'script';
@@ -460,7 +461,7 @@ Content-Security-Policy:
   report-to csp
 ```
 
-Excepția `style-src-attr 'unsafe-inline'` este necesară pentru atributele `style` folosite la transformările cardurilor în timpul tragerii (*drag and drop*) în editorul de orar; ea permite doar stiluri pe atribute, nu scripturi. Bibliotecile de interfață care injectează elemente `<style>` la rulare primesc *nonce*-ul cererii, ca `style-src` să nu trebuiască relaxat.
+Directiva `worker-src 'self'` permite înregistrarea *service worker*-ului aplicației instalabile (PWA), care altfel ar fi blocată de `script-src` bazat pe *nonce*; el este servit doar de pe originea aplicației. Excepția `style-src-attr 'unsafe-inline'` este necesară pentru atributele `style` folosite la transformările cardurilor în timpul tragerii (*drag and drop*) în editorul de orar; ea permite doar stiluri pe atribute, nu scripturi. Bibliotecile de interfață care injectează elemente `<style>` la rulare primesc *nonce*-ul cererii, ca `style-src` să nu trebuiască relaxat.
 
 Politica se introduce în doi pași. Întâi rulează în modul de raportare (`Content-Security-Policy-Report-Only`), pe mediul de preproducție și în pilot, iar încălcările se colectează la un endpoint monitorizat. Ea devine obligatorie abia când rapoartele arată zero încălcări pe toate ecranele. Dacă *Trusted Types* nu poate fi impus fără a bloca aplicația, directiva respectivă rămâne în modul de raportare, riscul furtului de sesiune se reevaluează, iar varianta BFF (§3.4) devine implicită.
 
@@ -538,6 +539,7 @@ Niciun secret nu stă în repository sau în imaginile de container. Secretele d
 | Parolele utilizatorilor Redis | API, worker | la 90 de zile |
 | Cheia API a furnizorului de email (doar trimitere, restrânsă la domeniu) | API | la 180 de zile |
 | Secretul de semnare al webhookurilor furnizorului de email | API | odată cu cheia API |
+| Cheia privată VAPID a notificărilor push (perechea publică e servită prin `GET /push/vapid-public-key`) | API | doar la compromitere: o pereche nouă invalidează toate abonamentele push, iar dispozitivele trebuie reabonate |
 | Cheia HMAC a tokenurilor de acțiune (cu `kid`) | API | la 90 de zile; cheia veche validează până la expirarea tokenurilor emise (cel mult 7 zile) |
 | Cheia de semnare JWT a furnizorului de identitate | furnizorul de identitate | după politica furnizorului; API-ul preia cheia nouă din JWKS fără repornire |
 | Secretele aplicației OAuth la Entra ID sau Google | furnizorul de identitate | după politica universității, înainte de expirare |
@@ -567,6 +569,7 @@ Datele se găzduiesc în UE: baza de date și autentificarea în regiunea Frankf
 | Notificări și email | email, preferințe, starea livrării | conținutul trimis: 90 de zile |
 | Securitate și audit | IP și agentul utilizatorului în jurnalele tehnice; actorul și acțiunea în audit | jurnalele tehnice: 30 de zile; auditul: cât semestrul arhivat |
 | Abonamente de calendar | tokenul fluxului, orarul | până la revocare sau arhivare |
+| Notificări push (`push_subscription`) | adresa serviciului de push al browserului și cheile publice ale dispozitivului, eticheta dispozitivului, data ultimei livrări reușite; conținutul notificării e minim (titlul și legătura), fără datele altor persoane | până la revocarea dispozitivului, la respingerea abonamentului de serviciul de push (`404`/`410`), la dezactivarea contului sau după 180 de zile fără livrare reușită |
 | Validarea cu utilizatorii (pilot) | răspunsuri la chestionare, timpi pe sarcină, observații | anonimizate la colectare; temei: consimțământul, lit. (a) |
 
 ### 8.3 Minimizarea
@@ -584,7 +587,7 @@ Datele se găzduiesc în UE: baza de date și autentificarea în regiunea Frankf
 |-------|------------------------------|
 | Acces și portabilitate (art. 15, 20) | export „datele mele”, asincron și auditat: `POST /exports` cu `kind = user_data` |
 | Pentru un cont dezactivat | cererea vine prin DPO și o execută administratorul: exportul cu identificatorul utilizatorului și cu referința cererii ca motiv; ambele operații sunt auditate |
-| Ștergere (art. 17) | anonimizarea contului: `POST /users/{id}/anonymize`, cu motiv obligatoriu; ștergerea preferințelor și a tokenurilor; anonimizarea mesajelor la termenul de retenție, ca job de sistem |
+| Ștergere (art. 17) | anonimizarea contului: `POST /users/{id}/anonymize`, cu motiv obligatoriu; ștergerea preferințelor, a tokenurilor și a abonamentelor push; anonimizarea mesajelor la termenul de retenție, ca job de sistem |
 | Limitele ștergerii | orarele publicate, deciziile formale și auditul se păstrează, fiind necesare sarcinii de interes public (art. 17 alin. (3)) |
 
 Algoritmul propune orare, dar fiecare orar este verificat și publicat de un secretariat; proiectarea consideră deci că nu există o decizie bazată exclusiv pe prelucrare automată în sensul art. 22, aspect de confirmat cu DPO-ul universității.

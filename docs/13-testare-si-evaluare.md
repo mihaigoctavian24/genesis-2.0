@@ -18,7 +18,7 @@ Trei trăsături ale produsului determină strategia.
 
 ### 1.2 Cadrul
 
-Planul de testare urmează seria de standarde ISO/IEC/IEEE 29119 [ISO/IEC/IEEE, 2022b]: strategia de testare (§2), tehnicile de proiectare a testelor (§3), datele (§4), mediile (§5) și managementul testării, cu criteriile de intrare și ieșire (§6). Toate cerințele funcționale R-01…R-22, tehnice T-01…T-11 și nefuncționale N-01…N-09 au cazuri de test; acoperirea este urmărită printr-o matrice de trasabilitate cerință → caz de test.
+Planul de testare urmează seria de standarde ISO/IEC/IEEE 29119 [ISO/IEC/IEEE, 2022b]: strategia de testare (§2), tehnicile de proiectare a testelor (§3), datele (§4), mediile (§5) și managementul testării, cu criteriile de intrare și ieșire (§6). Toate cerințele funcționale R-01…R-22, tehnice T-01…T-12 și nefuncționale N-01…N-11 au cazuri de test; acoperirea este urmărită printr-o matrice de trasabilitate cerință → caz de test.
 
 **Ce nu se testează direct:** funcționarea internă a serviciilor terțe (furnizorul de identitate, furnizorul de email, platformele de găzduire), pentru care se testează doar integrarea; livrabilitatea emailurilor în clienții destinatarilor, pentru care se verifică SPF, DKIM, DMARC și rata de respingere; volumele de peste două ori estimarea pentru o universitate medie; calitatea optimă absolută a orarelor — problema este NP-dificilă, deci calitatea se evaluează comparativ și statistic (§7).
 
@@ -153,7 +153,9 @@ Testele de sistem prin interfață folosesc Playwright, pe preproducție, cu uti
 - cuplajul: inițiere, acceptare, ancorare, publicare;
 - conflictul: publicarea care deschide un *thread*, votul din aplicație și din email, aplicarea propunerii, notificarea;
 - reprogramarea punctuală declarată de profesor;
-- orarul studentului pe un ecran mobil și abonarea la calendar.
+- orarul studentului pe un ecran mobil și abonarea la calendar;
+- aplicația instalabilă: auditul PWA trece, iar cu rețeaua oprită orarul propriu deja încărcat se afișează, marcat ca offline, cu data actualizării și fără nicio acțiune de scriere disponibilă (T-12, N-11);
+- notificările push: abonarea unui dispozitiv din preferințe, o modificare punctuală care produce notificarea pe dispozitivul abonat al fiecărui profesor și student afectat, un tip dezactivat care nu mai produce push, revocarea unui dispozitiv. Testul folosește un serviciu de push simulat, care primește cererile Web Push, le verifică semnătura VAPID și criptarea și poate răspunde `404` sau `410`, ca să se verifice ștergerea automată a abonamentului respins (N-11).
 
 Selectorii folosesc rolurile ARIA și atributele dedicate testelor, nu clasele CSS; fiecare test își creează datele prin API și le șterge la sfârșit; așteptările sunt pe starea interfeței, niciodată pe pauze fixe; la eșec se salvează urma de execuție, capturile și jurnalele corelate. Verificarea de accesibilitate rulează în aceleași scenarii, la fiecare ecran atins.
 
@@ -171,6 +173,9 @@ Selectorii folosesc rolurile ARIA și atributele dedicate testelor, nu clasele C
 | Verificarea la publicare | NBomber | cea mai mare facultate, cu toate celelalte publicate | p95 ≤ 5 s, inclusiv materializarea ocurențelor | N-03 |
 | Încărcare mixtă în perioada de planificare | k6 | 60 de utilizatori: 70 % citire de orare, 20 % editare cu *what-if*, 10 % *threaduri*; o rulare de generare în paralel | p95 ≤ 500 ms la citiri; *what-if* ≤ 300 ms; erori < 1 % | N-02, N-09 |
 | Anduranță | k6 | profilul mixt la 50 %, 8 ore, cu volume duble față de estimare | memoria API stabilă (creștere < 10 % după încălzire); fără scurgeri de conexiuni | N-09 |
+| Încărcarea interfeței | Lighthouse CI, la fiecare cerere de integrare | ecranele „acasă” ale fiecărui rol și editorul, rețea 4G simulată, mai multe rulări pe ecran | LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 (p75); JavaScript la prima încărcare ≤ 200 KB comprimat pe rută (editorul ≤ 350 KB) | N-10 |
+| Cererile unui ecran-tablou | test de integrare și urmărirea rețelei în Playwright | prima încărcare a fiecărui ecran-tablou | o singură cerere de date; a doua citire nemodificată primește `304`; deschiderea unui ecran greu după preîncărcare nu face cereri noi | N-10 |
+| Livrarea push | serviciul de push simulat, cu ceas controlat | o modificare punctuală cu profesorii și studenții afectați abonați | notificarea pleacă în ≤ 1 min de la eveniment | N-11 |
 | Micro-benchmark-uri | BenchmarkDotNet | — | alocări < 1 MB pe generație; debitul evaluării incrementale de cel puțin 10 ori cel al evaluării complete; regresie > 10 % = eșec | N-01 |
 
 Variantele scurte rulează noaptea, iar cele complete la fiecare candidat de *release* și în campania experimentală. Rezultatele se salvează ca artefacte și alimentează un grafic de tendință; o regresie de peste 10 % pe p95 față de mediana ultimelor 7 rulări deschide un defect chiar dacă pragul absolut este încă respectat.
@@ -268,7 +273,8 @@ Rezultatele obținute pe runner-ele CI partajate nu se folosesc pentru pragurile
 | Teste ale interfeței | Vitest, Testing Library, MSW (dubluri ale API-ului generate din OpenAPI) |
 | E2E și accesibilitate | Playwright, `@axe-core/playwright`; NVDA pentru verificarea manuală |
 | Contract | generatorul de client OpenAPI, `oasdiff`, Schemathesis |
-| Performanță | BenchmarkDotNet, NBomber, k6 |
+| Notificări push | serviciu de push simulat (dublură a protocolului Web Push, cu verificarea semnăturii VAPID și răspunsuri `404`/`410` configurabile) |
+| Performanță | BenchmarkDotNet, NBomber, k6, Lighthouse CI (bugetele interfeței) |
 | Securitate | OWASP ZAP, auditul dependențelor .NET și npm, actualizări automate, scanarea secretelor, Trivy pe imagini |
 | Acoperire | Coverlet (.NET), acoperirea V8 (Vitest), raport combinat |
 | Defecte și cazuri de test | GitHub Issues, cu șabloane de defect și etichete de severitate |
@@ -282,7 +288,8 @@ flowchart TD
     S1 --> S2["Etapa 2 · Unitar + proprietăți (500 de iterații)<br/>.NET și Vitest, acoperire · ≤ 4 min"]
     S2 --> S3["Etapa 3 · Componentă și integrare<br/>PostgreSQL, Redis, RLS, registrul · ≤ 6 min"]
     S3 --> S4["Etapa 4 · Contract și mutație incrementală · ≤ 2 min"]
-    S4 --> G1{"Toate porțile trec?"}
+    S4 --> S5["Etapa 5 · Bugetele interfeței<br/>Lighthouse CI, bugetul de bundle (N-10)"]
+    S5 --> G1{"Toate porțile trec?"}
     G1 -- Nu --> FIX["Integrare blocată"]
     G1 -- Da --> MERGE["Merge pe main"]
     MERGE --> IMG["Imagini în registru, scanare"]
@@ -309,7 +316,7 @@ Un *release* (inclusiv cel pentru pilot) se poate livra doar dacă:
 1. toate cazurile de test de prioritate 1 trec; cele de prioritate 2 trec sau au o acceptare de risc scrisă, cu termen de remediere;
 2. nu există defecte critice sau majore deschise;
 3. acoperirea prin teste atinge țintele din Tabelul 13.10, iar scorul de mutație este peste prag;
-4. testele de performanță N-01…N-03 trec pe mediul de performanță, pe commitul *release*-ului;
+4. testele de performanță N-01…N-03 trec pe mediul de performanță, pe commitul *release*-ului, iar bugetele interfeței (N-10) trec în Lighthouse CI;
 5. nu există alerte OWASP ZAP de risc ridicat și nici dependențe cu vulnerabilități critice sau ridicate neremediate (termenul de 72 de ore);
 6. nu există încălcări de accesibilitate de nivel *serious* sau *critical* pe ecranele cheie;
 7. testul de restaurare din backup a reușit în ultimele 30 de zile;
@@ -328,6 +335,7 @@ Câteva cazuri sunt teste de acceptanță ale produsului: un eșec la oricare di
 | Aplicarea atomică a unei propuneri | o propunere acceptată se aplică integral sau deloc, inclusiv la o eroare injectată | R-15, R-16 |
 | Izolarea facultăților | nicio scriere în orarul altei facultăți, nici prin API, nici direct în bază | R-22 |
 | Restaurarea | restaurarea din backup trece verificările de integritate, în RTO | N-09 |
+| Orarul fără rețea și notificarea push | cu rețeaua oprită, profesorul și studentul își văd orarul propriu, cu data actualizării; o modificare punctuală ajunge ca push pe dispozitivul abonat în ≤ 1 min (serviciul de push simulat) | T-12, N-11 |
 
 ### 6.3 Gestionarea defectelor
 

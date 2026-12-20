@@ -264,6 +264,16 @@ Ordinea de preferință a metodelor de autentificare este SSO instituțional, le
 
 Emailurile pleacă printr-un *outbox*: o eroare temporară a furnizorului nu pierde mesaje, iar reîncercările nu le dublează (cheia de idempotență este identificatorul din outbox).
 
+### 6.8 Configurarea notificărilor push (planificat)
+
+Notificările Web Push nu cer un cont la un furnizor: API-ul vorbește direct cu serviciile de push ale browserelor. Instalarea are nevoie doar de o pereche de chei VAPID, proprie instalării:
+
+1. Se generează o singură dată perechea de chei VAPID (curba P-256), cu utilitarul de administrare din imaginea API-ului (planificat).
+2. Cheia privată se furnizează ca secret (§7.2); cheia publică și adresa de contact a instalării (`mailto:` spre echipa IT a universității) se setează ca variabile obișnuite (§7.1).
+3. Din setările administratorului se trimite o notificare de test pe dispozitivul propriu, abonat în prealabil din preferințe.
+
+Perechea nu se rotește periodic: o pereche nouă invalidează toate abonamentele existente, iar utilizatorii trebuie să-și reaboneze dispozitivele. Se schimbă doar la compromiterea cheii private.
+
 ## 7. Configurarea
 
 ### 7.1 Variabilele de mediu
@@ -283,6 +293,8 @@ API-ul și workerul citesc configurarea standard .NET (fișierul `appsettings.js
 | `Email__From`, `Email__ReplyTo` | api | adresa de trimitere a universității | domeniul de trimitere cu SPF, DKIM, DMARC | nu |
 | cheia API a furnizorului de email, secretul webhookului | api | — | trimiterea și primirea evenimentelor de livrare | da |
 | cheia de semnare a tokenurilor de acțiune (cu identificator de versiune) | api | — | linkurile de vot din email | da |
+| `Push__VapidPublicKey`, `Push__VapidSubject` | api | cheia publică VAPID; `mailto:` spre echipa IT a universității | identificarea instalării la serviciile de push; cheia publică e servită clienților prin `GET /push/vapid-public-key` (planificat) | nu |
+| `Push__VapidPrivateKey` | api | — | semnarea cererilor Web Push (planificat) | da |
 | `Hangfire__Queues`, `Hangfire__WorkerCount` | api, worker | api: `default,notifications`; worker: `generation,solver`, cu 1–2 pe `generation` | cozile procesate și concurența | nu |
 | `Engine__MaxThreads` | worker | `8` | plafonul de fire al unei rulări | nu |
 | `Solver__MaxConcurrent` | api | numărul de nuclee − 1 | semaforul micro-solverului | nu |
@@ -296,7 +308,7 @@ Cheia `service_role` a furnizorului de identitate nu se setează în niciun cont
 
 ### 7.2 Secretele
 
-Niciun secret nu stă în repository, în imagini sau în fișierele Compose. Secretele de rulare sunt *Docker secrets* (sau secretele orchestratorului), montate ca fișiere și citite de configurarea .NET prin furnizorul `KeyPerFile`, cu numele fișierului egal cu numele variabilei; sursa lor sunt fișiere criptate (SOPS), decriptate doar pe mașină, la deploy. În varianta A, aplicația web folosește variabilele de mediu criptate ale platformei de găzduire, iar secretele pipeline-ului stau în mediile protejate ale CI-ului, cu aprobare pentru producție. Inventarul secretelor și calendarul de rotație sunt în [Securitate](11-securitate.md#7-secretele).
+Niciun secret nu stă în repository, în imagini sau în fișierele Compose. Secretele de rulare sunt *Docker secrets* (sau secretele orchestratorului), montate ca fișiere și citite de configurarea .NET prin furnizorul `KeyPerFile`, cu numele fișierului egal cu numele variabilei; sursa lor sunt fișiere criptate (SOPS), decriptate doar pe mașină, la deploy. În varianta A, aplicația web folosește variabilele de mediu criptate ale platformei de găzduire, iar secretele pipeline-ului stau în mediile protejate ale CI-ului, cu aprobare pentru producție. Printre ele se află cheia privată VAPID a notificărilor push (planificat), furnizată ca orice alt secret montat. Inventarul secretelor și calendarul de rotație sunt în [Securitate](11-securitate.md#7-secretele).
 
 ### 7.3 Firele, procesoarele și colectorul de memorie
 
@@ -382,7 +394,7 @@ Pipeline-ul atașează fiecărei imagini SBOM-ul (CycloneDX, pentru componentele
 
 ### 8.3 Verificările pe cererea de integrare
 
-O cerere de integrare se acceptă doar dacă toate verificările automate trec (analiză statică, teste unitare și pe proprietăți, teste de componentă și de integrare pe PostgreSQL și Redis reale, contractul OpenAPI, mutația incrementală), documentul OpenAPI regenerat nu produce diferențe în clientul TypeScript, nicio dependență nouă nu are vulnerabilități critice sau ridicate, iar mesajul de commit respectă Conventional Commits, cu identificatorul cerinței când este cazul (de exemplu `feat(publishing): publicare serializată (R-17)`). O cerere care adaugă o migrație declară explicit faza ei (`expand` sau `contract`).
+O cerere de integrare se acceptă doar dacă toate verificările automate trec (analiză statică, teste unitare și pe proprietăți, teste de componentă și de integrare pe PostgreSQL și Redis reale, contractul OpenAPI, mutația incrementală), documentul OpenAPI regenerat nu produce diferențe în clientul TypeScript, nicio dependență nouă nu are vulnerabilități critice sau ridicate, bugetele de performanță ale interfeței trec (Lighthouse CI pe ecranele „acasă” și pe editor: LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1; JavaScript la prima încărcare ≤ 200 KB comprimat pe rută, editorul ≤ 350 KB; N-10), iar mesajul de commit respectă Conventional Commits, cu identificatorul cerinței când este cazul (de exemplu `feat(publishing): publicare serializată (R-17)`). O cerere care adaugă o migrație declară explicit faza ei (`expand` sau `contract`).
 
 ### 8.4 Migrațiile și modelul expand → contract
 
@@ -511,7 +523,7 @@ Testul lunar este o procedură planificată (prima zi de luni a fiecărei luni),
 
 ### 10.1 Telemetria
 
-API-ul și workerul sunt instrumentate cu OpenTelemetry pentru trasări, metrici și jurnale; jurnalele structurate sunt produse de Serilog și exportate tot prin OpenTelemetry. Procesele trimit telemetria prin OTLP spre un colector, care elimină tokenurile din adrese (inclusiv cel al conexiunii de timp real), anonimizează ultimul octet al adreselor IP, nu primește niciodată corpul cererilor și aplică eșantionarea. În varianta A, stocarea și vizualizarea sunt un serviciu administrat din UE; în varianta B, containere proprii (Prometheus, Loki, Tempo, Grafana) sau, minimal, Seq. Aplicația nu depinde de furnizor: schimbarea lui înseamnă doar altă configurare a colectorului. Jurnalele se păstrează 30 de zile, trasările 14.
+API-ul și workerul sunt instrumentate cu OpenTelemetry pentru trasări, metrici și jurnale; jurnalele structurate sunt produse de Serilog și exportate tot prin OpenTelemetry. Procesele trimit telemetria prin OTLP spre un colector, care elimină tokenurile din adrese (inclusiv cel al conexiunii de timp real), anonimizează ultimul octet al adreselor IP, nu primește niciodată corpul cererilor și aplică eșantionarea. În varianta A, stocarea și vizualizarea sunt un serviciu administrat din UE; în varianta B, containere proprii (Prometheus, Loki, Tempo, Grafana) sau, minimal, Seq. Aplicația nu depinde de furnizor: schimbarea lui înseamnă doar altă configurare a colectorului. Jurnalele se păstrează 30 de zile, trasările 14. Aplicația web trimite pe același drum valorile reale de performanță măsurate în browserele utilizatorilor (LCP, INP, CLS, colectate cu `web-vitals`), comparate cu bugetele din N-10.
 
 ```mermaid
 flowchart LR

@@ -11,8 +11,8 @@ Capitolul conține catalogul cerințelor GENESIS 2.0: cerințele funcționale (`
 Cerințele provin din trei surse: cerințele formulate de secretariatele universității pilot, propunerea inițială de arhitectură și decizia ulterioară ca platforma să deservească o singură universitate cu mai multe facultăți. Ele sunt grupate în trei cataloage:
 
 - **cerințele funcționale** (`R-01` … `R-22`) spun *ce* face sistemul, în limbajul secretariatelor;
-- **cerințele tehnice** (`T-01` … `T-11`) fixează alegeri de arhitectură și de tehnologie venite din propunere, împreună cu decizia luată asupra fiecăreia;
-- **cerințele nefuncționale** (`N-01` … `N-09`) spun *cât de bine* trebuie să funcționeze sistemul, cu ținte măsurabile.
+- **cerințele tehnice** (`T-01` … `T-12`) fixează alegeri de arhitectură și de tehnologie, venite în cea mai mare parte din propunere, împreună cu decizia luată asupra fiecăreia;
+- **cerințele nefuncționale** (`N-01` … `N-11`) spun *cât de bine* trebuie să funcționeze sistemul, cu ținte măsurabile.
 
 ### 1.2 Rafinarea în specificația detaliată
 
@@ -24,10 +24,10 @@ Cerințele de mai sus au granularitate inegală: R-04 („secretariatul facultă
 |-----------|--:|--:|--:|------:|
 | Constrângeri de proiectare | 15 | — | — | 15 |
 | Interfețe externe (utilizator, hardware, software, comunicații) | 22 | 5 | — | 27 |
-| Funcționale (18 module) | 153 | 40 | 5 | 198 |
-| Nefuncționale (9 caracteristici de calitate) | 45 | 16 | — | 61 |
+| Funcționale (18 module) | 155 | 40 | 5 | 200 |
+| Nefuncționale (9 caracteristici de calitate) | 48 | 18 | — | 66 |
 | Date și legale | 16 | 3 | — | 19 |
-| **Total** | **251** | **64** | **5** | **320** |
+| **Total** | **256** | **66** | **5** | **327** |
 
 ### 1.3 Prioritățile
 
@@ -110,12 +110,12 @@ Specificația detaliată organizează cerințele funcționale pe optsprezece mod
 | `OVR` | cererea, aprobarea, revocarea și efectul forței majore | 10 | 10 / 0 / 0 | R-07 |
 | `BKG` | rezervările de săli din afara orarului | 6 | 4 / 2 / 0 | R-01 |
 | `RSC` | indisponibilitățile punctuale, reprogramările, recuperările | 11 | 6 / 5 / 0 | R-13 … R-15 |
-| `NOT` | notificările, emailul, acțiunile din email | 12 | 8 / 3 / 1 | R-16, R-21 |
+| `NOT` | notificările în aplicație, emailul, acțiunile din email, notificările push | 14 | 10 / 3 / 1 | R-16, R-21; T-12 |
 | `EXC` | importul Excel/CSV; exporturile PDF, Excel, ICS, ITC-2019; importul CB-CTT | 10 | 7 / 3 / 0 | R-20; T-11 |
 | `IAM` | autentificarea, invitațiile, rolurile cu domeniu | 10 | 10 / 0 / 0 | R-18; T-04 |
 | `AUD` | jurnalul de audit | 5 | 4 / 1 / 0 | N-05 |
 | `ADM` | instalarea, setările instituției, tabloul de bord al semestrului, arhivarea | 9 | 6 / 2 / 1 | R-18, R-19, R-22 |
-| **Total** | | **198** | **153 / 40 / 5** | R-01 … R-22 |
+| **Total** | | **200** | **155 / 40 / 5** | R-01 … R-22 |
 
 Figura 2.1 arată dependențele principale dintre module. Un modul aflat la capătul unei săgeți folosește datele sau serviciile modulului de la origine; modulele transversale `IAM`, `AUD` și `ADM` sunt folosite de toate celelalte, iar dependențele lor nu sunt desenate.
 
@@ -191,7 +191,7 @@ Funcțiile de prioritate redusă completează experiența, dar nu condiționeaz�
 
 ## 3. Cerințele tehnice
 
-Cerințele tehnice provin din propunerea inițială de arhitectură. Pentru fiecare, coloana „Decizie” arată dacă a fost păstrată ca atare sau ajustată, și de ce.
+Cerințele tehnice T-01 … T-11 provin din propunerea inițială de arhitectură; T-12 a fost adăugată ulterior, odată cu decizia privind performanța interfeței și aplicația instalabilă. Pentru fiecare, coloana „Decizie” arată dacă a fost păstrată ca atare sau ajustată, și de ce.
 
 *Tabelul 3.1 — Cerințele tehnice.*
 
@@ -208,6 +208,7 @@ Cerințele tehnice provin din propunerea inițială de arhitectură. Pentru fiec
 | T-09 | Ultimele versiuni stabile pentru .NET și Next.js. | .NET 10 LTS, Next.js 16, React 19. | M | [04](04-arhitectura.md) |
 | T-10 | Motorul de generare este un algoritm genetic memetic: GA ca schelet, căutare locală pe fiecare descendent, scor lexicografic, evaluare incrementală, insule. | Decizie fundamentată pe analiza literaturii. | M | [06](06-algoritmul.md), [03](03-stadiul-cunoasterii.md) |
 | T-11 | Export și import al unei probleme în format XML compatibil ITC-2019 și import `.ectt` (CB-CTT), pentru experimente pe instanțele competițiilor și comparații cu alte metode. | Din prima iterație a modelului de date. Exportul pune măștile de săptămâni în corespondență unu-la-unu cu atributul `weeks`; importul ITC-2019 e parțial și produce un raport cu clasele importate exact, aproximate și excluse. | M | [10](10-api-si-timp-real.md), [13](13-testare-si-evaluare.md) |
+| T-12 | Aplicația web este instalabilă ca aplicație web progresivă (*progressive web app*, PWA), cu citirea offline a orarului propriu și notificări push, și este construită pentru încărcare rapidă: cache în browser și pe server, preîncărcare, o singură cerere de date pentru ecranele-tablou, bugete de performanță verificate în integrarea continuă. | Adăugată ulterior propunerii, pentru că profesorii și studenții își consultă orarul mai ales pe telefon, iar o modificare trebuie să ajungă la ei și când aplicația e închisă (ADR-0015). Aplicațiile native rămân în afara scopului (§8). | M | [04](04-arhitectura.md), [09](09-interfata.md), [10](10-api-si-timp-real.md) |
 
 ## 4. Cerințele nefuncționale
 
@@ -226,6 +227,8 @@ Cerințele tehnice provin din propunerea inițială de arhitectură. Pentru fiec
 | N-07 | Interfață în română, cu suport pentru engleză. | Internaționalizare din prima zi (`ro` implicit, `en`). | M | [09](09-interfata.md) |
 | N-08 | Reproductibilitate: o generare se poate repeta identic. | Sămânța și snapshotul imutabil al problemei se salvează cu fiecare rulare; identitatea bit cu bit e garantată pe aceeași arhitectură de procesor și aceeași versiune a runtime-ului .NET. | M | [06](06-algoritmul.md), [13](13-testare-si-evaluare.md) |
 | N-09 | Disponibilitate pe perioada de planificare. | Un singur nod; backup zilnic, restaurare testată; pierderea maximă de date admisă (RPO) ≤ 24 h în afara perioadelor de planificare și ≤ 15 min în ele; timpul maxim de revenire (RTO) ≤ 4 h. | M | [12](12-instalare-si-operare.md) |
+| N-10 | Încărcarea rapidă a interfeței, inclusiv pe telefon. | Încărcarea conținutului principal (LCP) ≤ 2,5 s, răspunsul la interacțiune (INP) ≤ 200 ms, deplasarea neașteptată a conținutului (CLS) ≤ 0,1, toate la percentila 75, pe o rețea 4G simulată; JavaScript la prima încărcare ≤ 200 KB comprimat pe rută (editorul ≤ 350 KB); o singură cerere de date la prima încărcare a unui ecran-tablou. Verificate automat la fiecare cerere de integrare (*pull request*). | M | [09](09-interfata.md), [13](13-testare-si-evaluare.md) |
+| N-11 | Orarul propriu se poate citi fără rețea, iar modificările ajung la utilizator și când aplicația e închisă. | Profesorul și studentul văd offline ultima versiune primită a orarului, marcată cu data actualizării; o notificare push pentru o modificare „imediată” pleacă în ≤ 1 min de la evenimentul care o produce. | M | [09](09-interfata.md), [10](10-api-si-timp-real.md) |
 
 ### 4.2 Rafinarea pe caracteristicile de calitate
 
@@ -236,15 +239,15 @@ Fiecare cerință nefuncțională este rafinată într-una sau mai multe ținte 
 | Caracteristică | Cerințe (M / S) | Surse | Ținte reprezentative |
 |----------------|:---------------:|-------|----------------------|
 | Adecvare funcțională | 5 (5 / 0) | N-01, N-08 | evaluarea incrementală dă același cost ca evaluarea completă pe ≥ 10⁶ mutări aleatoare; același verdict de fezabilitate în generare, hartă, *what-if* și publicare |
-| Eficiența performanței | 10 (6 / 4) | N-01 … N-03 | generare ≤ 300 s (p95); hartă și *what-if* ≤ 300 ms; propuneri ≤ 2 s; publicare ≤ 5 s; citiri uzuale ≤ 500 ms la 200 de utilizatori |
-| Compatibilitate | 4 (3 / 1) | T-11 | fluxuri ICS corecte în Google Calendar, Outlook și Apple Calendar; exportul și reimportul ITC-2019 reproduc exact măștile |
+| Eficiența performanței | 14 (8 / 6) | N-01 … N-03, N-10 | generare ≤ 300 s (p95); hartă și *what-if* ≤ 300 ms; propuneri ≤ 2 s; publicare ≤ 5 s; citiri uzuale ≤ 500 ms la 200 de utilizatori; LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1; o singură cerere de date pe ecran-tablou; răspuns `304` la resursele nemodificate; preîncărcarea ecranelor grele |
+| Compatibilitate | 5 (4 / 1) | T-11, T-12, N-11 | fluxuri ICS corecte în Google Calendar, Outlook și Apple Calendar; exportul și reimportul ITC-2019 reproduc exact măștile; aplicația instalabilă pe desktop, Android și iOS; orarul propriu citit fără rețea, cu data actualizării |
 | Capacitate de interacțiune | 6 (2 / 4) | N-07 | toate textele în română și engleză; WCAG 2.2 nivel AA [W3C, 2023]; ≥ 90 % dintre participanți citesc corect săptămânile unei activități; SUS ≥ 72 (secretariate) și ≥ 68 (profesori) [Brooke, 1996]; o mutare fezabilă în ≤ 3 acțiuni |
 | Fiabilitate | 8 (7 / 1) | N-09 | disponibilitate ≥ 99,5 % în fazele de planificare; RPO și RTO din N-09; nicio generare și niciun email pierdut la reporniri |
 | Securitate | 11 (10 / 1) | N-04 … N-06, T-02 | dubla ocupare imposibilă inclusiv sub 50 de tranzacții concurente; RLS pe toate tabelele; corecturi critice aplicate în ≤ 72 h; OWASP ASVS nivel 2 |
 | Mentenabilitate | 6 (5 / 1) | T-01 | granițele modulelor verificate automat; acoperire cu teste ≥ 85 % pentru motor și ≥ 70 % pentru restul serverului; migrații compatibile înapoi |
 | Flexibilitate | 6 (2 / 4) | T-08, R-22 | aceleași imagini în cloud și în găzduirea proprie; o universitate nouă instalată în ≤ 1 zi de lucru, fără modificări de cod |
 | Siguranță | 5 (5 / 0) | R-20, N-04 | ocurențele deja ținute nu se rescriu; nicio ocurență pierdută în tăcere; eșec în stare sigură; registrul de angajamente are ultimul cuvânt |
-| **Total** | **61 (45 / 16)** | N-01 … N-09 | |
+| **Total** | **66 (48 / 18)** | N-01 … N-11 | |
 
 Țintele de performanță decurg din ritmul de lucru al secretariatelor: cinci minute pentru o generare permit mai multe rulări pe zi în faza de generare; 300 ms pentru harta de fezabilitate este pragul sub care tragerea unei activități rămâne fluidă; 2 s pentru propunerile A/B/C permit deschiderea unui thread fără așteptare perceptibilă. Caracteristica de **siguranță** este interpretată ca evitarea pagubelor operaționale pe care sistemul le poate produce instituției — ore pierdute, istoric rescris, acțiuni ireversibile accidentale —, de unde confirmarea explicită cerută pentru publicare, aprobarea forței majore și arhivarea semestrului.
 
@@ -477,7 +480,7 @@ Pentru ca versiunea 2.0 să rămână livrabilă, următoarele **nu** intră în
 - planificarea sesiunii de examene (se poate modela ulterior ca rezervare de tip `exam`);
 - statul de funcții și normarea cadrelor didactice (se importă, nu se gestionează);
 - înscrierea studenților la discipline opționale (se importă dimensiunile grupelor);
-- aplicațiile mobile native (aplicația web este responsivă, iar fluxurile ICS acoperă calendarul personal);
+- aplicațiile mobile native (aplicația web este responsivă și instalabilă ca PWA, care acoperă instalarea pe telefon, citirea offline a orarului propriu și notificările push, iar fluxurile ICS acoperă calendarul personal);
 - mai multe universități în aceeași instalare (*multi-tenancy*);
 - integrarea directă cu un sistem de școlaritate (contractul de import poate primi un adaptor);
 - animația completă a evoluției algoritmului pe cardurile orarului;

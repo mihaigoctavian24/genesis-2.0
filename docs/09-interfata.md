@@ -519,7 +519,7 @@ Blocul de dată pune în față ce face necesar un orar cu recurență neuniform
 
 - **Săptămâna (I2)** arată orarul grupei pe o săptămână anume; pe desktop, aceeași vedere este disponibilă pentru orarul grupei.
 - **Ghidul (I3)** explică vizual paritatea și modulele, pentru cine vede pentru prima dată un orar modular: pista celor 14 săptămâni, cu granița dintre module, paritatea fiecărei săptămâni și săptămâna curentă marcată. Atingerea unei insigne deschide banda de săptămâni a activității: „Are loc în săptămânile 1–7; nu are loc în 8–14.”
-- **Fără rețea**, aplicația afișează ultima săptămână vizualizată, salvată local, cu ora ultimei actualizări.
+- **Fără rețea**, aplicația afișează ultima săptămână vizualizată, salvată local, cu ora ultimei actualizări (§5.1).
 - **După sfârșitul semestrului**, ecranele arată „Semestrul I s-a încheiat. Orarul semestrului II apare aici după publicare.”, iar la publicarea semestrului următor ecranele și abonarea la calendar trec singure pe el.
 
 ### 4.10 Decanatul, administratorul și ecranele comune
@@ -531,7 +531,7 @@ Blocul de dată pune în față ce face necesar un orar cu recurență neuniform
 **Ecranele comune** tuturor rolurilor:
 
 - **Autentificarea și invitația (T1)** — login instituțional; contul se creează la primul login, pe baza unei invitații.
-- **Notificările (T4)** — lista notificărilor grupate pe zi, cele care cer o decizie primele, cu legătura canonică și, unde e cazul, acțiunea; o acțiune de decizie din notificare deschide confirmarea ei, nu decide direct. Preferințele permit, pe fiecare tip, notificarea în aplicație, emailul imediat sau rezumatul zilnic; tipurile obligatorii stabilite de instituție sunt blocate, cu explicația.
+- **Notificările (T4)** — lista notificărilor grupate pe zi, cele care cer o decizie primele, cu legătura canonică și, unde e cazul, acțiunea; o acțiune de decizie din notificare deschide confirmarea ei, nu decide direct. Preferințele permit, pe fiecare tip, notificarea în aplicație, emailul imediat, rezumatul zilnic și notificarea push; tipurile obligatorii stabilite de instituție sunt blocate, cu explicația. Secțiunea „Dispozitive” a preferințelor activează notificările push pe dispozitivul curent și listează dispozitivele abonate, fiecare cu eticheta lui și „Elimină” (§5.2).
 - **Căutarea și exportul (T5, T6)** — căutarea globală și exportul orarului în PDF sau Excel, în limba aleasă, cu recurența vizibilă.
 - **Stările goale, erorile și pagina inexistentă (T8, T9).**
 
@@ -568,6 +568,25 @@ flowchart TD
 *Figura 9.10 — Utilizarea pe telefon: studenta (orarul zilei, modificări, săptămâni) și profesorul (vot, absență).*
 
 Pe telefon, bara de file are patru intrări: pentru student, Azi · Săptămâna · Notificări · Mai multe; pentru profesor, Acasă · Disponibilitate · Notificări · Mai multe; pentru secretariate, Acasă · a doua zonă a rolului · Notificări · Mai multe. Fila activă este lime și își afișează eticheta; filele inactive arată doar iconița, cu eticheta în numele accesibil. Pe telefon, discuția de conflict se împarte în secțiuni (conflict, propuneri, discuție), iar butoanele de decizie stau într-o bară fixă jos. Ținta de performanță este prima afișare utilă a ecranului „Azi” în cel mult 2,5 s pe un telefon mediu, în rețea 4G.
+
+### 5.1 Aplicația instalabilă și orarul fără rețea
+
+Aplicația web este și o aplicație web progresivă (*progressive web app*, PWA): se poate instala pe ecranul principal al telefonului sau pe desktop, se deschide într-o fereastră proprie, fără bara browserului, și pornește din cache, chiar pe o rețea slabă (T-12). Nu există o aplicație separată în magazinele de aplicații: instalarea se face din browser, iar actualizările vin odată cu aplicația web.
+
+Orarul propriu al profesorului (Săptămâna mea) și al studentului (Azi, Săptămâna) rămâne citibil fără rețea (N-11). Aplicația păstrează local ultima versiune primită a orarului, iar când nu are conexiune o afișează marcată vizibil, cu ora ultimei actualizări: „Ești offline. Vezi orarul salvat la 08:12.” Regulile sunt simple:
+
+- **fără rețea nu se scrie nimic**: votul, declararea unei absențe, cererea unei modificări și orice editare cer conexiune; butoanele lor sunt dezactivate, cu explicația;
+- ecranele de editare ale secretariatelor trec în mod citire, cu mesaj;
+- la revenirea conexiunii, aplicația reîmprospătează singură orarul și scoate marcajul offline.
+
+### 5.2 Notificările push
+
+Pe lângă notificarea din aplicație și email, utilizatorul poate primi **notificări push** pe telefon sau pe desktop, și când aplicația e închisă.
+
+- **Activarea** este explicită: din Notificări → Preferințe → Dispozitive, „Activează notificările pe acest dispozitiv”, sau dintr-o invitație discretă după prima autentificare. Browserul cere apoi permisiunea. Fiecare dispozitiv are propriul abonament și se poate elimina separat din aceeași listă.
+- **Ce primește**: implicit, evenimentele care cer atenție imediată (o oră mutată sau anulată, un vot cerut, o discuție escaladată); pe fiecare tip, utilizatorul alege din preferințe dacă vrea și push. O notificare „imediată” pleacă în cel mult un minut de la eveniment (N-11).
+- **Ce conține**: doar titlul evenimentului și legătura spre ecranul lui, de exemplu „Ora de luni 10:00 s-a mutat · Deschide orarul”, fără datele personale ale altor persoane. Detaliile se văd în aplicație, după autentificare.
+- **Particularitatea iOS**: pe iPhone și iPad, notificările push funcționează doar pentru aplicația instalată pe ecranul principal. Dacă aplicația e deschisă în Safari, secțiunea Dispozitive afișează explicația „Adaugă aplicația pe ecranul principal ca să primești notificări” și pașii de instalare.
 
 ## 6. Bilingvismul: română și engleză
 
@@ -692,8 +711,15 @@ Utilizabilitatea, în sensul de eficacitate, eficiență și satisfacție într-
 | De la „Vezi propuneri” la afișarea variantelor A, B, C | ≤ 2,5 s p95 |
 | Întârzierea unei mutări văzute de un coleg | ≤ 1 s p95 |
 | Prima afișare utilă a ecranului „Azi” pe un telefon mediu, în rețea 4G | ≤ 2,5 s |
-| Răspunsul la interacțiune pe ecranele de lucru | ≤ 200 ms |
-| Deplasarea neașteptată a conținutului | ≤ 0,1 |
+| Răspunsul la interacțiune (INP) pe ecranele de lucru, p75 | ≤ 200 ms |
+| Deplasarea neașteptată a conținutului (CLS), p75 | ≤ 0,1 |
+| Încărcarea conținutului principal (LCP) pe ecranele „acasă” și pe editor, p75, 4G simulat | ≤ 2,5 s |
+| JavaScript la prima încărcare, pe rută | ≤ 200 KB comprimat (editorul ≤ 350 KB) |
+| Cereri de date la prima încărcare a unui ecran-tablou („acasă” la SG, la facultate, la profesor și la student) | 1 |
+| Orarul propriu, fără rețea (profesor, student) | ultima versiune primită, cu data actualizării |
+| De la o modificare punctuală la notificarea push pe dispozitiv | ≤ 1 min |
+
+Bugetele LCP, INP, CLS și dimensiunea pachetelor JavaScript (N-10) se verifică automat la fiecare cerere de integrare, cu Lighthouse CI pe ecranele „acasă” ale fiecărui rol și pe editor; o depășire oprește integrarea. În producție, valorile reale se colectează în browser și se trimit împreună cu restul telemetriei.
 
 ### 8.3 Când este acceptat un ecran
 
@@ -706,6 +732,6 @@ Un ecran prioritar este acceptat când:
 5. toate textele au chei în română și în engleză, fără concatenări;
 6. comportamentul responsiv este cel specificat, la 390, 768, 1024 și 1440 px;
 7. datele vin doar din endpoint-urile documentate, prin clientul generat din specificația API;
-8. țintele de performanță care privesc ecranul sunt atinse pe mediul de preproducție.
+8. țintele de performanță care privesc ecranul sunt atinse pe mediul de preproducție, iar bugetele lui de încărcare trec în Lighthouse CI.
 
 Rezultatele măsurate (timpii pe sarcină, ratele de succes, scorul SUS, valorile de performanță) se adaugă în acest capitol după pilot, împreună cu capturile de ecran.

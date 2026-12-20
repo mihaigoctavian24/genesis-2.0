@@ -101,6 +101,7 @@ flowchart LR
     MAIL["«external system»<br/>Resend<br/>email tranzacțional"]
     CAL["«external system»<br/>Calendare personale<br/>Google, Outlook, Apple"]
     SRC["«external system»<br/>Surse de date existente<br/>fișiere Excel și CSV"]
+    PUSH["«external system»<br/>Servicii de push<br/>ale browserelor"]
     SG -- "gestionează resursele, aprobă excepții · HTTPS" --> G
     SF -- "construiește și publică orarul · HTTPS, WebSocket" --> G
     DE -- "urmărește orarul și discuțiile · HTTPS, WebSocket" --> G
@@ -115,11 +116,14 @@ flowchart LR
     PR -. "își consultă orarul" .-> CAL
     ST -. "își consultă orarul" .-> CAL
     SRC -. "fișiere exportate" .-> SF
+    G -- "notificări Web Push · HTTPS, VAPID" --> PUSH
+    PUSH -. "livrează notificări" .-> PR
+    PUSH -. "livrează notificări" .-> ST
     class G system
-    class IDP,MAIL,CAL,SRC external
+    class IDP,MAIL,CAL,SRC,PUSH external
 ```
 
-Sistemele externe sunt patru și toate comunică prin interfețe standard. Furnizorul de identitate (Supabase Auth sau autentificarea unică a universității) este folosit doar prin protocolul OpenID Connect (OIDC): API-ul validează local *tokenul* JWT (*JSON Web Token*) [Jones et al., 2015] cu cheile publice ale emitentului (JWKS), iar rolurile utilizatorilor **nu** sunt în token, ci în baza aplicației. Serviciul de email primește mesaje deja randate, le livrează și trimite înapoi, prin *webhook*, stările de livrare. Calendarele personale citesc fluxuri iCalendar (ICS) [Desruisseaux, 2009]. Fișierele Excel și CSV exportate din sursele existente ajung la secretariate, care le încarcă prin aplicație.
+Sistemele externe sunt cinci și toate comunică prin interfețe standard. Furnizorul de identitate (Supabase Auth sau autentificarea unică a universității) este folosit doar prin protocolul OpenID Connect (OIDC): API-ul validează local *tokenul* JWT (*JSON Web Token*) [Jones et al., 2015] cu cheile publice ale emitentului (JWKS), iar rolurile utilizatorilor **nu** sunt în token, ci în baza aplicației. Serviciul de email primește mesaje deja randate, le livrează și trimite înapoi, prin *webhook*, stările de livrare. Calendarele personale citesc fluxuri iCalendar (ICS) [Desruisseaux, 2009]. Fișierele Excel și CSV exportate din sursele existente ajung la secretariate, care le încarcă prin aplicație. Serviciile de push sunt cele ale browserelor (Google, Mozilla, Apple), apelate prin protocolul standard Web Push, cu chei VAPID: platforma le trimite notificări criptate pentru dispozitivele abonate, fără un furnizor intermediar (ADR-0015).
 
 Contează și ce lipsește din diagramă. Nu există o integrare directă cu un sistem de școlaritate: planurile de învățământ se importă din fișiere. Nu există nicio cale de la browser direct la baza de date. Absența acestei căi este o decizie, nu o omisiune: platforma Supabase oferă un API REST generat automat peste tabele, protejat de securitatea la nivel de rând, dar folosirea lui ar fi împărțit regulile de autorizare între SQL și C# (ADR-0006).
 
@@ -127,7 +131,7 @@ Contează și ce lipsește din diagramă. Nu există o integrare directă cu un 
 
 ### 4.1 Diagrama de containere
 
-Sistemul are șase containere proprii — unități executabile sau de stocare desfășurate separat — și aceleași patru sisteme externe.
+Sistemul are șase containere proprii — unități executabile sau de stocare desfășurate separat — și aceleași sisteme externe (diagrama le omite pe cele care nu comunică direct cu un container: sursele de date ajung prin fișiere încărcate de secretariate).
 
 ```mermaid
 flowchart TB
@@ -145,6 +149,7 @@ flowchart TB
     AUTH["«external system»<br/>Furnizor de identitate<br/>OIDC"]
     RS["«external system»<br/>Resend"]
     CAL["«external system»<br/>Calendare personale"]
+    PSH["«external system»<br/>Servicii de push"]
     U -- "folosește · HTTPS" --> WEB
     WEB -- "login, reîmprospătare sesiune · HTTPS" --> AUTH
     WEB -- "comenzi și interogări · REST/JSON, Bearer JWT" --> API
@@ -159,7 +164,9 @@ flowchart TB
     API -- "trimite emailuri · HTTPS" --> RS
     RS -. "webhook de livrare · HTTPS" .-> API
     CAL -- "flux ICS · HTTPS GET" --> API
-    class AUTH,RS,CAL external
+    API -- "notificări Web Push · HTTPS" --> PSH
+    PSH -. "notificare pe dispozitiv" .-> U
+    class AUTH,RS,CAL,PSH external
     class PG,Q,RD store
 ```
 
@@ -167,8 +174,8 @@ flowchart TB
 
 | Container | Tehnologie | Responsabilitate | Ce nu face |
 |-----------|------------|------------------|------------|
-| Aplicația web | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query | interfața pe roluri, editorul de orar, ecranul de rulare, vederile calendaristice; bilingvă (română și engleză) | nu are logică de business, nu ține secrete în afara sesiunii, nu citește direct baza de date |
-| API platformă | ASP.NET Core 10, EF Core 10 cu Npgsql, SignalR, Hangfire | toate citirile și scrierile; autorizarea; micro-solverul și raportul de prepublicare; publicarea; notificările; importul și exportul | nu rulează algoritmul genetic |
+| Aplicația web | Next.js 16, React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query, Serwist | interfața pe roluri, editorul de orar, ecranul de rulare, vederile calendaristice; bilingvă (română și engleză); instalabilă ca PWA, cu orarul propriu citit offline | nu are logică de business, nu ține secrete în afara sesiunii, nu citește direct baza de date |
+| API platformă | ASP.NET Core 10, EF Core 10 cu Npgsql, SignalR, Hangfire | toate citirile și scrierile; autorizarea; micro-solverul și raportul de prepublicare; publicarea; notificările (în aplicație, email, push); importul și exportul | nu rulează algoritmul genetic |
 | Worker de generare | .NET 10 Worker Service, Hangfire server | rulările algoritmului memetic și reparările mai grele decât un *what-if* sincron | nu servește cereri HTTP; nu scrie decât rezultatul rulării |
 | Baza de date | PostgreSQL, schema `genesis` | sursa de adevăr; invarianții critici; registrul de angajamente | nu este expusă browserului |
 | Coada de joburi | Hangfire 1.8 cu stocare PostgreSQL, schema `hangfire` | joburile durabile ale API-ului și ale workerului | nu transportă date, doar identificatori |
@@ -200,6 +207,16 @@ Componentele cu cea mai mare greutate sunt:
 - **vederile calendaristice** (orarul meu, orarul grupei, ocuparea unei săli într-o săptămână anume), construite cu `react-big-calendar` peste ocurențele materializate; aici tragerea mută o singură ocurență, iar o mutare care atinge resursele altei părți devine propunere într-o discuție, nu modificare directă.
 
 Paginile de citire sunt componente de server care cer datele de la API cu tokenul utilizatorului; ecranele interactive sunt componente de client cu TanStack Query. Next.js nu conține logică de business și nu ține secrete. Ecranele și interacțiunile sunt descrise în [Interfața](09-interfata.md).
+
+**Fluxul de încărcare.** Toate ecranele urmează același tipar de încărcare a datelor, fixat de ADR-0015 și măsurat de N-10:
+
+1. **Scheletul static.** Cadrul paginii (navigarea, antetul) se prerandează, iar datele dinamice sosesc în *streaming*, în regiuni `Suspense`, cu stări de încărcare care nu deplasează conținutul.
+2. **O cerere pe ecranul-tablou.** Ecranele „acasă” ale rolurilor (tabloul secretariatului general, cel al facultății, săptămâna profesorului și a studentului) cer datele printr-un singur endpoint agregat al API-ului, care rulează în paralel interogările independente și răspunde cu `ETag`; pe celelalte ecrane, cererile independente pornesc în paralel, fără cascade.
+3. **Cache pe două niveluri.** Pe serverul Next.js, datele care se schimbă rar (calendarul, grilele orare, sălile, structura academică) se păstrează în cache cu etichete invalidate de evenimentele de domeniu. În browser, TanStack Query ține fiecare tip de resursă cu o durată de valabilitate declarată într-un singur loc, primește datele deja încărcate pe server, fără a le cere a doua oară, și le invalidează la evenimentele SignalR, nu prin interogare periodică (*polling*).
+4. **Preîncărcarea.** Legăturile vizibile se preîncarcă implicit; pentru ecranele grele (editorul, generarea, discuția de conflict), datele se cer deja la intenția de navigare (trecerea mouse-ului sau focusul pe legătură).
+5. **Pachete mici.** Codul se împarte pe rute, iar componentele grele (grila editorului, graficele generării, harta de căldură) se încarcă la cerere.
+
+**Aplicația instalabilă.** Aplicația web este o aplicație web progresivă (*progressive web app*, PWA): un manifest și un *service worker* (Serwist) o fac instalabilă pe telefon și pe desktop și servesc din cache scheletul și resursele statice. Orarul propriu al profesorului și al studentului se păstrează local (cache-ul TanStack Query persistat în IndexedDB) și se poate citi fără rețea, marcat cu data ultimei actualizări. Fără rețea nu se scrie nimic: acțiunile care modifică date cer conexiune.
 
 ### 5.2 API-ul platformei
 
@@ -410,6 +427,7 @@ Trei artefacte sunt generate la build și versionate în depozit: documentul Ope
 | **Redis** | Date efemere: canalele de progres, indicatorii de anulare, *backplane*-ul SignalR (magistrala dintre instanțele API), cache-ul de roluri (60 s) și al interogărilor grele, prezența în editor. Poate fi golit oricând fără pierderi. | [API și timp real](10-api-si-timp-real.md) |
 | **SignalR** | Un singur hub autentificat, cu grupuri autorizate de server (rulare, versiune, facultate, discuție, utilizator); evenimente subțiri, transport exclusiv WebSocket. | [API și timp real](10-api-si-timp-real.md#5-timp-real-signalr) |
 | **Supabase Auth** | Furnizorul de identitate implicit (cloud sau găzduit de universitate), cu chei JWT asimetrice publicate prin JWKS. API-ul depinde doar de un JWT OIDC standard, deci furnizorul se poate înlocui (Microsoft Entra ID, Keycloak) prin configurare. Invitațiile și rolurile sunt gestionate de aplicație, nu de furnizor. | [Securitate](11-securitate.md) |
+| **Servicii de push** | Livrarea notificărilor Web Push pe dispozitivele abonate (desktop, Android, iOS cu aplicația instalată). API-ul semnează cererile cu cheile VAPID ale instalării; conținutul notificării e criptat pentru dispozitiv și minim (titlul și legătura). | [API și timp real](10-api-si-timp-real.md#7-notificări-și-email) |
 | **Resend** | Trimiterea emailurilor tranzacționale. Șabloanele se scriu în React Email, se exportă la build în HTML cu marcaje Liquid și se randează în .NET; trimiterea pleacă din outbox, cu reîncercări și cheie de idempotență. | [API și timp real](10-api-si-timp-real.md#7-notificări-și-email) |
 
 ## 6. Vederea proceselor și concurența
@@ -657,11 +675,14 @@ Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după r
 | | dnd-kit | `@dnd-kit/react` 0.x sau `@dnd-kit/core` 6.3 | grila editorului |
 | | next-intl | 4.x | română și engleză |
 | | @microsoft/signalr | 10.0 | client de timp real |
+| | Serwist | ultima stabilă | *service worker*-ul PWA: cache-ul scheletului și al resurselor statice, primirea notificărilor push |
+| | web-vitals | ultima stabilă | măsurarea LCP, INP și CLS în producție, trimisă prin OpenTelemetry |
 | Autentificare | Supabase Auth | cloud sau găzduit de universitate | chei JWT asimetrice, JWKS |
 | API | .NET și ASP.NET Core | 10.0 LTS | suport până în noiembrie 2028 |
 | | EF Core și Npgsql | 10.0 | |
 | | Hangfire și Hangfire.PostgreSql | 1.8.25 / 1.21 | |
 | | SignalR cu backplane Redis | 10.0 | |
+| | Web Push | protocol standard, chei VAPID | trimiterea notificărilor push; fără furnizor terț |
 | Worker | .NET 10 Worker Service | 10.0 | server Hangfire |
 | Date | PostgreSQL | 18.x găzduit de universitate sau versiunea oferită de Supabase | fără funcții exclusive versiunii 18 |
 | | Redis | 8.x | sau Valkey 8, compatibil |
@@ -673,7 +694,7 @@ Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după r
 
 ## 10. Decizii de arhitectură
 
-Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor de arhitectură (*Architecture Decision Records*, ADR), fiecare cu context, decizie, consecințe și alternativele respinse. Secțiunea le rezumă pe toate cele paisprezece. Ele sunt legate între ele: de exemplu, ADR-0005 și ADR-0014 împreună dau garanția împotriva dublei rezervări, iar ADR-0002, ADR-0004 și ADR-0007 împreună dau separarea calculului de API.
+Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor de arhitectură (*Architecture Decision Records*, ADR), fiecare cu context, decizie, consecințe și alternativele respinse. Secțiunea le rezumă pe toate cele cincisprezece. Ele sunt legate între ele: de exemplu, ADR-0005 și ADR-0014 împreună dau garanția împotriva dublei rezervări, iar ADR-0002, ADR-0004 și ADR-0007 împreună dau separarea calculului de API.
 
 | ADR | Decizie | Atribut susținut în primul rând |
 |-----|---------|---------------------------------|
@@ -691,6 +712,7 @@ Deciziile cu efect structural sunt consemnate ca înregistrări ale deciziilor d
 | 0012 | șabloane de email exportate la build și randate în .NET | disponibilitate, simplitate operațională |
 | 0013 | algoritm memetic cu evaluare incrementală și insule | performanță, reproductibilitate, testabilitate |
 | 0014 | toate scrierile în registru serializate pe semestru, în `READ COMMITTED` | integritate, performanța publicării |
+| 0015 | tipar unic de încărcare rapidă, cache pe server și în browser, PWA cu citire offline, notificări Web Push | performanță percepută, disponibilitatea informației |
 
 ### ADR-0001 · O instalare per universitate (*single-tenant*)
 
@@ -838,6 +860,22 @@ Scorul de 0–100 % rămâne doar un indicator de interfață pentru soluțiile 
 **Consecințe.** Reverificarea oricărei scrieri vede toate scrierile anterioare din semestru; conflictele ajung la utilizator ca raport, nu ca eroare de constrângere. Scrierile în registru dintr-un semestru devin strict secvențiale; la volumul unei universități (câteva publicări pe zi în faza de publicare, rezervări ocazionale) așteptarea este de ordinul secundelor, iar inserarea în lot ține publicarea sub ținta N-03 — încadrarea rămâne de confirmat prin măsurători. Fiecare operație nouă care scrie angajamente trebuie să treacă prin același serviciu de tranzacție, iar testele de concurență acoperă fiecare pereche de operații. Mutările din editor nu iau lacătul, pentru că nu scriu în registru.
 
 **Alternative respinse.** *Lacăt doar pentru publicare și aplicarea propunerilor*: lasă ferestre în care o rezervare sau o ancorare scapă reverificării. *`SERIALIZABLE` fără lacăt*: conflictul este detectat, dar prin anularea tranzacției și reîncercarea întregii publicări; serializarea explicită este mai simplă și mai previzibilă. *`REPEATABLE READ` cu lacăt*: imaginea se ia înainte de obținerea lacătului, deci reverificarea ratează publicarea concurentă.
+
+### ADR-0015 · Performanța interfeței și a API-ului; PWA cu citire offline și notificări push
+
+**Context.** Specificația fixa țintele motorului și ale operațiilor critice (generarea, *what-if*, publicarea, citirile uzuale), dar nu și felul în care se construiește interfața ca să fie rapidă: strategia de cache în browser și pe server, preîncărcarea, numărul de cereri până la server pentru un ecran, bugetele de încărcare. Lipsea și o cale de a anunța utilizatorul când nu are aplicația deschisă, alta decât emailul. Profesorii și studenții își consultă orarul mai ales pe telefon, iar o oră mutată sau anulată trebuie să ajungă imediat la ei; ecranele profesorului cereau deja „orarul salvat local” fără rețea. Toate acestea trebuie fixate de la prima fază: adăugate după ce există zeci de ecrane, ar cere rescrierea încărcării datelor pe fiecare.
+
+**Decizie.**
+
+- *Interfața.* Scheletul fiecărei pagini se prerandează, iar datele vin în *streaming*; datele care se schimbă rar se cache-uiesc pe serverul Next.js cu etichete invalidate de evenimentele de domeniu. Datele independente se cer în paralel, fără cascade. În browser, TanStack Query are o durată de valabilitate declarată pe tip de resursă, primește datele încărcate pe server, face mutările din editor optimist, cu revenire la eroare, și invalidează la evenimentele SignalR. Ecranele grele se preîncarcă la intenția de navigare. Codul se împarte pe rute, componentele grele se încarcă la cerere, iar React Compiler e activ.
+- *PWA.* Aplicația e instalabilă pe telefon și pe desktop (manifest și *service worker* Serwist). Orarul propriu al profesorului și al studentului se citește offline, din ultima versiune primită, marcată cu data actualizării; fără rețea nu se scrie nimic.
+- *Notificările push.* Web Push, cu chei VAPID, devine al treilea canal, lângă notificarea din aplicație și email. Utilizatorul se abonează explicit, din preferințe, câte un abonament pe dispozitiv (tabela `push_subscription`), revocabil separat. Implicit, push primește evenimentele marcate „imediat”; notificarea conține doar titlul evenimentului și legătura spre ecran. Livrarea trece prin același *outbox* ca emailul, cu un job Hangfire și reîncercări; abonamentele respinse de serviciul de push (`404`/`410`) se șterg automat. Pe iOS, push funcționează doar pentru aplicația instalată pe ecranul principal.
+- *API-ul.* Ecranele-tablou au fiecare un endpoint agregat, cu interogările independente rulate în paralel (`Task.WhenAll`, fiecare cu propriul `DbContext`). GET-urile cu `ETag` răspund `304 Not Modified`. Datele de referință stau în `HybridCache` (memorie locală, cu Redis ca al doilea nivel), cu invalidare pe etichete la scriere; răspunsurile care nu depind de utilizator (fluxurile ICS, orarele publicate) trec prin *output caching*; răspunsurile se comprimă Brotli. Căile citite des folosesc proiecții directe în DTO-uri, citiri fără urmărirea modificărilor (`AsNoTracking`), interogări compilate și paginare după cheie.
+- *Bugetele.* LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 (p75, 4G simulat), JavaScript la prima încărcare ≤ 200 KB comprimat pe rută (editorul ≤ 350 KB), o cerere de date la prima încărcare a unui ecran-tablou (N-10). Se verifică la fiecare cerere de integrare, iar o depășire oprește integrarea; în producție, valorile reale se colectează cu `web-vitals`.
+
+**Consecințe.** Ecranele se încarcă repede pe telefon și pe rețele slabe, orarul se poate consulta fără rețea, iar profesorii și studenții află imediat de o modificare, fără să depindă de email. Fiecare ecran nou urmează același tipar. În schimb, fiecare tip de resursă cere declarate durata de valabilitate și eticheta de invalidare, ecranele-tablou cer endpointuri în plus, iar *service worker*-ul cere versionare atentă: o versiune nouă a aplicației înlocuiește cache-ul vechi. Cheile VAPID devin un secret de instalare, tabela `push_subscription` intră în registrul prelucrărilor și în politicile de securitate la nivel de rând, iar utilizatorii de iOS trebuie îndrumați să instaleze aplicația.
+
+**Alternative respinse.** *Aplicații mobile native*: rămân în afara versiunii 2.0; PWA dă instalarea, offline-ul și notificările fără un al doilea cod sursă și fără publicare în magazinele de aplicații. *Polling pentru prospețimea datelor*: SignalR există deja (ADR-0008) și invalidează exact ce s-a schimbat. *Firebase Cloud Messaging sau alt serviciu terț de notificări*: Web Push standard lucrează direct cu serviciile de push ale browserelor, fără un furnizor în plus în registrul prelucrărilor. *Un endpoint generic de tip GraphQL*: ar fi schimbat stilul întregului API pentru un câștig pe care endpointurile agregate îl dau doar pe ecranele unde contează.
 
 ## 11. Riscuri arhitecturale și datorie tehnică asumată
 

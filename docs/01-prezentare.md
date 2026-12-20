@@ -245,7 +245,7 @@ Versiunea 2.0 cuprinde toate capabilitățile din §3.1, în măsura descrisă d
 | Planificarea sesiunii de examene | alt tip de problemă (o singură ocurență, supraveghetori, săli mari) | examenele se pot înregistra ca rezervări de tip `exam` în registrul de ocupare |
 | Statul de funcții și normarea cadrelor didactice | proces administrativ distinct | alocarea profesorilor pe formații se importă |
 | Înscrierea studenților la discipline opționale | proces al școlarității | dimensiunile grupelor se importă |
-| Aplicații mobile native | aplicația web e responsivă, iar fluxurile ICS acoperă calendarul personal | API-ul permite un client nativ |
+| Aplicații mobile native | aplicația web e responsivă și se instalează ca PWA, cu orarul citit offline și notificări push; fluxurile ICS acoperă calendarul personal | API-ul permite un client nativ |
 | Mai multe universități într-o instalare (*multi-tenancy*) | decizie de arhitectură: o instalare per universitate | se poate reconsidera dacă numărul de universități crește |
 | Integrarea directă cu un sistem de școlaritate | sursele de date presupuse sunt fișiere Excel/CSV | contractul de import e documentat și poate primi un adaptor |
 | Animația completă a evoluției algoritmului pe cardurile orarului | valoare mică față de cost | progresul se afișează ca grafic și hartă de căldură |

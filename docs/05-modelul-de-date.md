@@ -120,7 +120,7 @@ Decizia conceptuală cu cele mai multe consecințe este separarea dintre **versi
 
 ### 2.3 Zonele modelului
 
-Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai multor module ale API-ului, dar fiecare tabel are cel mult un modul proprietar, singurul care îl scrie. Schema documentată are 61 de tabele.
+Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai multor module ale API-ului, dar fiecare tabel are cel mult un modul proprietar, singurul care îl scrie. Schema documentată are 62 de tabele și 83 de politici RLS.
 
 | Zonă | Module proprietare | Secțiune |
 |------|--------------------|----------|
@@ -131,7 +131,7 @@ Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai mult
 | Restricții și forță majoră | `Rules` (`scheduling_rule`), `Overrides` (`constraint_override`, `override_approval`) | §7 |
 | Profesori și disponibilitate | `Availability` | §8 |
 | Conflicte | `Conflicts` | §9 |
-| Identitate, notificări, audit, schimb de date | `Identity`, `Notifications`, `Audit`, `Exchange`; `idempotency_request` aparține infrastructurii API-ului | §10 |
+| Identitate, notificări, audit, schimb de date (14 tabele) | `Identity`, `Notifications`, `Audit`, `Exchange`; `idempotency_request` aparține infrastructurii API-ului | §10 |
 
 Diagramele din secțiunile următoare omit coloanele comune (`created_at`, `updated_at`, `created_by`).
 
@@ -743,6 +743,40 @@ O discuție de conflict (*thread*) reține ce este în conflict (`conflict_item`
 
 ## 10. Identitate, notificări, audit, schimb de date
 
+Zona are 14 tabele, de la instituție și conturi la notificări, fluxurile de calendar și schimbul de date. Tabelul `faculty` aparține structurii academice (§5) și apare aici doar pentru context.
+
+```mermaid
+erDiagram
+    app_user ||--o{ role_assignment : "are"
+    faculty |o--o{ role_assignment : "domeniu"
+    app_user ||--o{ student_membership : "student in"
+    app_user ||--o{ notification : "primeste"
+    app_user ||--o{ notification_preference : "seteaza"
+    app_user |o--o{ email_outbox : "destinatar"
+    app_user ||--o{ action_token : "primeste"
+    app_user |o--o{ audit_event : "actor"
+    app_user ||--o{ ics_feed : "detine"
+    app_user ||--o{ push_subscription : "abonat de pe"
+    app_user ||--o{ exchange_job : "porneste"
+    ics_feed {
+        uuid id PK
+        bytea token_hash UK
+        uuid owner_user_id FK
+        text target_kind
+        uuid target_id
+        timestamptz revoked_at
+    }
+    push_subscription {
+        uuid id PK
+        uuid user_id FK
+        text endpoint UK
+        text p256dh
+        text auth
+        text device_label
+        timestamptz last_success_at
+    }
+```
+
 | Tabel | Conținut |
 |-------|----------|
 | `institution` | Un singur rând: nume, siglă, fus orar, limbă implicită, domeniile de email instituționale, setări (de exemplu regulile de aprobare a forței majore). |
@@ -756,6 +790,7 @@ O discuție de conflict (*thread*) reține ce este în conflict (`conflict_item`
 | `action_token` | Tokenurile de unică folosință pentru acțiunile din email, cu un singur scop, termen și starea discuției la emitere; se stochează doar amprenta lor. |
 | `audit_event` | Jurnalul de audit (§16). |
 | `ics_feed` | Fluxurile personale de calendar: proprietarul, ținta (orarul propriu, o grupă, un profesor sau o sală pe care proprietarul le poate vedea), amprenta tokenului din adresa secretă, revocabil. Nu există fluxuri fără proprietar. |
+| `push_subscription` | Abonamentele la notificările push, câte unul pe dispozitiv: utilizatorul, adresa serviciului de push al browserului (`endpoint`, unică), cheile publice ale dispozitivului pentru criptarea conținutului (`p256dh`, `auth`), eticheta afișată în preferințe (de exemplu „iPhone · Safari”), data creării și a ultimei livrări reușite. Fiecare dispozitiv se revocă separat; abonamentele respinse de serviciul de push (`404`/`410`) se șterg automat (ADR-0015). |
 | `exchange_job` | Importurile (încărcat → validat → aplicat, cu erori pe rând) și exporturile asincrone; fișierele expiră după 7 zile. |
 | `idempotency_request` | Cheile `Idempotency-Key` ale cererilor HTTP, pe utilizator, cu răspunsul salvat, 24 de ore. |
 
@@ -1077,6 +1112,7 @@ Arhivarea unui semestru îl trece în `archived`, iar un trigger îl face doar c
 | datele de profil ale conturilor dezactivate | pseudonimizate la un an după dezactivare sau, la cererea responsabilului cu protecția datelor, imediat |
 | versiunile de lucru abandonate și plasările lor | șterse la 90 de zile după arhivare |
 | notificările în aplicație | șterse la 180 de zile după citire |
+| abonamentele push | șterse la revocarea dispozitivului, la respingerea lor de serviciul de push (`404`/`410`), la dezactivarea contului și după 180 de zile fără livrare reușită |
 | datele din outbox-ul de email | golite după 90 de zile; metadatele livrării, un an |
 | cheile de idempotență | 24 de ore |
 | fișierele de import și export | 7 zile |
@@ -1143,7 +1179,7 @@ Workerul primește doar identificatorul rulării și nu are drept de citire asup
 
 ### 17.5 Datele personale
 
-Datele personale sunt minime (N-06): numele și emailul instituțional, apartenența la grupă a studenților cu cont, mesajele din discuții și actorii din audit; snapshot-ul unei rulări conține doar identificatori și numere. Dreptul de acces se servește printr-un export „datele mele”, iar dreptul la ștergere se aplică prin anonimizare, pentru că orarele publicate și auditul sunt evidența activității universității, în acord cu Regulamentul general privind protecția datelor [European Parliament and Council of the European Union, 2016].
+Datele personale sunt minime (N-06): numele și emailul instituțional, apartenența la grupă a studenților cu cont, mesajele din discuții, actorii din audit și abonamentele push ale dispozitivelor (adresa serviciului de push și cheile publice, fără conținutul notificărilor); snapshot-ul unei rulări conține doar identificatori și numere. Dreptul de acces se servește printr-un export „datele mele”, iar dreptul la ștergere se aplică prin anonimizare, pentru că orarele publicate și auditul sunt evidența activității universității, în acord cu Regulamentul general privind protecția datelor [European Parliament and Council of the European Union, 2016].
 
 ## 18. Volume și indexuri
 

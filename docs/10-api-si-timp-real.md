@@ -76,6 +76,17 @@ Limitele sunt ținute în memoria fiecărei instanțe API, ceea ce se potriveșt
 
 Fiecare cerere primește sau propagă contextul W3C `traceparent`. Identificatorul de urmă este întors în câmpul `traceId` al erorilor și în antetul `X-Correlation-Id`, este scris în jurnalul de audit, este transmis joburilor Hangfire ca parametru și apare în evenimentele SignalR produse de cerere. Astfel, o mutare din editor poate fi urmărită de la clic până la emailul trimis.
 
+### 1.8 Cache-ul și cererile condiționate
+
+Cache-ul este organizat pe trei niveluri, astfel încât un ecran să ceară cât mai puține date și niciodată aceleași date de două ori (T-12, N-10, ADR-0015):
+
+- **Cererile condiționate.** GET-urile care întorc `ETag` acceptă `If-None-Match`: dacă resursa nu s-a schimbat, răspunsul este `304 Not Modified`, fără corp. Mecanismul este același `ETag` folosit la concurența optimistă (§1.2).
+- **Cache-ul pe server.** Datele de referință care se schimbă rar (calendarul semestrului, grilele orare, sălile, structura academică) stau în `HybridCache`: un nivel în memoria procesului API și un al doilea în Redis. Intrările poartă etichete, invalidate la scrierea datelor respective. Răspunsurile care nu depind de utilizator, adică fluxurile ICS și orarele publicate consultate cu cont, trec prin *output caching*. Toate răspunsurile se comprimă Brotli. Căile citite des folosesc proiecții directe în obiectele de transfer, citiri fără urmărirea modificărilor (`AsNoTracking`), interogări compilate și paginare după cheie (§1.4).
+- **Cache-ul în browser.** Aplicația web ține datele în TanStack Query, cu o durată de valabilitate (`staleTime`) declarată într-un singur loc pentru fiecare tip de resursă. Datele încărcate pe serverul Next.js se transmit în cache-ul clientului, deci nu se cer a doua oară. Invalidarea vine din evenimentele SignalR (§5.4): un eveniment subțire marchează învechite exact interogările atinse, care se recitesc prin REST; nu există interogare periodică (*polling*).
+- **Preîncărcarea.** Legăturile vizibile se preîncarcă implicit. Pentru ecranele grele (editorul, generarea, discuția de conflict), datele se cer deja la intenția de navigare (trecerea mouse-ului sau focusul pe legătură), astfel încât deschiderea lor nu mai așteaptă o cerere nouă.
+
+Orarul propriu al profesorului și al studentului se păstrează în plus local, în IndexedDB, ca să poată fi citit fără rețea (N-11); fără rețea, aplicația nu trimite nicio scriere.
+
 ## 2. Autentificarea și autorizarea cererilor
 
 ### 2.1 Autentificarea
@@ -203,6 +214,8 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 | Conflicte (`Conflicts`) | `GET/POST /conflicts`, `GET /conflicts/{id}`, `GET/POST /conflicts/{id}/messages`, `POST /conflicts/{id}/read`, `PUT/DELETE /conflicts/{id}/watch`, `POST /conflicts/{id}/proposals`, `POST /proposals/{id}/votes`, `POST /proposals/{id}/withdraw`, `POST /conflicts/{id}/escalate`, `POST /conflicts/{id}/decide`, `POST /conflicts/{id}/participants` | participanții; SG decide la escaladare; DE citește, scrie mesaje și urmărește |
 | Forță majoră (`Overrides`) | `GET/POST /overrides`, `GET /overrides/{id}`, `POST /overrides/{id}/approve`, `…/reject`, `…/revoke`, `GET /overrides/report` | SF cere; SG (și DE, dacă instituția configurează dubla aprobare) decide |
 | Notificări (`Notifications`) | `GET /me/notifications`, `POST /me/notifications/{id}/read`, `GET/PUT /me/notification-preferences`, `POST /action-tokens/inspect`, `POST /action-tokens/confirm` | toți; tokenurile de acțiune fără JWT |
+| Push (`Notifications`) | `GET /push/vapid-public-key` (cheia publică VAPID a instalării), `POST /me/push-subscriptions` (abonarea dispozitivului curent: `endpoint`, cheile `p256dh` și `auth`, eticheta dispozitivului), `DELETE /me/push-subscriptions/{id}` (revocarea unui dispozitiv); abonamentele respinse de serviciul de push (`404`/`410`) se șterg automat | toți, fiecare pentru propriile dispozitive |
+| Ecrane-tablou (agregate) | `GET /dashboards/sg?semester=` (tabloul SG), `GET /dashboards/faculty/{id}?semester=` (tabloul facultății), `GET /me/week?from=` (săptămâna profesorului și ziua studentului): tot ce afișează ecranul la prima încărcare, într-o singură cerere; interogările independente rulează în paralel pe server, fiecare cu propriul context de persistență; răspund cu `ETag` și `304` | SG; SF și decanatul facultății; profesorii și studenții |
 | Calendar personal (`Exchange`) | `GET/POST /me/ics-feeds`, `POST /me/ics-feeds/{id}/rotate`, `DELETE /me/ics-feeds/{id}`, `GET /ics/{token}.ics` | toți; fluxul fără JWT |
 | Import și export (`Exchange`) | `GET /imports/templates/{kind}`, `POST /imports/{kind}`, `GET /imports/{id}`, `POST /imports/{id}/commit`, `POST /imports/itc2019`, `POST /imports/ectt`, `POST /exports`, `GET /exports/{id}`, `GET /exports/{id}/file` | SG (săli, utilizatori), SF (celelalte), AD (instanțe standard) |
 | Audit (`Audit`) | `GET /audit-events`, `GET /audit-events/export` | SG, AD; SF și DE pentru facultatea proprie |
@@ -242,7 +255,7 @@ Joburile durabile rulează pe Hangfire 1.8 cu stocare PostgreSQL, în schema `ha
 | `generation` | workerul de generare | 1–2 pe instanță, configurat explicit | rulările complete ale motorului | niciuna |
 | `solver` | workerul de generare | 4 pe instanță | sugestii asincrone, reparări în masă, propuneri pentru indisponibilități mari | niciuna; rezultatul este recalculabil |
 | `default` | API | după nucleele API-ului | importuri, exporturi, materializări mari, sincronizarea drafturilor, joburi periodice | după job |
-| `notifications` | API | 4 | trimiterea emailurilor din outbox, rezumatele | prin starea din outbox (§7.3) |
+| `notifications` | API | 4 | trimiterea emailurilor și a notificărilor push din outbox, rezumatele | prin starea din outbox (§7.3) |
 
 Numărul de fire se configurează explicit, pentru că valoarea implicită a Hangfire este gândită pentru joburi limitate de intrare-ieșire, nu pentru calcul. Workerul nu procesează cozile API-ului și invers, ca o rulare de cinci minute să nu blocheze un export sau trimiterea unui email. Stocarea fiecărui proces este configurată cu invizibilitate glisantă (`UseSlidingInvisibilityTimeout`, 5 minute): serverul care execută un job îi reîmprospătează preluarea, deci un job lung nu este preluat a doua oară cât timp rulează, iar jobul unui proces căzut redevine vizibil după cel mult 5 minute.
 
@@ -559,7 +572,7 @@ Nu există un outbox generic de evenimente: toate efectele fazei 2 sunt fie tole
 
 ### 7.1 Matricea notificărilor
 
-Fiecare eveniment de domeniu care interesează utilizatorii produce o notificare în aplicație și, după caz, un email. „Imediat” și „rezumat” (*digest*) sunt valorile implicite; preferințele fiecărui utilizator pot trece orice email imediat pe rezumat, cu excepția celor marcate **obligatorii** de instituție.
+Fiecare eveniment de domeniu care interesează utilizatorii produce o notificare în aplicație și, după caz, un email și o notificare push. „Imediat” și „rezumat” (*digest*) sunt valorile implicite; preferințele fiecărui utilizator pot trece orice email imediat pe rezumat, cu excepția celor marcate **obligatorii** de instituție. Coloana „Email” dă și canalul push: implicit, un utilizator abonat primește push pentru evenimentele marcate „imediat” (paragraful **Push** de mai jos).
 
 | Eveniment de domeniu | Destinatari | Email |
 |----------------------|-------------|-------|
@@ -582,6 +595,8 @@ Fiecare eveniment de domeniu care interesează utilizatorii produce o notificare
 | `UserInvited` | utilizatorul invitat | imediat, obligatoriu |
 
 Destinatarii se calculează în faza 1, pe starea din tranzacție: pentru o publicare, de exemplu, din diferența la nivel de ocurență se obțin profesorii și grupele-frunză afectate, iar din grupe studenții cu cont; fiecare primește **un singur** email cu modificările lui, nu câte unul pe ocurență.
+
+**Push.** Notificările push sunt al treilea canal, lângă aplicație și email, pentru utilizatorii care s-au abonat de pe un dispozitiv (ADR-0015). Implicit, push primește evenimentele marcate „imediat” în coloana Email; utilizatorul alege din preferințe, pe fiecare tip de eveniment, dacă îl vrea și pe push. Notificarea conține doar titlul evenimentului și legătura spre ecranul lui (de exemplu „Ora de luni 10:00 s-a mutat · Deschide orarul”), fără datele personale ale altor persoane; detaliile se văd în aplicație, după autentificare. O notificare „imediată” pleacă în cel mult un minut de la eveniment (N-11).
 
 **Decanatul.** Notificările automate ale decanatului sunt informări și fiecare se poate dezactiva din preferințe. Decanatul nu este participant în discuții: le citește și scrie mesaje, iar dacă alege să urmărească o discuție (`PUT /conflicts/{id}/watch`; renunță cu `DELETE`), primește și notificările ei de activitate, până la renunțare.
 
@@ -612,6 +627,7 @@ Logica din șabloane rămâne la nivelul Liquid (condiții, bucle): textele calc
 - **Reîncercări.** O eroare tranzitorie trece rândul în `retrying`, cu următoarea încercare după 2^n minute (plafonat la 6 ore); după 8 încercări, `failed` și alertă de operare. Jobul de trimitere nu are reîncercări proprii; ele sunt toate în outbox.
 - **Webhook-uri.** `POST /webhooks/resend` verifică semnătura furnizorului și actualizează starea după identificatorul mesajului (respins, reclamat); o adresă respinsă definitiv apare în alerta de operare, iar destinatarul primește în continuare notificările în aplicație.
 - **Rezumate.** Rândurile marcate pentru rezumat se adună zilnic într-un singur email pe utilizator, cu antetul `List-Unsubscribe` spre preferințele de notificare.
+- **Push.** Notificarea push trece prin același outbox, scris în tranzacția evenimentului. Un job din coada `notifications` o trimite prin protocolul standard Web Push, criptată pentru fiecare dispozitiv abonat și semnată cu cheile VAPID ale instalării, păstrate ca secret ([Instalare și operare](12-instalare-si-operare.md)), cu aceleași reîncercări. Un abonament la care serviciul de push răspunde `404` sau `410` (abonament expirat sau revocat de browser) se șterge. Pe iOS, push funcționează doar pentru aplicația instalată pe ecranul principal.
 - **Domeniul de trimitere** al universității are SPF, DKIM și DMARC configurate.
 
 ### 7.4 Tokenurile de acțiune din email
@@ -671,7 +687,7 @@ Conținutul respectă standardul iCalendar [Desruisseaux, 2009] și cuprinde ocu
 - fiecare ocurență este un eveniment separat, **fără reguli de recurență**: măștile de săptămâni nu se pot exprima fidel prin reguli `RRULE`, iar ocurențele materializate conțin deja toate excepțiile;
 - fluxul nu conține date despre studenți (doar grupe) și nici motivul indisponibilităților.
 
-Răspunsul are `ETag`, `Last-Modified` și `Cache-Control: private, max-age=900`; cererile condiționate primesc `304`. Conținutul se generează la prima cerere după o modificare și se ține în cache, invalidat de publicări și reprogramări. Antetele fluxului cer o reîmprospătare pe oră, dar clienții de calendar își aleg singuri intervalul, de aceea emailul rămâne canalul garantat pentru schimbările urgente.
+Răspunsul are `ETag`, `Last-Modified` și `Cache-Control: private, max-age=900`; cererile condiționate primesc `304`. Conținutul se generează la prima cerere după o modificare și se ține în cache, invalidat de publicări și reprogramări. Antetele fluxului cer o reîmprospătare pe oră, dar clienții de calendar își aleg singuri intervalul, de aceea emailul și notificările push rămân canalele pentru schimbările urgente.
 
 ## 9. Importul și exportul
 
