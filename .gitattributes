@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.ico binary
+contracts/openapi.json linguist-generated=true
+web/src/lib/api/schema.d.ts linguist-generated=true
