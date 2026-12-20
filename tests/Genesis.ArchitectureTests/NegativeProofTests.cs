@@ -35,4 +35,31 @@ public class NegativeProofTests
         var hits = SignatureRule.Check(FixturesAssembly, "Microsoft.AspNetCore");
         hits.Should().Contain(h => h.Contains(nameof(InfrastructureViolation), StringComparison.Ordinal));
     }
+
+    private const string FixtureModules = "Genesis.ArchitectureTests.Fixtures.Modules";
+
+    [Fact]
+    public void ModuleRuleReportsUpwardAccessToNonPublicType()
+    {
+        var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
+        var identity = violations.Where(v => v.StartsWith(FixtureModules + ".Identity.Domain.ReachesUp", StringComparison.Ordinal)).ToList();
+        identity.Should().HaveCount(2);
+        identity.Should().Contain(v => v.Contains("non-Public", StringComparison.Ordinal));
+        identity.Should().Contain(v => v.Contains("may not call", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ModuleRuleReportsSidewaysAccessWithoutAllowedEdge()
+    {
+        var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
+        violations.Where(v => v.StartsWith(FixtureModules + ".Spaces.Domain.ReachesSideways", StringComparison.Ordinal))
+            .Should().HaveCountGreaterThanOrEqualTo(1);
+    }
+
+    [Fact]
+    public void ModuleRuleReportsUnknownModule()
+    {
+        var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
+        violations.Should().Contain(v => v.Contains("unknown module 'Timetable'", StringComparison.Ordinal));
+    }
 }

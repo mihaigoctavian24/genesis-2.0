@@ -1,0 +1,56 @@
+namespace Genesis.ArchitectureTests.Rules;
+
+/// <summary>
+/// The API modules with their level and the allowed same-level edges (modules architecture figure).
+/// Calls go to a strictly lower level, or along one of the listed same-level edges; events go up.
+/// </summary>
+internal static class ModuleLevels
+{
+    public static readonly IReadOnlyDictionary<string, int> Levels = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["Identity"] = 0,
+        ["Calendar"] = 0,
+        ["Audit"] = 0,
+        ["Spaces"] = 1,
+        ["Bookings"] = 1,
+        ["Academic"] = 2,
+        ["Availability"] = 2,
+        ["Rules"] = 2,
+        ["Overrides"] = 2,
+        ["Timetabling"] = 3,
+        ["Publishing"] = 3,
+        ["Conflicts"] = 4,
+        ["Notifications"] = 5,
+        ["Exchange"] = 5,
+    };
+
+    /// <summary>Same-level edges written as "From>To".</summary>
+    public static readonly IReadOnlySet<string> AllowedSameLevelEdges = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "Bookings>Spaces",
+        "Availability>Academic",
+        "Rules>Availability",
+        "Overrides>Academic",
+        "Publishing>Timetabling",
+    };
+
+    public static bool IsKnown(string module) => Levels.ContainsKey(module);
+
+    /// <summary>True when <paramref name="from"/> may call <paramref name="to"/> by level alone.</summary>
+    public static bool MayCall(string from, string to) =>
+        Levels.TryGetValue(from, out var fromLevel)
+        && Levels.TryGetValue(to, out var toLevel)
+        && (toLevel < fromLevel || AllowedSameLevelEdges.Contains(from + ">" + to));
+
+    /// <summary>True when <paramref name="targetNamespace"/> is the Public namespace of module <paramref name="to"/> or below it.</summary>
+    public static bool IsPublic(string to, string targetNamespace)
+    {
+        ArgumentNullException.ThrowIfNull(targetNamespace);
+        return targetNamespace.EndsWith("." + to + ".Public", StringComparison.Ordinal)
+            || targetNamespace.Contains("." + to + ".Public.", StringComparison.Ordinal);
+    }
+
+    /// <summary>Decision of the boundary rule for one dependency.</summary>
+    public static bool IsAllowed(string from, string to, string targetNamespace) =>
+        MayCall(from, to) && IsPublic(to, targetNamespace);
+}
