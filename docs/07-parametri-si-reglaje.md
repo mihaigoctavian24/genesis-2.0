@@ -248,13 +248,13 @@ Un **profil de parametri** (`engine_profile`) reunește un mod (generare sau rep
 
 *Tabelul 7.13 — Profilurile predefinite.*
 
-| Profil | Mod | Destinație |
-|--------|-----|------------|
-| **Echilibrat** | generare | profilul propus implicit pentru generarea unui orar |
-| **Început de semestru** | generare | generarea orarului la începutul planificării unui semestru; sursele nu îi detaliază ponderile |
-| **Replanificare** | replanificare | regenerarea parțială a unui orar publicat, în timpul semestrului; păstrează cât mai mult din orarul publicat, cu ponderea stabilității (S11) ridicată |
+| Profil | Mod | Ponderi soft | Buget implicit | Destinație |
+|--------|-----|--------------|---------------:|------------|
+| **Echilibrat** | generare | ponderile implicite, calibrate pe datele universității pilot înainte de pilot | 300 s | profilul propus implicit pentru orice generare |
+| **Început de semestru** | generare | ponderile de confort (S1, S2, S3, S5, S6, S7, S13) reduse — punct de plecare: jumătate din valorile profilului „Echilibrat”, ajustat la calibrare; celelalte ca la „Echilibrat” | 600 s | prima generare a semestrului, când contează să se ajungă repede la un orar fezabil, pe date încă incomplete |
+| **Replanificare** | replanificare | ca la „Echilibrat”, cu ponderea stabilității (S11) ridicată | 300 s | regenerarea parțială a unui orar publicat, în timpul semestrului; păstrează cât mai mult din orarul publicat |
 
-Sursele proiectului nu definesc profiluri de tip „rapid”, „echilibrat” sau „intensiv” diferențiate prin bugetul de timp. Bugetul de timp se alege la fiecare generare (§7), iar profilurile diferă prin destinație și prin ponderi. Valorile numerice ale ponderilor din fiecare profil predefinit nu sunt fixate în specificație: ele se stabilesc la configurarea profilurilor și se calibrează pe datele pilot.
+Profilurile diferă deci prin destinație, prin ponderi și prin bugetul implicit; bugetul se poate schimba la fiecare generare (§7). Valorile numerice exacte ale ponderilor se fixează la calibrarea pe datele universității pilot și se scriu în datele inițiale ale instalării; tabelul fixează rolul fiecărui profil și sensul în care diferă. Profilurile instituției le administrează secretariatul general.
 
 ### 12.2 Profilurile facultății
 
@@ -276,7 +276,7 @@ Tabelul 7.14 rezumă drepturile asupra parametrilor, după rolurile definite în
 | ajustări de rulare (populație, operatori, ponderi, buget de timp, seed) | ✓ | — | — | — |
 | creează și modifică profilurile facultății (ponderi, configurație) | ✓ | — | — | — |
 | vede profilurile instituției și ale facultății | ✓ | ✓ | — | — |
-| modifică profilurile instituției (create la instalare; API-ul nu expune modificarea lor) | — | — | — | — |
+| modifică profilurile instituției (ponderile, pragurile, bugetul implicit) | — | ✓ | — | — |
 | restricțiile hard și soft (`scheduling_rule`) ale facultății | ✓ (facultatea proprietară) | citire | citire (ale lui) | — |
 | disponibilitatea și preferințele profesorului | ✓ (în numele profesorului afiliat, cu notificare) | citire | ✓ (proprii) | — |
 | fixarea parității unei serii, blocarea plasărilor | ✓ | — | — | — |
@@ -286,7 +286,7 @@ Tabelul 7.14 rezumă drepturile asupra parametrilor, după rolurile definite în
 | descărcarea instantaneului unei rulări, pentru depanare și reproducere | — | — | — | ✓ |
 | comutatoarele experimentale și reglarea automată | — | — | — | — (doar aplicația de experimente, în afara produsului) |
 
-Principiul de împărțire este simplu: secretariatul decide **ce înseamnă un orar bun** pentru facultatea lui (ponderi, reguli, preferințe, profiluri), administratorul decide **cu ce resurse** rulează motorul, iar **cum caută** motorul (parametrii structurali și numerici) se stabilește prin proiectare și prin reglare automată, nu din interfață. Ajustările de populație și de insule disponibile la rulare există pentru demonstrații și pentru cazuri speciale; în exploatarea obișnuită, configurația reglată a profilului este cea recomandată (§15).
+Principiul de împărțire este simplu: secretariatul decide **ce înseamnă un orar bun** pentru facultatea lui (ponderi, reguli, preferințe, profiluri), administratorul decide **cu ce resurse** rulează motorul, iar **cum caută** motorul (parametrii structurali și numerici) se stabilește prin proiectare și prin reglare automată, nu din interfață. Ajustările de populație și de operatori disponibile la rulare există pentru demonstrații și pentru cazuri speciale; în exploatarea obișnuită, configurația reglată a profilului este cea recomandată (§15).
 
 ## 14. Reglarea automată cu irace
 
