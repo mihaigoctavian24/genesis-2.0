@@ -1,0 +1,836 @@
+# API și timp real
+
+Capitolul specifică toate interfețele prin care platforma GENESIS 2.0 comunică: API-ul REST consumat de aplicația web, autentificarea și autorizarea cererilor, joburile asincrone și cozile lor, evenimentele în timp real transmise prin SignalR, evenimentele de domeniu interne și corespondența lor cu notificările și emailurile, tokenurile de acțiune din email, fluxurile de calendar ICS, formatele de import și export (inclusiv schimbul de instanțe ITC-2019), erorile și regulile de versionare. Este referința pentru cine construiește un client al platformei sau vrea să înțeleagă cum circulă datele între componente. Componentele care expun aceste interfețe sunt descrise în [Arhitectura](04-arhitectura.md), entitățile din spatele resurselor în [Modelul de date](05-modelul-de-date.md), iar regulile de domeniu ale publicării și ale discuțiilor de conflict în [Corelare, conflicte și publicare](08-corelare-conflicte-publicare.md).
+
+Abrevieri și notații: **SG** — secretariatul general; **SF** — secretariatul unei facultăți; **DE** — decanatul; **PR** — profesorul; **ST** — studentul cu cont; **AD** — administratorul. Un *thread* este o discuție de conflict.
+
+> **Stadiu:** contractul este proiectat complet și fixat înaintea implementării; el va fi generat din cod (`Genesis.Contracts`), iar documentul OpenAPI rezultat devine referința normativă. Exemplele JSON și SQL sunt schițe de proiectare. Limitele de rată sunt valori inițiale, de calibrat în pilot.
+
+## 1. Stilul API-ului
+
+### 1.1 Convenții
+
+API-ul este **REST orientat pe resurse**, peste HTTPS, cu reprezentări JSON:
+
+- **baza căilor** este `/api/v1`; toate căile din capitol sunt relative la ea (`GET /rooms` înseamnă `GET /api/v1/rooms`). Hubul SignalR (`/hubs/genesis`), fluxurile ICS (`/ics/…`), *webhook*-urile (`/webhooks/…`) și verificările de sănătate (`/health/…`) stau în afara bazei versionate, ca să nu se schimbe la o versiune majoră nouă;
+- **resursele** sunt substantive la plural (`/rooms`, `/timetables/{id}/versions`); acțiunile care nu sunt simple modificări de stare sunt **subresurse-acțiune** cu `POST` (`POST /versions/{id}/publish`, `POST /proposals/{id}/votes`), ca fiecare să aibă propriile reguli de autorizare, idempotență și audit;
+- **JSON** cu proprietăți `camelCase`; valorile enumerărilor sunt șirurile din baza de date, în `snake_case` (`"status": "pending_confirmation"`), deci același vocabular în SQL, C# și TypeScript;
+- **identificatorii** sunt UUID v7, ca șiruri; **datele** au forma `YYYY-MM-DD`, **orele din șablonul săptămânal** `HH:mm`, **momentele** ISO 8601 cu decalaj (`2026-11-12T11:30:00+02:00`);
+- **măștile de săptămâni** se transmit ca număr întreg (`"weekMask": 85`) și, în răspunsuri, și ca listă explicită (`"weeks": [1,3,5,7]`), pentru afișare ([Modelul de date](05-modelul-de-date.md#11-masca-de-săptămâni-în-date));
+- câmpurile absente și `null` sunt echivalente la citire; la `PATCH` (JSON Merge Patch, RFC 7396), `null` șterge valoarea.
+
+**Contractul este generat, nu scris de mână de două ori.** Obiectele de transfer (DTO) și evenimentele stau în proiectul `Genesis.Contracts`, din care `Microsoft.AspNetCore.OpenApi` produce documentul OpenAPI 3.1; din el se generează clientul TypeScript al aplicației web. Tipurile evenimentelor SignalR sunt exportate ca schemă JSON, din care se generează tot tipuri TypeScript. Regulile de afișare a măștilor au o implementare de referință în .NET și una în TypeScript, verificate pe același fișier de vectori de test.
+
+### 1.2 Concurența optimistă
+
+Resursele editabile întorc antetul `ETag`, derivat din coloana de sistem `xmin` a rândului (de exemplu `"8121403"`). Orice `PUT`, `PATCH` sau `DELETE` pe ele cere `If-Match` cu valoarea primită: fără antet, răspunsul este `428 Precondition Required`; cu o valoare depășită, `412 Precondition Failed`, iar corpul conține reprezentarea curentă și noul `ETag`, ca interfața să poată arăta „o colegă a mutat cardul între timp”.
+
+Acțiunile `POST` care modifică starea unei versiuni de orar cer și ele `If-Match` cu `ETag`-ul versiunii: publicarea și aplicarea în lot a mutărilor (`POST /versions/{id}/placements/batch`). Pentru că mutarea unei plasări modifică doar rândul plasării, nu și pe cel al versiunii, lotul cere în plus `ifMatch` pe fiecare mutare, cu `ETag`-ul plasării; altfel ar putea suprascrie mutarea concurentă a unei colege. La publicare, schimbările de plasări făcute după raportul de prepublicare sunt prinse de amprenta raportului (§3.3).
+
+### 1.3 Idempotența
+
+Operațiile cu efecte costisitoare sau nereversibile acceptă antetul `Idempotency-Key` (un UUID generat de client pentru fiecare intenție): pornirea unei rulări, publicarea, aplicarea și votul unei propuneri, rezervările, cererile și deciziile de forță majoră, importurile și reprogramările. Cheia este memorată pe utilizator 24 de ore, în baza de date, în aceeași tranzacție cu operația, împreună cu o amprentă a corpului și cu răspunsul:
+
+- aceeași cheie și același corp → același răspuns, fără reexecutare (antetul `Idempotent-Replayed: true`);
+- aceeași cheie, alt corp → `422 idempotency.key_reused`;
+- aceeași cheie pentru o operație asincronă încă în curs → `409 idempotency.in_progress`, cu `Location` spre resursa de urmărire.
+
+Clientul web generează cheia la deschiderea dialogului de confirmare, nu la apăsarea butonului, deci un dublu clic sau o reîncercare automată trimit aceeași cheie.
+
+### 1.4 Paginare, sortare și filtrare
+
+Listele mari (săli, ocurențe, discuții, notificări, audit, rulări) folosesc **paginare pe cursor**: `?limit=50&cursor=<opac>`, cu `limit` între 1 și 200 (implicit 50).
+
+```json
+{ "items": [ … ], "nextCursor": "eyJrIjoiMjAyNi0xMS0wNVQxMDowMDowMFoiLCJpZCI6IjAxOTMuLi4ifQ", "hasMore": true }
+```
+
+Cursorul este un șir opac care codifică valoarea cheii de sortare și identificatorul ultimului element (paginare *keyset*), deci paginile rămân stabile când se inserează rânduri noi și nu cer `OFFSET`. Listele mici și mărginite (facultățile, perioadele unui semestru, plasările unei versiuni) se întorc întregi.
+
+**Sortarea** se cere prin `sort=câmp` sau `sort=-câmp` (descendent), doar pe câmpurile listate pentru fiecare resursă. **Filtrarea** folosește parametri expliciți, numiți ca proprietățile resursei; filtrele repetate se combină prin „sau” (`status=open&status=voting`), iar filtre diferite prin „și”. Dotările sălilor au o sintaxă dedicată: `feature=projector` (boolean), `feature=pcs>=24` (comparație numerică), `feature=os:linux` (enumerare). Exemplu: `GET /rooms?minCapacity=50&floor=2&feature=projector&feature=pcs>=24&freeAt=…`.
+
+### 1.5 Operațiile asincrone
+
+Operațiile care durează mai mult de câteva secunde (rulări, importuri, exporturi, reparări în masă) răspund `202 Accepted` cu `Location` spre o resursă de urmărire (`/runs/{id}`, `/imports/{id}`, `/exports/{id}`). Starea se citește prin `GET` pe acea resursă și, pentru rulări, se primește în timp real prin SignalR (§5). Resursele de urmărire au aceleași reguli de autorizare ca operația care le-a creat.
+
+### 1.6 Limitarea ratei
+
+Limitarea folosește middleware-ul de limitare a ratei din ASP.NET Core, cu partiții pe utilizator (sau pe token, la căile publice). Răspunsul la depășire este `429 Too Many Requests`, cu antetul `Retry-After` și codul `rate_limit.exceeded`.
+
+| Politică | Se aplică la | Limită inițială | Partiție |
+|----------|--------------|-----------------|----------|
+| `whatif` | harta de fezabilitate și evaluarea *what-if* | 10 cereri pe secundă, plus semaforul global al micro-solverului | utilizator |
+| `whatif-suggest` | propunerile *what-if* | cel mult 2 cereri concurente; peste limită, `429` sau coada `solver` | utilizator |
+| `runs` | pornirea rulărilor | 5 pe minut, plus o singură rulare activă pe orar | facultate |
+| `publish` | publicarea și publicarea parțială | 3 pe minut, plus serializarea pe semestru | facultate |
+| `imports` | importurile | 10 pe oră; fișier de cel mult 10 MB | utilizator |
+| `action-token` | cererile paginii de confirmare a acțiunilor din email | 10 pe minut; cel mult 5 încercări eșuate pe token, după care tokenul este invalidat | IP; token |
+| `ics` | fluxurile ICS | 60 pe oră pe token, 600 pe oră pe IP | token; IP |
+| `messages` | mesajele din discuții | 30 pe minut | utilizator |
+| `auth-sensitive` | atribuirea rolurilor, invitațiile | 30 pe minut | utilizator |
+| `default` | celelalte căi autentificate | 600 pe minut | utilizator |
+
+Limitele sunt ținute în memoria fiecărei instanțe API, ceea ce se potrivește unei instalări cu un singur nod API; dacă API-ul trece pe mai multe instanțe, limitele relevante pentru securitate trec pe un limitator cu stare în Redis.
+
+### 1.7 Corelarea și observabilitatea
+
+Fiecare cerere primește sau propagă contextul W3C `traceparent`. Identificatorul de urmă este întors în câmpul `traceId` al erorilor și în antetul `X-Correlation-Id`, este scris în jurnalul de audit, este transmis joburilor Hangfire ca parametru și apare în evenimentele SignalR produse de cerere. Astfel, o mutare din editor poate fi urmărită de la clic până la emailul trimis.
+
+## 2. Autentificarea și autorizarea cererilor
+
+### 2.1 Autentificarea
+
+Toate căile versionate cer `Authorization: Bearer <JWT>`, emis de furnizorul de identitate — Supabase Auth sau orice furnizor OpenID Connect. API-ul validează **local** semnătura asimetrică a tokenului [Jones et al., 2015] cu cheile publicate de furnizor (JWKS), ținute în cache, și verifică emitentul (`iss`), audiența (`aud = authenticated`) și expirarea (`exp`); nu apelează furnizorul la fiecare cerere.
+
+Tokenul identifică doar utilizatorul (`sub`). **Rolurile nu stau în token**, ci în baza aplicației, de unde se încarcă la fiecare cerere, cu un cache Redis de cel mult 60 de secunde, invalidat explicit la schimbarea rolurilor. O schimbare de rol are deci efect imediat, fără reautentificare. O identitate autentificată la furnizor, dar fără cont provizionat în aplicație (invitație neacceptată, cont dezactivat), primește `403 identity.not_provisioned`: utilizatorii nu se înregistrează singuri, ci sunt invitați de aplicație ([Securitate](11-securitate.md)).
+
+**Al doilea factor.** Pentru conturile fără autentificare unică instituțională ale administratorilor și ale secretariatului general, endpoint-urile de administrare, aprobarea forței majore și atribuirea rolurilor cer o sesiune cu al doilea factor (revendicarea `aal` = `aal2`); fără el, răspunsul este `403 auth.mfa_required`, iar interfața deschide dialogul de verificare a codului.
+
+**Căile fără JWT** sunt puține și au fiecare propriul mecanism:
+
+| Cale | Credențiala |
+|------|-------------|
+| `GET /ics/{token}.ics` | tokenul aleator al fluxului de calendar, revocabil (§8) |
+| `POST /action-tokens/inspect`, `POST /action-tokens/confirm` | tokenul de acțiune din email, în corpul cererii (§7.4) |
+| `POST /webhooks/resend` | semnătura furnizorului de email |
+| `GET /health/live`, `GET /health/ready` | — (fără date) |
+
+Pentru SignalR, același JWT se transmite ca parametru `access_token` în adresa de conectare — singurul mod posibil pentru WebSocket în browser —, acceptat doar pe calea hubului și eliminat din jurnalele *reverse proxy*-ului și ale API-ului (§5.1).
+
+### 2.2 Autorizarea
+
+Autorizarea are două niveluri:
+
+1. **politica de rol**, declarată pe endpoint (de exemplu „doar secretariatul general” sau „secretariatul facultății”);
+2. **verificarea pe resursă**, după încărcarea obiectului: facultatea care deține orarul, seria, formația sau discuția trebuie să fie în domeniul rolului utilizatorului; pentru discuții, utilizatorul trebuie să fie participant, secretariatul general sau decanatul unei facultăți implicate (care citește și comentează, fără să voteze).
+
+**Regula de răspuns:** dacă utilizatorul nu are drept de *citire* asupra resursei, răspunsul este `404` — existența orarelor, discuțiilor sau rezervărilor altor facultăți nu se dezvăluie; dacă o poate citi, dar nu are dreptul la acțiunea cerută, răspunsul este `403`. Securitatea la nivel de rând din baza de date rămâne un strat secundar ([Modelul de date](05-modelul-de-date.md#17-securitatea-datelor-rls-defensiv)).
+
+## 3. Resursele principale
+
+### 3.1 Harta resurselor
+
+Resursele sunt grupate pe cele paisprezece module ale API-ului. Săgețile continue indică ierarhia căilor, iar cele punctate legăturile principale dintre resurse din module diferite.
+
+```mermaid
+flowchart LR
+    subgraph ID["Identity"]
+        ME["/me"]
+        USR["/users"]
+        INST["/institution · /search"]
+    end
+    subgraph CAL["Calendar"]
+        SEM["/semesters"]
+        SEMW["weeks · delivery-periods · exceptions · phases · archive"]
+    end
+    subgraph SPC["Spaces"]
+        ROOM["/buildings · /rooms"]
+    end
+    subgraph BKG["Bookings"]
+        BOOK["/bookings"]
+    end
+    subgraph ACA["Academic"]
+        OFF["/faculties · /programs · /groups · /courses · /offerings"]
+        SER["/couplings · /series"]
+    end
+    subgraph AVL["Availability"]
+        TCH["/teachers"]
+        TCHX["availability · unavailabilities"]
+    end
+    subgraph RUL["Rules"]
+        RULE["/rules · /engine-profiles"]
+    end
+    subgraph TTB["Timetabling"]
+        TT["/timetables"]
+        RUN["/runs"]
+        VER["/versions"]
+        WI["/what-if"]
+    end
+    subgraph PBL["Publishing"]
+        PUB["/versions/id/publish"]
+        OCC["/occurrences"]
+    end
+    subgraph CNF["Conflicts"]
+        THR["/conflicts · /proposals"]
+    end
+    subgraph OVRM["Overrides"]
+        OVR["/overrides"]
+    end
+    subgraph NTF["Notifications"]
+        NOT["/me/notifications · /action-tokens"]
+    end
+    subgraph EXC["Exchange"]
+        IMP["/imports · /exports"]
+        ICS["/me/ics-feeds · /ics"]
+    end
+    subgraph AUD["Audit"]
+        AUDE["/audit-events"]
+    end
+    SEM --> SEMW
+    TCH --> TCHX
+    TT --> RUN
+    TT --> VER
+    VER --> PUB
+    RUN -.->|"produce"| VER
+    PUB -.->|"deschide"| THR
+    PUB -.->|"materializează"| OCC
+    THR -.->|"validate de"| WI
+    OVR -.->|"justificat de"| THR
+    BOOK -.->|"poate deschide"| THR
+    TCHX -.->|"deschide"| THR
+    NOT -.->|"votează în"| THR
+    OCC -.->|"alimentează"| ICS
+```
+
+### 3.2 Catalogul pe domenii
+
+Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`/`If-Match` se aplică tuturor resurselor editabile; erorile generale (`401`, `404`, `412`, `428`, `429`, `validation.failed`) se aplică peste tot.
+
+| Domeniu (modul) | Endpoint-uri principale | Roluri |
+|-----------------|-------------------------|--------|
+| Identitate (`Identity`) | `GET/PATCH /me`, `GET /me/schedule?from=&to=`, `GET /me/conflicts`; `GET /users`, `POST /users/invitations` (și `…/revoke`), `PUT /users/{id}/roles`, `POST /users/{id}/suspend`, `…/reactivate`, `…/deactivate`, `…/anonymize`; `GET/PUT /institution`; `GET /search` | toți (`/me`); AD și SG (utilizatori); SF invită doar profesori ai facultății proprii |
+| Calendar (`Calendar`) | `GET/POST /academic-years`, `GET/POST /semesters`, `PATCH /semesters/{id}` (deschiderea planificării), `GET/PUT /semesters/{id}/weeks`, `GET/PUT /semesters/{id}/delivery-periods`, `GET/POST /semesters/{id}/exceptions`, `GET/PUT /semesters/{id}/phases`, `GET /semesters/{id}/dashboard`, `GET /semesters/{id}/occupancy-heatmap`, `POST /semesters/{id}/reminders`, `POST /semesters/{id}/archive` | SG scrie; ceilalți citesc |
+| Spații (`Spaces`) | `GET/POST /buildings`, `GET/POST/PATCH /rooms`, `PUT /rooms/{id}/composition` (săli divizibile), `GET /rooms/availability?from=&to=&minCapacity=`, `GET /rooms/{id}/occupancy?week=`, `GET /room-features`, `PUT /room-features/{key}` | SG scrie; SF filtrează și citește |
+| Rezervări (`Bookings`) | `GET/POST /bookings`, `POST /bookings/{id}/confirm`, `…/reject`, `…/cancel` | SG; SF poate cere o rezervare |
+| Structură academică și cuplaje (`Academic`) | `GET/POST /faculties`, `GET /faculties/{id}/checklist`, `/departments`, `/programs`, `/groups` (arbore), `/courses`, `/offerings` (și `POST /offerings/generate`), `/offerings/{id}/components`, `/offerings/{id}/sections`, `/offerings/{id}/audience`, `POST /offerings/{id}/audience/{groupId}/accept`, `…/reject`, `…/comment`, `GET /couplings`, `GET /series/{id}`, `POST /series/{id}/anchor` | SF |
+| Profesori și disponibilitate (`Availability`) | `GET/POST /teachers`, `PUT /teachers/{id}/affiliations`, `GET/PUT /teachers/{id}/availability`, `POST /teachers/{id}/unavailabilities/preview`, `POST /teachers/{id}/unavailabilities`, `…/{uid}/withdraw`, `GET /teachers/{id}/schedule?from=&to=` | PR (propria disponibilitate); SF (profesorii afiliați, în numele lor) |
+| Reguli și profiluri (`Rules`, `Timetabling`) | `GET/POST/PATCH /rules`, `GET /rule-types`, `GET/POST /engine-profiles` | SF |
+| Rulări (`Timetabling`) | `GET /timetables/{id}/preflight`, `POST /timetables/{id}/runs`, `GET /timetables/{id}/runs`, `GET /runs/{id}`, `GET /runs/{id}/progress`, `DELETE /runs/{id}` (anulare), `GET /runs/{id}/snapshot` (depanare) | SF; DE citește; AD doar snapshot-ul |
+| Orare, versiuni, plasări (`Timetabling`) | `GET /timetables?faculty=&semester=`, `GET/POST /timetables/{id}/versions`, `GET /versions/{id}`, `POST /versions/{id}/discard`, `GET /versions/{id}/placements`, `PATCH /versions/{id}/placements/{seriesId}` (mutarea din editor), `POST /versions/{id}/placements/batch`, `POST /versions/{id}/lock`, `GET /versions/{id}/compare/{otherId}`, `GET /versions/{id}/conflicts`, `GET/PUT /versions/{id}/reconciliation…` | SF |
+| What-if și micro-solver (`Timetabling`) | `POST /what-if/feasibility-map` (harta verde/galben/roșu a unei serii), `POST /what-if/evaluate` (efectele unei liste de modificări), `POST /what-if/suggest` (propunerile A/B/C pentru o țintă), `GET /what-if/jobs/{id}` (sugestii asincrone) | SF |
+| Publicare (`Publishing`) | `POST /versions/{id}/publish-report`, `POST /versions/{id}/publish`, `POST /versions/{id}/publish-partial`, `POST /semesters/{id}/faculties/{facultyId}/partial-publish-permission`, `GET /versions/{id}/diff` | SF; SG acordă permisiunea de publicare parțială |
+| Ocurențe (`Publishing`) | `GET /occurrences`, `GET /occurrences/{id}`, `POST /occurrences/{id}/reschedule`, `…/substitute`, `…/cancel` | SF |
+| Conflicte (`Conflicts`) | `GET/POST /conflicts`, `GET /conflicts/{id}`, `GET/POST /conflicts/{id}/messages`, `POST /conflicts/{id}/read`, `PUT/DELETE /conflicts/{id}/watch`, `POST /conflicts/{id}/proposals`, `POST /proposals/{id}/votes`, `POST /proposals/{id}/withdraw`, `POST /conflicts/{id}/escalate`, `POST /conflicts/{id}/decide`, `POST /conflicts/{id}/participants` | participanții; SG decide la escaladare; DE citește, scrie mesaje și urmărește |
+| Forță majoră (`Overrides`) | `GET/POST /overrides`, `GET /overrides/{id}`, `POST /overrides/{id}/approve`, `…/reject`, `…/revoke`, `GET /overrides/report` | SF cere; SG (și DE, dacă instituția configurează dubla aprobare) decide |
+| Notificări (`Notifications`) | `GET /me/notifications`, `POST /me/notifications/{id}/read`, `GET/PUT /me/notification-preferences`, `POST /action-tokens/inspect`, `POST /action-tokens/confirm` | toți; tokenurile de acțiune fără JWT |
+| Calendar personal (`Exchange`) | `GET/POST /me/ics-feeds`, `POST /me/ics-feeds/{id}/rotate`, `DELETE /me/ics-feeds/{id}`, `GET /ics/{token}.ics` | toți; fluxul fără JWT |
+| Import și export (`Exchange`) | `GET /imports/templates/{kind}`, `POST /imports/{kind}`, `GET /imports/{id}`, `POST /imports/{id}/commit`, `POST /imports/itc2019`, `POST /imports/ectt`, `POST /exports`, `GET /exports/{id}`, `GET /exports/{id}/file` | SG (săli, utilizatori), SF (celelalte), AD (instanțe standard) |
+| Audit (`Audit`) | `GET /audit-events`, `GET /audit-events/export` | SG, AD; SF și DE pentru facultatea proprie |
+| Administrare | `GET /admin/system`, `GET /admin/jobs`, `POST /admin/email-test`, `GET /health/live`, `GET /health/ready`, `POST /webhooks/resend` | AD; sănătatea și webhook-ul fără JWT |
+
+### 3.3 Câteva contracte cu semantică specială
+
+**Pornirea unei rulări** (`POST /timetables/{id}/runs`, cu `Idempotency-Key`) rulează întâi diagnosticul de fezabilitate (*preflight*) pe datele curente; dacă are probleme blocante, răspunsul este `422 timetabling.preflight.blocking`, cu raportul. Altfel, răspunsul este `202 Accepted` cu reprezentarea rulării și `Location: /runs/{id}`. O a doua rulare activă pe același orar primește `409 timetabling.run.already_active`.
+
+**Mutarea din editor** (`PATCH /versions/{id}/placements/{seriesId}`, cu `If-Match`) este reevaluată în tranzacție, chiar dacă harta de fezabilitate o arăta verde: dacă ar crea un conflict hard nou, răspunsul este `409 timetabling.placement.hard_conflict`, nimic nu se salvează, iar corpul conține conflictele noi. Rezultatele evaluărilor *what-if* poartă o amprentă a stării (`stateFingerprint`), care permite detectarea unei hărți sau a unei propuneri învechite fără recalcul.
+
+**Publicarea** are două cereri. `POST /versions/{id}/publish-report` nu scrie nimic și întoarce raportul de prepublicare împreună cu amprenta lui (`reportHash`); este `POST` pentru că este un calcul costisitor, care nu trebuie pus în cache de intermediari. `POST /versions/{id}/publish` retrimite amprenta ca `expectedReportHash`, împreună cu `If-Match` (eticheta versiunii) și `Idempotency-Key`, și rulează sub lacătul pe semestru. Răspunsurile posibile sunt:
+
+| Răspuns | Când |
+|---------|------|
+| `200` | publicare reușită, cu numărul de ocurențe și angajamente și diferențele |
+| `409 publishing.publish.concurrent_change` | raportul recalculat diferă de cel văzut de utilizator; corpul conține raportul nou |
+| `409 publishing.publish.internal_conflicts` | au apărut conflicte interne facultății |
+| `409 publishing.publish.coupling_pending` | un cuplaj la care facultatea este parte este încă nedecis; corpul conține cuplajele |
+| `409 publishing.publish.conflicts_found` | conflicte cu alte facultăți; discuțiile au fost deschise, iar corpul conține identificatorii lor |
+| `409 publishing.publish.already_published` | versiunea a fost publicată între timp de o cerere concurentă |
+| `409 publishing.version.needs_reconciliation` | versiunea are reconciliere nefinalizată |
+| `412 concurrency.precondition_failed` | eticheta versiunii este depășită |
+
+**Votul și aplicarea** unei propuneri sunt două tranzacții succesive: votul se înregistrează mereu, iar dacă a completat acordul tuturor participanților obligatorii, aplicarea urmează sub lacătul pe semestru, cu reverificare. O reverificare eșuată nu pierde votul; propunerea devine `invalid` (`409 conflicts.apply.revalidation_failed`), iar discuția revine în votare.
+
+**Disponibilitatea profesorului** (`PUT /teachers/{id}/availability`) reușește chiar dacă noile intervale acoperă ore deja publicate; răspunsul le listează în `affectedPublishedOccurrences[]`, iar reprogramarea lor urmează fluxul de conflict. Declararea unei indisponibilități punctuale are o previzualizare fără efect (`…/unavailabilities/preview`).
+
+## 4. Joburile și cozile
+
+### 4.1 Cozile
+
+Joburile durabile rulează pe Hangfire 1.8 cu stocare PostgreSQL, în schema `hangfire` a aceleiași baze. Un job primește **doar identificatori** ca parametri și citește tot ce îi trebuie din baza de date, în starea de la momentul execuției: un job reluat după o oră nu lucrează pe date învechite serializate în coadă, iar parametrii joburilor nu conțin date personale.
+
+| Coadă | Procesată de | Fire | Conținut | Reîncercări |
+|-------|--------------|------|----------|-------------|
+| `generation` | workerul de generare | 1–2 pe instanță, configurat explicit | rulările complete ale motorului | niciuna |
+| `solver` | workerul de generare | 4 pe instanță | sugestii asincrone, reparări în masă, propuneri pentru indisponibilități mari | niciuna; rezultatul este recalculabil |
+| `default` | API | după nucleele API-ului | importuri, exporturi, materializări mari, sincronizarea drafturilor, joburi periodice | după job |
+| `notifications` | API | 4 | trimiterea emailurilor din outbox, rezumatele | prin starea din outbox (§7.3) |
+
+Numărul de fire se configurează explicit, pentru că valoarea implicită a Hangfire este gândită pentru joburi limitate de intrare-ieșire, nu pentru calcul. Workerul nu procesează cozile API-ului și invers, ca o rulare de cinci minute să nu blocheze un export sau trimiterea unui email. Stocarea fiecărui proces este configurată cu invizibilitate glisantă (`UseSlidingInvisibilityTimeout`, 5 minute): serverul care execută un job îi reîmprospătează preluarea, deci un job lung nu este preluat a doua oară cât timp rulează, iar jobul unui proces căzut redevine vizibil după cel mult 5 minute.
+
+### 4.2 Catalogul joburilor
+
+| Job | Coadă | Declanșare | Efect |
+|-----|-------|------------|-------|
+| `GenerationRunJob` | `generation` | rândul de outbox scris la pornirea unei rulări sau la repunerea ei în coadă | versiune de lucru nouă și plasări; evenimentele de final |
+| `SuggestJob` | `solver` | propuneri *what-if* cerute asincron | rezultatul în Redis, 15 minute |
+| `UnavailabilityRepairJob` | `solver` | declararea unei indisponibilități cu multe ocurențe afectate | propunerile discuțiilor de reprogramare |
+| `HolidayMakeupJob` | `default` | o zi liberă adăugată după publicare | ocurențe marcate `holiday` și discuții de recuperare |
+| `RebaseDraftsJob` | `default` | o publicare care schimbă orarul unei facultăți | versiunile de lucru sincronizate, lista de reconciliere |
+| `ImportValidateJob`, `ImportCommitJob` | `default` | încărcarea, respectiv confirmarea unui import | raportul de validare; datele importate, într-o tranzacție |
+| `ExportJob` | `default` | `POST /exports` | fișierul exportat |
+| `EmailDispatchJob` | `notifications` | commitul tranzacției care a scris în outbox | emailul trimis |
+| `OutboxSweepJob` | `notifications` | la fiecare minut | emailurile pierdute sau de reîncercat, repuse în coadă |
+| `DigestJob` | `notifications` | zilnic, la 07:00 ora instituției | un email-rezumat pe utilizator |
+| `StaleRunDetectorJob` | `default` | la fiecare minut | rulările fără heartbeat trec în `interrupted` și sunt repuse în coadă (cel mult de 3 ori); rândurile de outbox neprocesate sunt puse în coadă |
+| `ThreadEscalationJob` | `default` | la 15 minute | discuțiile cu termenul depășit trec în `escalated`, cu notificarea SG |
+| `SemesterTeachingStartJob` | `default` | programat pentru data de început a semestrului | semestrul intră în perioada didactică |
+| `HeldExpiryJob` | `default` | la 15 minute | rezervările și angajamentele provizorii expirate |
+| `IdempotencyCleanupJob` | `default` | orar | cheile de idempotență expirate |
+| `RetentionJob` | `default` | zilnic, la 02:00 | anonimizările și ștergerile din politica de retenție |
+| `RegistryIntegrityJob` | `default` | zilnic, la 03:00 | raportul de abateri dintre angajamente și ocurențe |
+
+Fiecare job este **idempotent**: o a doua execuție nu are efect suplimentar, fie printr-o tranziție de stare condiționată, fie pentru că rezultatul este o funcție de starea curentă. Joburile recurente se înregistrează cu fusul orar al instituției, deci ora rezumatului nu se mută la schimbarea orei de vară.
+
+### 4.3 Contractul unei rulări
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor SF as Secretariat facultate
+    participant API as API
+    participant PG as PostgreSQL
+    participant HF as Hangfire, coada generation
+    participant W as Worker
+    participant R as Redis
+    SF->>API: POST /timetables/{id}/runs cu Idempotency-Key
+    API->>PG: preflight pe datele curente
+    alt probleme blocante
+        API-->>SF: 422 timetabling.preflight.blocking
+    else preflight fără blocante
+        API->>PG: BEGIN REPEATABLE READ, citește datele și ocuparea externă
+        API->>PG: INSERT rulare queued, snapshot comprimat cu amprentă, rând de outbox
+        alt orarul are deja o rulare activă
+            API->>PG: ROLLBACK
+            API-->>SF: 409 timetabling.run.already_active
+        else rularea creată
+            API->>PG: COMMIT
+            API->>HF: după commit, Enqueue GenerationRunJob(runId)
+            API-->>SF: 202 cu Location /runs/{id}
+        end
+    end
+    W->>HF: preluare exclusivă din coadă
+    HF-->>W: GenerationRunJob(runId)
+    W->>PG: UPDATE status running, attempt + 1, doar dacă era queued și attempt sub 4
+    alt niciun rând modificat
+        W-->>HF: oprire fără efect, job duplicat
+    else rularea preluată
+        W->>PG: citește snapshotul și verifică amprenta
+        par evoluție
+            loop generații
+                W->>R: citește semnalul de anulare
+                W-)R: PUBLISH progres, cel mult 4 pe secundă
+            end
+        and heartbeat
+            loop la fiecare 5 s
+                W->>PG: heartbeat_at, progres, citește cererea de anulare
+            end
+        end
+        alt rezultat obținut
+            W->>PG: versiune draft, plasări în lot, rularea succeeded
+            W-)R: PUBLISH run:{id}:done
+        else anulare observată
+            W->>PG: versiune draft din cel mai bun individ, rularea cancelled
+            W-)R: PUBLISH run:{id}:done
+        else excepție
+            W->>PG: rularea failed, cu codul și mesajul erorii
+            W-)R: PUBLISH run:{id}:failed
+        end
+    end
+```
+
+Regulile contractului:
+
+1. **Intrarea este snapshot-ul**, nu baza de date vie. Workerul verifică amprenta conținutului înainte de a porni; o nepotrivire trece rularea în `failed`, cu codul `run.snapshot_corrupt`.
+2. **Cel mult o rulare activă pe orar**, garanție dată de un index unic parțial în baza de date.
+3. **Preluarea este condiționată.** Un job preluat a doua oară, pus de două ori în coadă sau relivrat pentru o rulare deja tratată nu modifică niciun rând și se oprește fără efect.
+4. **Progresul circulă prin Redis**, la cel mult 4 evenimente pe secundă; ultima stare se salvează în baza de date odată cu heartbeatul, la 5 secunde, ca o pagină reîncărcată să o aibă.
+5. **Ieșirea este scrisă într-o singură tranzacție**: versiunea nouă, plasările ei (inserate în lot) și starea finală a rulării. Workerul nu modifică nimic altceva.
+6. **Eșecul nu se reîncearcă automat**: o rulare eșuată se investighează pe snapshot, cu același seed (N-08).
+
+### 4.4 Anularea, întreruperea și reluarea
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: POST runs, preflight fără blocante / snapshot și outbox salvate
+    queued --> running: preluare condiționată / attempt + 1
+    queued --> cancelled: anulare sau arhivarea semestrului / fără versiune
+    running --> succeeded: oprire normală sau buget expirat / versiune draft scrisă
+    running --> cancelled: anulare observată / cel mai bun individ salvat ca versiune draft
+    running --> failed: excepție / fără reîncercare automată
+    running --> interrupted: oprire grațioasă sau 5 min fără heartbeat
+    interrupted --> queued: reconciliere, cel mult 3 reluări / același snapshot și seed
+    interrupted --> failed: a patra întrerupere / too_many_interruptions
+    interrupted --> cancelled: anulare sau arhivarea semestrului / fără versiune
+    succeeded --> [*]
+    failed --> [*]
+    cancelled --> [*]
+```
+
+- **Anularea** (`DELETE /runs/{id}`, doar SF) se scrie în baza de date, sursa de adevăr, și se semnalează în Redis (`run:{id}:cancel`) pentru reacție rapidă. O rulare `queued` sau `interrupted` trece direct în `cancelled`, fără versiune. O rulare `running` este oprită de worker între generații — sau, dacă Redis este indisponibil, la următorul heartbeat —, iar cel mai bun individ găsit se salvează întotdeauna ca versiune de lucru; una nedorită se aruncă cu `POST /versions/{id}/discard`. La arhivarea semestrului, orice rulare activă devine `cancelled`, fără versiune.
+- **Oprirea grațioasă** a workerului (la un *deploy*) termină generația curentă și trece rularea în `interrupted`. O cădere fără oprire grațioasă este detectată de `StaleRunDetectorJob` după 5 minute fără heartbeat.
+- **Reluarea** pornește de la zero, cu același snapshot și același seed: motorul nu salvează puncte de control intermediare, pentru că o rulare durează minute, iar determinismul este mai valoros decât minutele recuperate. Repunerea în coadă o face întotdeauna jobul de reconciliere din API, nu workerul, deci nu există două surse care să pună aceeași rulare în coadă. După a patra întrerupere, rularea trece în `failed` cu codul `too_many_interruptions`, iar secretariatul și administratorul sunt anunțați.
+
+### 4.5 Evenimentul de progres
+
+Workerul publică pe canalul Redis `run:{id}:progress`, iar API-ul îl retransmite ca eveniment SignalR `RunProgress`:
+
+```json
+{ "runId": "…", "generation": 412, "elapsedMs": 61240,
+  "best": { "hard": 0, "soft": 37, "scoreUi": 97.84 },
+  "bestIsland": 3,
+  "islands": [ { "index": 0, "hard": 0, "soft": 41 }, … ],
+  "avgFitness": 91.2, "feasibleShare": 0.85,
+  "hardByType": { "H2": 0, "H3": 0 },
+  "heat": [[0,0,1,2,0], …] }
+```
+
+Scorul este lexicografic: `best.hard` (numărul de conflicte hard ale celui mai bun individ), apoi `best.soft`; `scoreUi`, indicatorul de 0–100 %, este nul cât timp cel mai bun individ este infezabil. Nu există un scor scalar unic: `avgFitness` este media lui `scoreUi` peste indivizii **fezabili** ai tuturor insulelor (nul dacă nu există), însoțită de `feasibleShare`, fracția indivizilor fezabili. `hardByType` defalcă conflictele hard pe tip de constrângere ([Algoritmul](06-algoritmul.md)), iar `heat` este harta de căldură a conflictelor pe zile și intervale. Ecranul de rulare desenează conflictele hard și scorul în două panouri separate ([Interfața](09-interfata.md)).
+
+Insulele motorului scriu instantanee într-un canal mărginit în memorie, cu eliminarea celui mai vechi element, iar un singur consumator publică în Redis: un consumator lent pierde eșantioane vechi în loc să încetinească evoluția.
+
+## 5. Timp real (SignalR)
+
+### 5.1 Hubul și transportul
+
+Există un singur hub autentificat, `/hubs/genesis`, tipizat, cu protocolul JSON. Transportul este **exclusiv WebSocket** (clientul se conectează fără negociere), ceea ce permite mai multe instanțe API fără sesiuni lipicioase (*sticky sessions*) la distribuitorul de încărcare.
+
+- **Autentificarea**: același JWT ca la REST, transmis ca `access_token` în adresa de conectare, acceptat doar pe calea hubului și eliminat din jurnale.
+- **Expirarea tokenului** închide conexiunea; clientul își reîmprospătează sesiunea și se reconectează (§5.6).
+- **Keep-alive**: serverul trimite un ping la 15 s; clientul consideră conexiunea pierdută după 30 s fără mesaje.
+- **Dimensiunea mesajelor**: cel mult 32 KB pe mesaj primit de server; cel mult 5 conexiuni pe utilizator. Evenimentele trimise sunt „subțiri” și rareori depășesc 1 KB, cu excepția progresului rulării (harta de căldură, aproximativ 4 KB).
+
+### 5.2 Metodele hubului
+
+| Metodă | Parametri | Descriere |
+|--------|-----------|-----------|
+| `Subscribe` | `{ kind: "run" / "version" / "faculty" / "thread", id }` | intră într-un grup, după autorizare; întoarce `{ ok, reason? }` |
+| `Unsubscribe` | `{ kind, id }` | iese din grup |
+| `UpdatePresence` | `{ versionId, seriesId?, mode: "viewing" / "dragging" }` | prezența în editor, difuzată colegilor |
+| `ClearPresence` | `{ versionId }` | ieșirea din editor |
+
+Grupul personal `user:{id}` nu se cere: serverul adaugă automat conexiunea în el la conectare.
+
+### 5.3 Grupurile și autorizarea lor
+
+```mermaid
+flowchart LR
+    subgraph SRC["Surse de evenimente"]
+        WRK["Worker<br/>progres"]
+        MOD["Module API<br/>evenimente de domeniu după commit"]
+    end
+    RED[("Redis<br/>progres, final, backplane")]
+    subgraph HUB["Hub /hubs/genesis"]
+        GR["run:id"]
+        GV["version:id"]
+        GF["faculty:id"]
+        GT["thread:id"]
+        GU["user:id"]
+    end
+    SF["SF al facultății"]
+    SG["SG"]
+    PR["Profesor sau participant"]
+    DE["Decanat"]
+    ANY["Orice utilizator"]
+    WRK -->|"PUBLISH"| RED
+    RED -->|"releu unic per rulare"| GR
+    MOD --> GV
+    MOD --> GF
+    MOD --> GT
+    MOD --> GU
+    SF -->|"Subscribe"| GR
+    SF -->|"Subscribe"| GV
+    SF -->|"Subscribe"| GF
+    SG -->|"Subscribe"| GF
+    SG -->|"Subscribe"| GT
+    PR -->|"Subscribe"| GT
+    DE -->|"Subscribe"| GF
+    DE -->|"Subscribe, citire"| GT
+    ANY -->|"automat la conectare"| GU
+```
+
+| Grup | Cine poate intra | Verificare |
+|------|------------------|------------|
+| `run:{id}` | SF al facultății rulării, SG, DE al facultății | rularea aparține unui orar al unei facultăți din domeniul rolului |
+| `version:{id}` | SF al facultății (editare și prezență), SG (citire); DE doar pentru versiunile publicate sau înlocuite | ca la `GET /versions/{id}` |
+| `faculty:{id}` | SF și DE ai facultății, SG | domeniul rolului conține facultatea |
+| `thread:{id}` | participanții, SG, decanatul unei facultăți implicate (citire și mesaje, fără vot) | ca la `GET /conflicts/{id}` |
+| `user:{id}` | doar utilizatorul însuși | automat |
+
+Autorizarea se face la intrarea în grup, cu aceleași servicii de politică ca API-ul REST. La schimbarea rolurilor unui utilizator, la suspendarea sau dezactivarea contului ori la ieșirea dintr-o discuție, serverul îi închide conexiunile, iar clientul se reconectează și își recere abonamentele, care sunt reautorizate. Închiderea se face pe server, nu printr-un mesaj către client (care ar putea fi ignorat de un client compromis): fiecare instanță API ține registrul conexiunilor ei, iar evenimentul intern `UserAccessChanged`, publicat prin Redis, face fiecare instanță să-și închidă conexiunile locale ale utilizatorului.
+
+### 5.4 Evenimentele server → client
+
+Toate evenimentele au același plic:
+
+```json
+{ "eventId": "0193a6c2-…", "type": "PlacementChanged", "occurredAt": "2026-11-12T09:41:07.120Z",
+  "correlationId": "4bf92f3577b34da6a3ce929d0e0e4736", "data": { … } }
+```
+
+| Eveniment | Grup | Conținut (`data`) | Reacția clientului |
+|-----------|------|-------------------|--------------------|
+| `RunProgress` | `run:{id}` | progresul complet (§4.5) | actualizează graficul; nu recitește REST |
+| `RunCompleted` | `run:{id}`, `user:{inițiator}` | `runId`, starea (`succeeded` sau `cancelled`), versiunea rezultată | invalidează rulările și versiunile |
+| `RunFailed` | `run:{id}`, `user:{inițiator}` | `runId`, codul și mesajul erorii | idem |
+| `RunQueuePosition` | `run:{id}` | poziția în coadă | afișează poziția |
+| `PlacementChanged` | `version:{id}` | cine a mutat, poziția veche și cea nouă (zi, oră, sală, mască), noul `ETag` | actualizează cardul; invalidează conflictele versiunii |
+| `PlacementsBulkChanged` | `version:{id}` | numărul de plasări și motivul (blocare, sincronizare, propunere aplicată) | recitește plasările |
+| `PresenceChanged` | `version:{id}` | utilizatorii prezenți și cardurile „ținute” | marchează cardurile |
+| `VersionStatusChanged` | `version:{id}`, `faculty:{id}` | versiunea, starea nouă, cine a schimbat-o | invalidează versiunile |
+| `TimetablePublished` | `faculty:{id}` al fiecărei facultăți afectate | orarul, versiunea, săptămâna de la care se aplică, dacă e o republicare parțială | invalidează ocupările și orarele |
+| `CouplingRequested` | `faculty:{primitoare}` | oferta, grupele, facultatea inițiatoare | invalidează cuplajele |
+| `ConflictOpened` | `faculty:{id}` al fiecărei facultăți implicate | discuția, tipul, originea, termenul | invalidează lista de conflicte |
+| `ThreadUpdated`, `MessagePosted`, `ProposalAdded`, `VoteCast` | `thread:{id}` | identificatorul obiectului schimbat | recitește partea afectată a discuției |
+| `ThreadStatusChanged` | `thread:{id}`, `faculty:{id}` | starea veche și cea nouă, propunerea acceptată | invalidează discuția și lista |
+| `NotificationCreated` | `user:{id}` | notificarea, tipul, titlul, legătura, prioritatea | crește contorul, afișează un mesaj scurt |
+
+Exemplu: o secretară mută, în versiunea de lucru, un seminar de marți la joi.
+
+```json
+{ "eventId": "0193a6c2-5b1e-7c44-9a1d-3f6e2b0c9d11", "type": "PlacementChanged",
+  "occurredAt": "2026-11-12T09:41:07.120Z", "correlationId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "data": { "versionId": "0193a5f0-…", "seriesId": "0193a1b2-…",
+            "by": { "userId": "0193…", "displayName": "Andrei S." },
+            "from": { "dayOfWeek": 2, "startTime": "11:30", "roomId": "0193…", "weekMask": 16383 },
+            "to":   { "dayOfWeek": 4, "startTime": "10:00", "roomId": "0193…", "weekMask": 16383 },
+            "etag": "\"8121977\"" } }
+```
+
+Principiul evenimentelor subțiri — identificatorul și ce s-a schimbat; clientul invalidează cache-ul TanStack Query și recitește prin REST — păstrează o singură cale de autorizare pentru citiri și împiedică SignalR să devină un al doilea API. Are o singură excepție deliberată, `RunProgress`, care poartă datele complete: progresul nu există în baza de date, deci clientul nu ar avea ce reciti.
+
+### 5.5 Frecvențe și coalescență
+
+- `RunProgress` este limitat la sursă, în worker, la cel mult 4 evenimente pe secundă.
+- `PlacementChanged` se emite după commitul fiecărei mutări; dacă într-o fereastră de 100 ms apar mai multe pe aceeași versiune (de exemplu, la aplicarea unei propuneri cu un lanț de mutări), se trimite un singur `PlacementsBulkChanged`.
+- `PresenceChanged` se emite cel mult de două ori pe secundă pe utilizator activ; prezența se ține în Redis cu o durată de viață de 30 s, reîmprospătată de client, deci un utilizator care închide brusc fereastra dispare singur.
+- Celelalte evenimente sunt rare (zeci pe oră pe facultate) și nu au limite.
+
+### 5.6 Reconectarea
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client web
+    participant H as Hub /hubs/genesis
+    participant Q as TanStack Query
+    participant API as API REST
+    C->>H: conectare WebSocket cu access_token
+    H-->>C: conectat, adăugat în grupul personal
+    C->>H: Subscribe(version, v42)
+    H-->>C: ok
+    H-)C: PlacementChanged(v42, s17)
+    C->>Q: invalidează conflictele versiunii v42
+    Q->>API: GET /versions/v42/conflicts
+    Note over C,H: rețeaua cade
+    C->>C: reconectare automată la 0 s, 2 s, 10 s, 30 s
+    opt token expirat
+        C->>C: reîmprospătează sesiunea
+    end
+    C->>H: reconectare
+    H-->>C: conexiune nouă, grupurile vechi s-au pierdut
+    C->>H: Subscribe pentru fiecare abonament activ
+    C->>Q: invalidează toate interogările active
+    Q->>API: recitire
+```
+
+Evenimentele pierdute în timpul întreruperii **nu se reiau**: pentru că sunt subțiri și starea se recitește prin REST, invalidarea tuturor interogărilor active după reconectare aduce clientul în starea corectă. După încercările automate, clientul continuă la 60 s și afișează un indicator „deconectat”; editorul rămâne utilizabil (mutările merg prin REST), doar fără actualizările colegilor.
+
+### 5.7 Backplane-ul și releul progresului
+
+Magistrala de mesaje dintre instanțele API (*backplane*), peste pub/sub-ul Redis, este activă de la început, chiar și pe o singură instanță, ca trecerea la mai multe instanțe să nu schimbe comportamentul. Releul progresului ridică o problemă specifică: dacă fiecare instanță s-ar abona la canalul de progres al unei rulări și l-ar retrimite în grup, prin backplane fiecare client ar primi evenimentul de N ori. De aceea releul este **unic pe rulare**: instanța care obține cheia `run:{id}:relay` în Redis (cu durată de viață de 30 s, reîmprospătată cât timp rularea este activă) este singura care retrimite progresul; dacă ea cade, cheia expiră și o altă instanță o preia în cel mult 30 s.
+
+Dacă Redis este indisponibil, progresul live și evenimentele în timp real se opresc, dar nimic durabil nu se pierde: rularea continuă, starea ei se citește prin `GET /runs/{id}` (din heartbeatul din baza de date), iar notificările rămân în tabelul lor.
+
+## 6. Evenimentele de domeniu
+
+Modulele API-ului comunică prin interfețe interne și prin **evenimente de domeniu în proces**, nu prin HTTP și nu printr-un broker de mesaje. Un agregat înregistrează evenimentele în timpul unei comenzi; la salvare, un dispecer le livrează în două faze, separate de granița tranzacției.
+
+```mermaid
+flowchart TD
+    CMD["Comandă API<br/>de exemplu publicarea"] --> AGG["Agregatul modifică starea<br/>și înregistrează evenimentele"]
+    subgraph TX["Tranzacția PostgreSQL"]
+        AGG --> SAVE["Salvare"]
+        SAVE --> H1["Faza 1 · gestionari în tranzacție<br/>notificări, outbox de email, audit,<br/>stări derivate în alte module"]
+    end
+    H1 --> COMMIT{"Commit reușit?"}
+    COMMIT -- nu --> RB["Rollback: nimic din faza 1 nu rămâne,<br/>evenimentele se aruncă"]
+    COMMIT -- da --> H2["Faza 2 · gestionari după commit"]
+    H2 --> SR["SignalR<br/>evenimente subțiri"]
+    H2 --> JOB["Hangfire<br/>trimiterea emailurilor, sincronizarea drafturilor,<br/>reparări, rulări din outbox"]
+    H2 --> CACHE["Redis<br/>invalidarea cache-ului"]
+    JOB -. "pierdut la o cădere?" .-> SWEEP["Joburi de recuperare<br/>care lucrează pe stare"]
+```
+
+- **Faza 1 (în tranzacție)** aplică ideea de *outbox* tranzacțional [Kleppmann, 2017] și conține tot ce trebuie să fie atomic cu modificarea: notificările în aplicație, rândurile din outbox-ul de email, evenimentele de audit și efectele în alte module (de exemplu, invalidarea propunerilor care ating o serie mutată). Dacă tranzacția eșuează, nimic din toate acestea nu rămâne: nu se poate trimite un email despre o publicare care nu a avut loc.
+- **Faza 2 (după commit)** conține efectele care nu pot participa la tranzacție: mesajele SignalR, punerea joburilor în coadă, invalidarea cache-ului. Ele sunt *best effort*, dar fiecare are o plasă de siguranță: evenimentele SignalR sunt subțiri și clientul recitește la reconectare; joburile pierdute la o cădere între commit și punerea în coadă sunt recuperate de joburile recurente care lucrează pe stare (emailurile `pending` scadente, rulările blocate, rândurile neprocesate din outbox-ul de joburi, termenele discuțiilor); cache-ul are durată de viață scurtă.
+
+Nu există un outbox generic de evenimente: toate efectele fazei 2 sunt fie tolerante la pierdere, fie recuperabile din starea durabilă scrisă în faza 1, iar un outbox generic ar adăuga un consumator, o ordonare și o retenție de întreținut fără să crească garanțiile. Singurul outbox de joburi este cel al rulărilor, pentru că o rulare fără job ar rămâne blocată.
+
+## 7. Notificări și email
+
+### 7.1 Matricea notificărilor
+
+Fiecare eveniment de domeniu care interesează utilizatorii produce o notificare în aplicație și, după caz, un email. „Imediat” și „rezumat” (*digest*) sunt valorile implicite; preferințele fiecărui utilizator pot trece orice email imediat pe rezumat, cu excepția celor marcate **obligatorii** de instituție.
+
+| Eveniment de domeniu | Destinatari | Email |
+|----------------------|-------------|-------|
+| `ConflictThreadOpened` (discuție deschisă) | participanții obligatorii; decanatul facultăților implicate (informare) | imediat, cu propunerile A/B/C și butoane de vot |
+| `ProposalAdded` (propunere nouă) | participanții obligatorii; urmăritorii | imediat |
+| `VoteCast`, `MessagePosted` (vot, mesaj) | participanții; urmăritorii | rezumat |
+| `ThreadEscalated` (escaladare) | SG și participanții; decanatul facultăților implicate; urmăritorii | imediat, obligatoriu pentru SG |
+| `ThreadResolved` (rezolvare) | participanții; decanatul facultăților implicate; urmăritorii (studenții află rezultatul din notificările de modificare a orarului) | imediat |
+| `CouplingRequested`, `CouplingDecided` | secretariatul primitor, respectiv cel inițiator | imediat |
+| `AnchorConfirmationRequested` (plasarea unui curs cuplat, de confirmat) | secretariatele facultăților primitoare | imediat, cu buton de confirmare |
+| `OverrideRequested` (cerere de forță majoră) | aprobatorii, în paralel: SG și, dacă instituția cere, decanatul fiecărei facultăți ale cărei grupe suportă excepția | imediat, obligatoriu pentru aprobatori |
+| `OverrideDecided` (decizie) | solicitantul, participanții discuției, aprobatorii, decanatele implicate | imediat, cu motivul sistemului când decizia nu aparține unui aprobator |
+| `TimetablePublished` (orar publicat sau republicat) | profesorii și studenții afectați; decanatul facultății | imediat, cu „ce s-a schimbat pentru tine” |
+| `OccurrenceRescheduled`, `OccurrenceSubstituted`, `OccurrenceCancelled` (oră mutată, profesor înlocuitor, oră anulată) | profesorul (și înlocuitorul), studenții grupelor, cu banner pe ecranul „Azi” | imediat, obligatoriu |
+| `TeacherAvailabilityChanged` | profesorul și celelalte facultăți de afiliere | rezumat |
+| `TeacherUnavailabilityDeclared` | secretariatele facultăților afectate; decanatele (informare) | imediat, prin discuțiile deschise |
+| `SemesterOpenedForPlanning`, `PhaseDeadlineApproaching` | toate secretariatele de facultate; cele cu acțiuni restante | imediat |
+| `BookingRequested`, `BookingDecided`, `BookingNeedsResolution` | SG; secretariatul solicitant; secretariatele ocurențelor afectate | imediat |
+| `RunCompleted`, `RunFailed` | cine a pornit rularea | doar dacă nu este conectat |
+| `UserInvited` | utilizatorul invitat | imediat, obligatoriu |
+
+Destinatarii se calculează în faza 1, pe starea din tranzacție: pentru o publicare, de exemplu, din diferența la nivel de ocurență se obțin profesorii și grupele-frunză afectate, iar din grupe studenții cu cont; fiecare primește **un singur** email cu modificările lui, nu câte unul pe ocurență.
+
+**Decanatul.** Notificările automate ale decanatului sunt informări și fiecare se poate dezactiva din preferințe. Decanatul nu este participant în discuții: le citește și scrie mesaje, iar dacă alege să urmărească o discuție (`PUT /conflicts/{id}/watch`; renunță cu `DELETE`), primește și notificările ei de activitate, până la renunțare.
+
+### 7.2 Șabloanele
+
+Șabloanele se scriu în React Email (JSX), se **exportă la build** ca HTML cu marcaje Liquid și se randează în .NET cu biblioteca Fluid (ADR-0012 în [Arhitectura](04-arhitectura.md#adr-0012--email-șabloane-react-email-exportate-randate-în-net)). Fiecare șablon are o variantă în română și una în engleză, aleasă după limba destinatarului, și un fișier de date de exemplu, folosit de testul din integrarea continuă care verifică randarea și definirea tuturor variabilelor.
+
+| Șablon | Subiect (română) | Acțiuni |
+|--------|------------------|---------|
+| `invitation` | Invitație în GENESIS | legătura de autentificare |
+| `conflict-opened` | Conflict de orar: {titlu} | „Aprob A / B / C”, „Discută în aplicație” |
+| `vote-requested` | Propunere nouă în conflictul {titlu} | „Aprob”, „Discută” |
+| `thread-digest` | Rezumatul conflictelor tale | legături |
+| `thread-resolved`, `thread-escalated` | Conflict rezolvat / escaladat la secretariatul general | legătură |
+| `coupling-requested`, `coupling-decided` | Cerere de cuplaj / Răspuns la cuplaj | legătură |
+| `anchor-confirmation` | {facultate} propune ora cursului cuplat {disciplină} | „Acceptă”; „Propun altă oră” și „Respinge” deschid aplicația |
+| `override-requested`, `override-decided` | Cerere de forță majoră / Decizie | legătură |
+| `timetable-published` | Orarul {facultate} a fost publicat | „Orarul meu” |
+| `occurrence-rescheduled`, `occurrence-substituted`, `occurrence-cancelled` | {disciplină}: oră mutată / profesor înlocuitor / oră anulată | legătură |
+| `run-finished` | Generarea orarului s-a încheiat | legătură spre versiune |
+| `availability-changed`, `planning-opened`, `phase-reminder`, `booking-requested`, `booking-decided`, `email-test` | — | legătură |
+
+Logica din șabloane rămâne la nivelul Liquid (condiții, bucle): textele calculate („Prof. X începe la 08:30 în loc de 10:00”) se produc în .NET, de evaluatorul care a calculat efectele, și ajung în șablon ca șiruri.
+
+### 7.3 Livrarea
+
+- **Outbox.** Emailul există întâi ca rând `pending` în outbox, scris în tranzacția evenimentului. `EmailDispatchJob` îl trece în `sending`, randează șablonul și îl trimite prin SDK-ul .NET al Resend, cu identificatorul din outbox drept cheie de idempotență; la succes, rândul devine `sent`, cu identificatorul mesajului la furnizor.
+- **Reîncercări.** O eroare tranzitorie trece rândul în `retrying`, cu următoarea încercare după 2^n minute (plafonat la 6 ore); după 8 încercări, `failed` și alertă de operare. Jobul de trimitere nu are reîncercări proprii; ele sunt toate în outbox.
+- **Webhook-uri.** `POST /webhooks/resend` verifică semnătura furnizorului și actualizează starea după identificatorul mesajului (respins, reclamat); o adresă respinsă definitiv apare în alerta de operare, iar destinatarul primește în continuare notificările în aplicație.
+- **Rezumate.** Rândurile marcate pentru rezumat se adună zilnic într-un singur email pe utilizator, cu antetul `List-Unsubscribe` spre preferințele de notificare.
+- **Domeniul de trimitere** al universității are SPF, DKIM și DMARC configurate.
+
+### 7.4 Tokenurile de acțiune din email
+
+Butoanele din email („Aprob B”, „Acceptă” pe plasarea unui curs cuplat) permit acțiunea fără autentificare, deci tokenul este credențiala și se tratează ca atare, după cerințele de gestiune a tokenurilor din OWASP ASVS [OWASP Foundation, 2021].
+
+| Proprietate | Realizare |
+|-------------|-----------|
+| Format | opac, `<id>.<random>.<kid>.<semnătură>`: identificatorul rândului, 256 de biți aleatori, identificatorul cheii și o semnătură HMAC-SHA-256; nu este un JWT și nu poartă revendicări |
+| Semnare | un token cu semnătură sau cheie invalidă este respins cu `404 notifications.action_token.invalid` înainte de orice acces la bază |
+| Scop | un singur scop pe token: `vote`, `confirm_anchor` sau `open_thread` |
+| Legare | destinatarul, discuția, propunerea și starea discuției la emitere |
+| Expirare | cel mai devreme dintre termenul discuției și 7 zile de la emitere |
+| Unică folosință | consumat printr-o actualizare condiționată în tranzacția acțiunii; o a doua folosire primește `410 Gone` |
+| Invalidare | orice schimbare de stare a discuției sau a propunerii invalidează tokenurile discuției |
+| Fără efect la deschidere | legătura `/actiune#t=<token>` poartă tokenul în fragmentul adresei, care nu ajunge la server; pagina îl trimite în corpul cererii `POST /action-tokens/inspect` (previzualizare, fără efect) și, după clicul utilizatorului, `POST /action-tokens/confirm`; scanerele de legături din clienții de email nu pot vota |
+| Stocare | doar amprenta SHA-256; tokenul în clar există numai în email |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Profesor
+    participant WEB as Pagina de confirmare
+    participant API as API Notifications
+    participant CF as Conflicts
+    participant PG as PostgreSQL
+    P->>WEB: deschide legătura din email, cu tokenul în fragmentul adresei
+    WEB->>API: POST /action-tokens/inspect cu tokenul în corp
+    API->>API: verifică semnătura și cheia
+    alt semnătură invalidă
+        API-->>WEB: 404 notifications.action_token.invalid
+    else token folosit, expirat sau invalidat
+        API-->>WEB: 410 cu starea actuală a discuției
+    else token valid
+        API-->>WEB: 200 previzualizare (ce se aprobă, efectele)
+        P->>WEB: Confirm
+        WEB->>API: POST /action-tokens/confirm
+        API->>PG: consumă tokenul condiționat
+        API->>CF: înregistrează votul, canal email
+        API->>PG: COMMIT
+        opt toți participanții obligatorii au aprobat
+            CF->>PG: lacătul pe semestru, reverificare, aplicare atomică
+        end
+        API-->>WEB: 200 votul înregistrat sau propunerea aplicată
+    end
+```
+
+## 8. Fluxurile ICS
+
+Fiecare utilizator își poate genera unul sau mai multe fluxuri de calendar personale (`/me/ics-feeds`), pentru orarul propriu sau pentru un profesor ori o sală pe care le poate vedea. Fluxul are adresa `/ics/{token}.ics`, cu un token de 128 de biți aleatori, stocat doar ca amprentă. Tokenul nu este semnat, ci aleator: un flux trebuie să fie revocabil oricând și să trăiască un semestru întreg, proprietăți pe care le dă căutarea în bază, nu o semnătură. Tokenul apare o singură dată, la creare; pierderea lui se rezolvă prin rotație. Nu există fluxuri publice fără proprietar: orarul se consultă doar cu cont.
+
+Conținutul respectă standardul iCalendar [Desruisseaux, 2009] și cuprinde ocurențele reale, inclusiv mutările punctuale, de acum 14 zile până la sfârșitul semestrului (și semestrul următor, dacă este publicat):
+
+- `UID` derivă din identitatea logică a ocurenței, (serie, săptămână), nu din identificatorul rândului: o reprogramare creează o ocurență nouă în baza de date, dar în calendarul abonatului evenimentul se **mută**, nu apare un al doilea;
+- `SEQUENCE` este contorul de revizie al ocurenței, care crește la fiecare modificare;
+- ocurențele anulate rămân în flux 30 de zile, cu `STATUS:CANCELLED`, ca clienții să le elimine;
+- fiecare ocurență este un eveniment separat, **fără reguli de recurență**: măștile de săptămâni nu se pot exprima fidel prin reguli `RRULE`, iar ocurențele materializate conțin deja toate excepțiile;
+- fluxul nu conține date despre studenți (doar grupe) și nici motivul indisponibilităților.
+
+Răspunsul are `ETag`, `Last-Modified` și `Cache-Control: private, max-age=900`; cererile condiționate primesc `304`. Conținutul se generează la prima cerere după o modificare și se ține în cache, invalidat de publicări și reprogramări. Antetele fluxului cer o reîmprospătare pe oră, dar clienții de calendar își aleg singuri intervalul, de aceea emailul rămâne canalul garantat pentru schimbările urgente.
+
+## 9. Importul și exportul
+
+### 9.1 Importul
+
+Importurile au două etape, validare și aplicare, separate de confirmarea utilizatorului.
+
+```mermaid
+stateDiagram-v2
+    [*] --> uploaded: POST imports / fișier salvat
+    uploaded --> validating: validarea preluată
+    validating --> validated: fără erori blocante / previzualizare
+    validating --> invalid: erori pe rând / raport
+    validating --> failed: excepție
+    invalid --> uploaded: fișier corectat reîncărcat
+    invalid --> expired: 7 zile fără reîncărcare
+    validated --> committing: POST commit cu Idempotency-Key
+    committing --> committed: tranzacție reușită / audit
+    committing --> failed: eroare / rollback complet
+    validated --> expired: 7 zile fără confirmare
+    committed --> [*]
+    failed --> [*]
+    expired --> [*]
+```
+
+Validarea nu modifică datele aplicației: citește fișierul, îl pune în corespondență cu entitățile existente, verifică regulile și produce un raport cu erorile și avertismentele pe rând (de exemplu, „dotare necunoscută: «tablă smart»”, cu sugestia `smartboard`; „profesorul există deja; va fi afiliat, nu duplicat”). Aplicarea rulează într-o singură tranzacție, deci un import este „totul sau nimic”.
+
+Șabloanele se descarcă din aplicație (`GET /imports/templates/{kind}`), au o foaie de instrucțiuni bilingvă și liste de validare pentru câmpurile cu valori închise; CSV-ul este acceptat cu aceleași coloane, în UTF-8.
+
+| Șablon | Conținut | Validări principale |
+|--------|----------|---------------------|
+| `rooms` | clădire, număr, nume, etaj, capacitate, tip, dotări, facultatea cu prioritate, politica | clădire existentă sau nouă; capacitate lipsă doar la sala virtuală; dotări din catalog; unicitatea (clădire, număr) |
+| `teachers` | nume, titlu, email, facultatea principală, departament, afiliere | email valid și unic; un profesor existent este afiliat, nu duplicat |
+| `curricula`, `courses` | program, cod, denumire, an, semestru, ore de curs, seminar, laborator și proiect, credite, departament | program existent; ore ≥ 0; credite 0–30; cod unic în program |
+| `groups` | program, an, cod, nivel, codul părintelui, numărul de studenți | arbore coerent; mărimea pe frunze |
+| `users` | email, nume, rol, facultate, program | rol valid; facultatea obligatorie la secretariate și decanat |
+
+### 9.2 Exporturile
+
+Toate exporturile sunt asincrone (`POST /exports` → `202` → `GET /exports/{id}`, apoi `GET /exports/{id}/file`), pentru că o facultate întreagă înseamnă sute de pagini; fișierele expiră după 7 zile.
+
+| Export | Format | Notă |
+|--------|--------|------|
+| Orarul | PDF, Excel | ținta (facultate, grupă, profesor, sală), forma (șablonul semestrului sau o săptămână anume) și versiunea (implicit cea publicată). PDF-ul are fonturi cu diacritice, insignele de recurență (`S`, `I`, `P`, `M1`, `M2`, `×2`, „forță majoră”) și legenda lor pe fiecare pagină; Excelul are o grilă pe țintă și o foaie-listă, o activitate pe rând |
+| Rapoartele de semestru | asincron | ocuparea sălilor, forțele majore, reprogramările (orele mutate sau anulate, cu recuperarea); se exportă înainte de arhivare |
+| Datele unui utilizator | JSON | contul propriu sau, pentru administrator, un cont dezactivat, la cererea responsabilului cu protecția datelor; auditat |
+| Jurnalul de audit | fișier asincron (`GET /audit-events/export`) | filtrat pe facultate și interval |
+| Instanța problemei | XML ITC-2019 | §9.3 |
+
+### 9.3 Schimbul de instanțe ITC-2019 și CB-CTT
+
+Cerința T-11 cere ca o problemă să poată fi exportată și importată în formatele competițiilor internaționale de orare, pentru *benchmark*-uri publice, experimente pe instanțele competițiilor și comparații cu solvere externe. Exportul și importul instanțelor standard sunt rezervate administratorului și lucrează pe semestre de test.
+
+**Exportul ITC-2019** produce, în formatul XML al competiției ITC-2019 [Müller et al., 2018], instanța problemei unei facultăți sau a universității. Corespondența este directă, pentru că formatul folosește aceleași concepte de bază: intervale de 5 minute (288 pe zi, egal cu pasul motorului) și un șir de biți pentru săptămâni, echivalentul măștii.
+
+| Element ITC-2019 | Sursa în GENESIS 2.0 | Observații |
+|------------------|----------------------|------------|
+| `<problem nrDays nrWeeks slotsPerDay>` | semestrul: numărul de săptămâni didactice | cel mult 63 de săptămâni |
+| `<room>` | sălile, fără cele virtuale | identificatori numerici, cu tabel de corespondență păstrat separat (anonimizare) |
+| indisponibilitățile sălilor | rezervările SG și ocuparea externă a sălii | ocuparea externă devine indisponibilitate |
+| `<course>`, `<config>`, `<subpart>` | oferta, o singură configurație, componenta | repartizarea pe formații este înghețată |
+| `<class>` | seria de întâlniri | limita este mărimea formației |
+| `<time days start length weeks>` | domeniul seriei: zile × ore de start × opțiunile de mască | masca devine șirul `weeks`: poziția *k* (numerotată de la 0) este săptămâna *k+1*; plasările blocate au o singură opțiune |
+| `<distribution type="SameAttendees" required="true">` | profesorul comun și grupele-frunză comune | formatul nu are profesori; conflictele lor devin distribuții obligatorii |
+| `SameDays`, `Precedence`, `MaxDayLoad`, `MaxBreaks` | regulile corespunzătoare ale secretariatelor | regulile soft devin distribuții neobligatorii, cu penalizarea egală cu ponderea |
+| `<student>` | fiecare grupă-frunză ca student sintetic | păstrează caracterul hard al suprapunerilor de grupă |
+| `<solution>` (opțional) | plasările unei versiuni | pentru validarea cu validatorul oficial |
+
+Forța majoră aprobată se exportă prin eliminarea distribuției `SameAttendees` pentru perechea și săptămânile respective. Indisponibilitatea profesorilor și ocuparea externă a profesorilor și grupelor nu au entități corespunzătoare în format, deci sunt eliminate din domeniul de timp al claselor afectate. Limitele formatului sunt documentate în raportul exportului, ca rezultatele unui solver extern să fie interpretate corect.
+
+**Importul ITC-2019** (`POST /imports/itc2019`) este **parțial**: repartizarea studenților se îngheață în grupe-frunză; clasele cu un singur tipar de zile devin serii, cu combinațiile de timpi neadmise excluse printr-o regulă hard; penalizările de timp și de sală devin reguli soft; clasele ale căror timpi au tipare de zile diferite și constrângerile de distribuție fără echivalent se exclud. Importul produce, pentru fiecare instanță, un raport de pierderi cu fracțiile claselor importate exact, aproximate și excluse.
+
+**Importul `.ectt`** (`POST /imports/ectt`) citește instanțele de orar bazat pe curriculum (CB-CTT) [Bonutti et al., 2012] și creează un semestru de test cu o singură săptămână didactică: zilele și perioadele devin o grilă orară, sălile devin săli (cu situl ca clădire), cursurile devin oferte cu o componentă de curs, o formație și atâtea serii săptămânale câte prelegeri are cursul, curricula devin grupe-frunză, iar restricțiile de indisponibilitate, de sală, de zile minime de lucru și de prelegeri duble devin reguli ale secretariatului.
+
+## 10. Erorile
+
+### 10.1 Formatul
+
+Toate erorile au formatul **Problem Details** (RFC 9457) [Nottingham et al., 2023], cu tipul de conținut `application/problem+json` și două extensii: `code`, codul de eroare al domeniului, stabil și documentat, și `traceId`, identificatorul de corelare.
+
+```json
+{
+  "type": "https://orar.universitate.ro/errors/publishing.publish.conflicts_found",
+  "title": "Orarul are conflicte cu resursele altor facultăți",
+  "status": 409,
+  "detail": "3 conflicte cross-facultate; publicarea nu a avut loc.",
+  "instance": "/api/v1/versions/0193…/publish",
+  "code": "publishing.publish.conflicts_found",
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "report": { "internal": 0, "crossFaculty": 3, "threadIds": ["0193…", "0193…"] }
+}
+```
+
+`title` este localizat după `Accept-Language` (română implicit, engleză); `code` nu se traduce și este singurul câmp pe care clientul îl folosește în logică. Erorile de validare adaugă `errors`, un dicționar câmp → listă de mesaje.
+
+### 10.2 Codurile de stare
+
+| Stare | Când |
+|-------|------|
+| `200`, `201`, `204` | citire; creare (cu `Location` și `ETag`); acțiune fără corp de răspuns |
+| `202 Accepted` | operație asincronă pusă în coadă; `Location` indică resursa de urmărire |
+| `304 Not Modified` | `If-None-Match` coincide (citiri cu cache, fluxuri ICS) |
+| `400 Bad Request` | cerere malformată |
+| `401 Unauthorized` | JWT lipsă, expirat sau invalid |
+| `403 Forbidden` | resursa este vizibilă, dar acțiunea nu este permisă |
+| `404 Not Found` | resursa nu există sau nu este vizibilă utilizatorului |
+| `409 Conflict` | starea resursei nu permite operația (regulă de domeniu) |
+| `410 Gone` | token de acțiune expirat, folosit sau invalidat; fișier de export expirat |
+| `412 Precondition Failed` | `If-Match` nu mai corespunde; corpul conține starea curentă |
+| `413`, `415` | fișier prea mare; tip de conținut neacceptat |
+| `422 Unprocessable Content` | validare de domeniu eșuată; cheie de idempotență refolosită cu alt corp |
+| `428 Precondition Required` | `If-Match` lipsă pe o resursă editabilă |
+| `429 Too Many Requests` | limită de rată sau capacitatea micro-solverului depășită; antet `Retry-After` |
+| `503 Service Unavailable` | o dependență critică este indisponibilă; antet `Retry-After` |
+
+### 10.3 Codurile de domeniu
+
+Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite eroarea; codurile transversale ale infrastructurii au două segmente, `<categorie>.<motiv>`. Selecția de mai jos acoperă codurile pe care un client trebuie să le trateze explicit.
+
+| Cod | Stare | Semnificație |
+|-----|-------|--------------|
+| `validation.failed` | 422 | reguli de validare încălcate, cu `errors` pe câmp |
+| `auth.mfa_required` | 403 | acțiunea cere al doilea factor |
+| `identity.not_provisioned` | 403 | identitate fără cont provizionat |
+| `concurrency.precondition_required` / `concurrency.precondition_failed` | 428 / 412 | `If-Match` lipsă / depășit |
+| `idempotency.key_reused` / `idempotency.in_progress` | 422 / 409 | aceeași cheie cu alt corp / operație încă în curs |
+| `calendar.semester_archived` | 409 | semestrul este arhivat, doar citire |
+| `calendar.semester.has_published_timetables` | 409 | modificarea structurii calendarului după ce o facultate a publicat |
+| `spaces.room.has_published_occurrences` | 409 | dezactivarea unei săli cu ocurențe publicate |
+| `bookings.booking.slot_taken` | 409 | intervalul este deja ocupat |
+| `academic.group.has_commitments` | 409 | restructurarea unei grupe-frunză cu angajamente active |
+| `availability.teacher.not_affiliated` | 403 | editarea disponibilității unui profesor neafiliat facultății |
+| `timetabling.preflight.blocking` | 422 | rularea nu pornește din cauza problemelor blocante |
+| `timetabling.run.already_active` | 409 | orarul are deja o rulare activă |
+| `timetabling.placement.out_of_domain` | 422 | mască în afara perioadei, oră în afara grilei, sală neeligibilă |
+| `timetabling.placement.locked` | 409 | mutarea unei plasări blocate |
+| `timetabling.placement.hard_conflict` | 409 | mutarea ar crea un conflict hard nou; nimic nu se salvează |
+| `timetabling.whatif.capacity_exceeded` | 429 | micro-solverul este ocupat; cererea poate fi trimisă asincron |
+| `publishing.publish.*` | 409 / 403 | rezultatele publicării (§3.3); publicarea parțială fără permisiune primește `403` |
+| `conflicts.proposal.invalid` | 409 | propunerea creează conflicte noi |
+| `conflicts.vote.not_participant` | 403 | votantul nu este participant obligatoriu |
+| `conflicts.apply.revalidation_failed` | 409 | reverificarea de la aplicare a eșuat; propunerea a devenit invalidă |
+| `overrides.override.type_not_allowed` | 422 | tip de forță majoră neaprobabil (sală sau profesor în două locuri) |
+| `overrides.override.in_use` | 409 | revocarea definitivă a unei forțe majore care încă acoperă angajamente |
+| `publishing.occurrence.in_past` | 409 | reprogramarea unei ocurențe deja ținute |
+| `notifications.action_token.*` | 404 / 410 | token invalid, expirat, folosit sau invalidat |
+| `exchange.import.invalid` | 422 | importul are erori pe rând, cu raportul |
+| `identity.user.last_admin` | 409 | suspendarea sau dezactivarea ultimului administrator activ |
+| `rate_limit.exceeded` | 429 | limita de rată a politicii respective |
+| `platform.dependency_unavailable` | 503 | o dependență critică este indisponibilă |
+
+Același prefix de modul se folosește și pentru tipurile de notificare (de exemplu `conflicts.thread_opened`, `publishing.timetable_published`).
+
+## 11. Versionarea și evoluția contractului
+
+- **Versiunea majoră** este parte din cale: `/api/v1` este prima. În interiorul unei versiuni majore se fac doar schimbări **aditive**: câmpuri noi în răspunsuri, parametri opționali noi, valori noi în enumerări, endpoint-uri noi. Clienții trebuie să trateze o valoare de enumerare necunoscută ca „altă stare”.
+- **O schimbare incompatibilă** cere o versiune majoră nouă, servită în paralel cu cea veche cel puțin un semestru; endpoint-urile retrase primesc antetele `Deprecation` și `Sunset`.
+- **Verificarea automată.** Documentul OpenAPI, schema evenimentelor și vectorii de test ai măștilor sunt generați la build și versionați în depozit, deci orice modificare de contract apare în *pull request* lângă codul care a produs-o. Integrarea continuă regenerează documentul, eșuează dacă acesta diferă de cel din depozit și îl compară cu versiunea de pe ramura principală, semnalând modificările incompatibile nedeclarate.
+- **Căile din afara versiunii** (hubul, fluxurile ICS, webhook-urile, sănătatea) au contracte stabile proprii: o adresă de flux ICS dată unui calendar extern nu se schimbă la o versiune majoră nouă a API-ului.
+- **Contractul dintre API și worker** este snapshot-ul problemei, care poartă propria versiune de schemă (`schema_version`), independentă de versiunea API-ului public.
+
+Strategia de testare a contractului — testele de contract, verificate față de documentul OpenAPI, testele șabloanelor de email, testele de concurență pe perechile de operații care scriu în registru — este descrisă în [Testare și evaluare](13-testare-si-evaluare.md).
