@@ -45,6 +45,14 @@ public sealed class ProblemDetailsTests : IDisposable
     }
 
     [Fact]
+    public async Task ServerSideJsonFailureIsAServerError()
+    {
+        var response = await Authenticated().GetAsync("/api/v1/__test/throw-json", TestContext.Current.CancellationToken);
+
+        await AssertProblem(response, HttpStatusCode.InternalServerError, "platform.unexpected");
+    }
+
+    [Fact]
     public async Task UnauthenticatedCallKeepsItsProblemShape()
     {
         var response = await _factory.Client(null).GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
