@@ -90,13 +90,7 @@ public sealed class CorrelationTests : IDisposable
     {
         for (var attempt = 0; attempt < 50; attempt++)
         {
-            Activity[] snapshot;
-            lock (_factory.Activities)
-            {
-                snapshot = [.. _factory.Activities];
-            }
-
-            var match = snapshot.FirstOrDefault(a => a.TraceId.ToHexString() == traceId);
+            var match = _factory.Activities.FirstOrDefault(a => a.TraceId.ToHexString() == traceId);
             if (match is not null)
             {
                 return match;

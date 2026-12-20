@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Serilog;
 
@@ -22,7 +24,7 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
     public TestIssuer Issuer { get; }
 
     /// <summary>Activities exported by the host, captured in memory.</summary>
-    public List<Activity> Activities { get; } = [];
+    public ConcurrentQueue<Activity> Activities { get; } = new();
 
     /// <summary>Log events written by the host, captured in memory.</summary>
     public CapturingLogSink Logs { get; } = new();
@@ -67,7 +69,7 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
             // Configure (not PostConfigure) so the handler is in place before the bearer options build their backchannel.
             services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
                 .Configure(options => options.BackchannelHttpHandler = Jwks);
-            services.AddOpenTelemetry().WithTracing(tracing => tracing.AddInMemoryExporter(Activities));
+            services.AddOpenTelemetry().WithTracing(tracing => tracing.AddProcessor(new SimpleActivityExportProcessor(new ConcurrentActivityExporter(Activities))));
             // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
             services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
             if (IncludeTestEndpoints)
