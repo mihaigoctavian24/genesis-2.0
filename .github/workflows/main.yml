@@ -300,7 +300,9 @@ jobs:
           if echo "$tls11" | grep -qi 'no protocols available'; then
             echo "this OpenSSL cannot offer TLS 1.1; the check proves nothing" >&2; exit 1
           fi
-          if echo "$tls11" | grep -qE '^ *Protocol *: *TLSv1(\.1)?$'; then
+          # s_client prints a session block ("Protocol : TLSv1.1") even after a refused handshake, so acceptance
+          # is judged by the negotiated cipher: "(NONE)" means no TLS 1.1 session was established.
+          if ! echo "$tls11" | grep -q 'Cipher is (NONE)'; then
             echo "TLS 1.1 was accepted" >&2; exit 1
           fi
           echo "$tls11" | grep -qi 'protocol version' \
