@@ -134,7 +134,8 @@ public sealed class JwtValidationTests : IDisposable
     private static async Task AssertUnauthenticated(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        response.Content.Headers.ContentType.Should().NotBeNull();
+        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         problem.GetProperty("code").GetString().Should().Be("auth.unauthenticated");
         problem.GetProperty("traceId").GetString().Should().NotBeNullOrWhiteSpace();
