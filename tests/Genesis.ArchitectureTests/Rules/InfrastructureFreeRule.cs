@@ -1,0 +1,58 @@
+using System.Reflection;
+using NetArchTest.Rules;
+
+namespace Genesis.ArchitectureTests.Rules;
+
+/// <summary>
+/// An assembly must not depend on infrastructure namespaces nor on Genesis namespaces
+/// outside its allowed set. Used for the pure core libraries and for host-to-host isolation.
+/// </summary>
+internal static class InfrastructureFreeRule
+{
+    public static readonly string[] InfrastructurePrefixes =
+    [
+        "Microsoft.EntityFrameworkCore",
+        "Microsoft.AspNetCore",
+        "Npgsql",
+        "Hangfire",
+        "StackExchange.Redis",
+        "Serilog",
+    ];
+
+    public static readonly string[] GenesisAssemblies =
+    [
+        "Genesis.Scheduling",
+        "Genesis.Engine",
+        "Genesis.Contracts",
+        "Genesis.ServiceDefaults",
+        "Genesis.Api",
+        "Genesis.Worker",
+        "Genesis.AppHost",
+    ];
+
+    /// <summary>Types of <paramref name="assembly"/> that depend on infrastructure or on a Genesis namespace not in <paramref name="allowedGenesis"/>.</summary>
+    public static IReadOnlyList<string> Check(Assembly assembly, params string[] allowedGenesis) =>
+        Check(assembly, banInfrastructure: true, allowedGenesis);
+
+    public static IReadOnlyList<string> Check(Assembly assembly, bool banInfrastructure, params string[] allowedGenesis)
+    {
+        ArgumentNullException.ThrowIfNull(assembly);
+        var forbidden = new List<string>();
+        if (banInfrastructure)
+        {
+            forbidden.AddRange(InfrastructurePrefixes);
+        }
+
+        forbidden.AddRange(GenesisAssemblies.Where(g => !allowedGenesis.Contains(g, StringComparer.Ordinal)));
+        if (forbidden.Count == 0)
+        {
+            return [];
+        }
+
+        var result = Types.InAssembly(assembly)
+            .ShouldNot()
+            .HaveDependencyOnAny([.. forbidden])
+            .GetResult();
+        return result.IsSuccessful ? [] : [.. (result.FailingTypes ?? []).Select(t => t.FullName ?? t.Name)];
+    }
+}
