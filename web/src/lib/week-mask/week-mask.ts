@@ -4,7 +4,8 @@ export const MAX_WEEKS = 63;
 /** The mask with every week 1..63 set. */
 export const ALL_WEEKS = (1n << 63n) - 1n;
 
-const CANONICAL_HEX = /^0x[0-9A-F]+$/;
+/** Canonical text: `0x`, upper-case hex digits, no leading zeros ("0x0" for the empty mask). */
+const CANONICAL_HEX = /^0x(?:0|[1-9A-F][0-9A-F]*)$/;
 
 const ODD_BITS = 0x5555_5555_5555_5555n & ALL_WEEKS;
 
@@ -21,7 +22,7 @@ export function assertWeekMask(mask: bigint): void {
   }
 }
 
-/** Parses a canonical mask: `0x` followed by upper-case hex digits, no bit 63. Throws RangeError otherwise. */
+/** Parses a canonical mask: `0x` followed by upper-case hex digits, no leading zeros, no bit 63. Throws RangeError otherwise. */
 export function maskFromHex(hex: string): bigint {
   if (typeof hex !== "string") {
     throw new TypeError(`Week mask hex must be a string: ${String(hex)}`);

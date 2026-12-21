@@ -27,7 +27,19 @@ describe("week mask helpers", () => {
 
   it("parses canonical hex only", () => {
     expect(maskFromHex("0x3FFF")).toBe(0x3fffn);
-    for (const bad of ["0x3fff", "3FFF", "0x8000000000000000", "0x", "0x0x1", ""]) {
+    expect(maskFromHex("0x0")).toBe(0n);
+    for (const bad of [
+      "0x3fff",
+      "3FFF",
+      "0x8000000000000000",
+      "0x",
+      "0x0x1",
+      "",
+      "0x00FF",
+      "0x00",
+      "0x03FFF",
+      "0x07FFFFFFFFFFFFFFF",
+    ]) {
       expect(() => maskFromHex(bad)).toThrow(RangeError);
     }
   });
