@@ -28,6 +28,7 @@ internal sealed class UnitOfWork(
     public async Task<IUnitOfWorkScope> BeginAsync(RlsContext context, Guid? ledgerSemesterId = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+        Validate(context);
 
         var connection = await dataSource.OpenConnectionAsync(ct);
         try
@@ -73,6 +74,21 @@ internal sealed class UnitOfWork(
         {
             await connection.DisposeAsync();
             throw;
+        }
+    }
+
+    // audit_event.actor_kind accepts user, system and worker, and a user actor needs its id (audit_event_actor_ck):
+    // refused here rather than as a raw check violation when the first audit event is written.
+    private static void Validate(RlsContext context)
+    {
+        if (context.ActorKind is not ("user" or "system" or "worker"))
+        {
+            throw new ArgumentException($"Unknown actor kind '{context.ActorKind}'.", nameof(context));
+        }
+
+        if (context.ActorKind == "user" && context.UserId is null)
+        {
+            throw new ArgumentException("A user actor needs a UserId; system work sets ActorKind to system.", nameof(context));
         }
     }
 

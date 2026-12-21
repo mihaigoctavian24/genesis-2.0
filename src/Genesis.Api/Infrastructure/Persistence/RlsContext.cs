@@ -13,7 +13,10 @@ namespace Genesis.Api.Infrastructure.Persistence;
 /// <param name="RunId">The generation run, when work happens on behalf of one.</param>
 /// <param name="OnBehalfOf">The user the actor acts for, if different from the actor.</param>
 /// <param name="Channel">The channel the change came through (for example <c>api</c> or <c>worker</c>).</param>
-/// <param name="ActorKind">The kind of actor: <c>user</c> or <c>system</c>.</param>
+/// <param name="ActorKind">
+/// The kind of actor: <c>user</c> (needs <paramref name="UserId"/>), <c>system</c> or <c>worker</c>. A unit of work
+/// refuses a <c>user</c> actor without a user, which no audit event could record.
+/// </param>
 /// <param name="ContextRef">An opaque reference to the originating operation.</param>
 public sealed record RlsContext(
     Guid? UserId,
@@ -28,6 +31,6 @@ public sealed record RlsContext(
     string ActorKind = "user",
     Guid? ContextRef = null)
 {
-    /// <summary>No faculties and no roles: sees nothing through row-level security.</summary>
-    public static RlsContext Empty { get; } = new(null, [], [], "api");
+    /// <summary>No user, no faculties and no roles: sees nothing through row-level security. Without a user the actor is not a user.</summary>
+    public static RlsContext Empty { get; } = new(null, [], [], "api", ActorKind: "system");
 }
