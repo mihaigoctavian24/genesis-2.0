@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Genesis.Scheduling.Derivation;
+using Genesis.Scheduling.Model;
 using Genesis.Scheduling.Tests.Generators;
 using Genesis.Scheduling.Tests.Infrastructure;
 
@@ -63,4 +64,61 @@ public sealed class TC91_DerivationPropertyTests
     [GenesisProperty]
     public bool PT_16_free_biweekly_keeps_at_least_half_of_any_period(ComponentCase c) =>
         Derive(c, RecurrencePolicy.Biweekly).Single().MaskDomain.All(m => 2 * m.Count >= c.Period.Count);
+
+    private static WeekMask ParityWeeks(WeekMask period, ParityChoice parity) =>
+        (parity == ParityChoice.Odd ? WeekMask.Odd(WeekMask.MaxWeeks) : WeekMask.Even(WeekMask.MaxWeeks)) & period;
+
+    [GenesisProperty]
+    public bool PT_08_a_fixed_parity_either_conserves_sessions_on_its_weeks_or_is_refused(ComponentCase c)
+    {
+        if (c.Parity == ParityChoice.Free)
+        {
+            return true;
+        }
+
+        var result = SeriesDerivation.Derive(c.RequestWithChoices(RecurrencePolicy.Derived));
+        var rest = c.SessionCount % c.Period.Count;
+        var parityWeeks = ParityWeeks(c.Period, c.Parity);
+        if (rest != 0 && parityWeeks.Count != rest)
+        {
+            return result.Error?.Code == "derivation.parity_count_mismatch" && result.Series.IsEmpty;
+        }
+
+        return result.IsSuccess
+            && result.Series.Sum(s => s.MaskDomain.Single().Count) == c.SessionCount
+            && (rest == 0 || result.Series[^1].MaskDomain.Single() == parityWeeks);
+    }
+
+    [GenesisProperty]
+    public bool PT_16_a_fixed_parity_biweekly_is_the_parity_weeks_of_the_period_or_refused(ComponentCase c)
+    {
+        if (c.Parity == ParityChoice.Free)
+        {
+            return true;
+        }
+
+        var result = SeriesDerivation.Derive(c.RequestWithChoices(RecurrencePolicy.Biweekly));
+        var parityWeeks = ParityWeeks(c.Period, c.Parity);
+        return parityWeeks.IsEmpty
+            ? result.Error?.Code == "derivation.parity_count_mismatch"
+            : result.IsSuccess && result.Series.Single().MaskDomain.Single() == parityWeeks;
+    }
+
+    [GenesisProperty]
+    public bool PT_08_custom_policy_keeps_a_non_empty_mask_inside_the_period_and_refuses_the_rest(ComponentCase c)
+    {
+        var result = SeriesDerivation.Derive(c.RequestWithChoices(RecurrencePolicy.Custom));
+        return c.ExplicitMask switch
+        {
+            null or { IsEmpty: true } => result.Error?.Code == "derivation.custom_mask_empty",
+            { } mask when !mask.IsSubsetOf(c.Period) => result.Error?.Code == "derivation.custom_mask_outside_period",
+            { } mask => result.IsSuccess
+                && result.Series.Single() is { Pattern: SeriesPattern.Custom, Ambiguous: false } series
+                && series.MaskDomain.Single() == mask,
+        };
+    }
+
+    [GenesisProperty]
+    public bool PT_08_weekly_policy_ignores_parity_and_explicit_mask(ComponentCase c) =>
+        SeriesDerivation.Derive(c.RequestWithChoices(RecurrencePolicy.Weekly)) == SeriesDerivation.Derive(c.Request(RecurrencePolicy.Weekly));
 }
