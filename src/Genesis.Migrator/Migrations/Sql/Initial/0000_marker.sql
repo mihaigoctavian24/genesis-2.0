@@ -1,1 +1,0 @@
--- Genesis schema DDL lives in the files of this folder; source: docs P08 (database design).
