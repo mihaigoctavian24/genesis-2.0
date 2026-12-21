@@ -73,7 +73,7 @@ Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semn
 
 Schema aplicației (`genesis`) stă în baza de date PostgreSQL a proiectului Supabase și se administrează doar cu `genesis-migrator`, niciodată cu `supabase db push`. Schema `genesis` nu se adaugă la schemele expuse ale Supabase.
 
-- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging-admin` (§4.3). El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediilor GitHub (§4.3) și în `.env.db` de pe VM (mod 600, §3). După pregătire, `STAGING_DB_ADMIN_CONNECTION` se șterge din `staging-admin` și se adaugă din nou doar pentru o nouă rulare a `bootstrap` (de exemplu, la rotația parolelor).
+- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging-admin` (§4.3). El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediilor GitHub (§5.1), iar cele ale `genesis_api` și `genesis_worker`, în conexiunile din `.env.db` de pe VM (mod 600, §3). După pregătire, `STAGING_DB_ADMIN_CONNECTION` se șterge din `staging-admin` și se adaugă din nou doar pentru o nouă rulare a `bootstrap` (de exemplu, la rotația parolelor).
 - `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM. Cât timp variabila nu este `true`, `deploy.sh` refuză un deploy în care serviciile ar avea conexiuni la bază (§4.1).
 - Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.db` (§3) sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
 - `init` se rulează doar cu un fișier al operatorului, păstrat în afara depozitului; `deploy/init/example.json` conține doar date fictive.
@@ -90,9 +90,9 @@ unset MIGRATOR_DB_CONNECTION
 
 ## 4.3 Mediile GitHub
 
-Secretele de staging stau în două medii GitHub, ambele restrânse la ramura `main` (*Deployment branches*: „Selected branches” = `main`), deci o rulare de pe altă ramură nu le primește. Job-urile care le folosesc au în plus garda `if: github.ref == 'refs/heads/main'`.
+Secretele de staging (lista completă în §5.1) stau în două medii GitHub, ambele restrânse la ramura `main` (*Deployment branches*: „Selected branches” = `main`), deci o rulare de pe altă ramură nu le primește. Job-urile care le folosesc au în plus garda `if: github.ref == 'refs/heads/main'`.
 
-- `staging`: folosit de job-ul `deploy-staging` din `main.yml`, care rulează automat după fiecare integrare în `main`, fără aprobare. Conține doar ce are nevoie deployul: cheia SSH și amprenta VM-ului, conexiunea `genesis_migrator` pentru `migrate` și `verify` și valorile Supabase pentru testele de fum.
+- `staging`: folosit de job-ul `deploy-staging` din `main.yml`, care rulează automat după fiecare integrare în `main`, fără aprobare. Conține doar ce are nevoie deployul: cheia SSH și amprenta VM-ului și conexiunea `genesis_migrator` pentru `migrate` și `verify`. Valorile Supabase ale testelor de fum sunt secrete de depozit, pentru că le folosește și fluxul `keep-warm`, care nu are mediu.
 - `staging-admin`: folosit doar de fluxul manual `db-bootstrap`, cu un recenzent obligatoriu (fiecare rulare așteaptă aprobarea). Conține conexiunea de administrare (`postgres`), cele trei parole de rol, conexiunea `genesis_migrator` pentru `init` și fișierul `init`. Job-ul `deploy-staging` nu poate citi niciodată credențialul de administrare.
 
 Ambele job-uri care ating baza de date folosesc același grup de concurență, `staging-db`, deci un `bootstrap` (de exemplu, o rotație de parole) nu se suprapune cu `migrate`, `verify` sau verificările unui deploy.
@@ -109,6 +109,24 @@ Ambele job-uri care ating baza de date folosesc același grup de concurență, `
 | `ACME_EMAIL` | adresa de e-mail pentru Let's Encrypt |
 
 Deployul se activează setând variabila de depozit `STAGING_ENABLED` la `true`; până atunci job-ul este sărit și rularea rămâne verde.
+
+## 5.1 Secretele și variabilele GitHub
+
+| Nume | Tip | Unde | Folosit de |
+| --- | --- | --- | --- |
+| `STAGING_ENABLED` | variabilă | depozit | activează job-ul `deploy-staging` |
+| `STAGING_DB_ENABLED` | variabilă | depozit | activează `migrate` și `verify` înainte de deploy; transmisă și lui `deploy.sh` (§4.1) |
+| `STAGING_HOST`, `STAGING_SSH_USER`, `API_HOST` | variabile | depozit | `deploy-staging` |
+| `STAGING_SSH_KEY`, `STAGING_SSH_KNOWN_HOSTS` | secrete | mediul `staging` | `deploy-staging` (SSH spre VM) |
+| `STAGING_DB_MIGRATOR_CONNECTION` | secret | mediile `staging` și `staging-admin` | `migrate` și `verify` (`deploy-staging`); `init` (`db-bootstrap`) |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | secrete | depozit | testele de fum ale `deploy-staging` (fără `SUPABASE_URL` eșuează orice deploy, chiar cu `STAGING_DB_ENABLED` oprit) și `keep-warm` |
+| `STAGING_DB_ADMIN_CONNECTION` | secret | mediul `staging-admin` | `bootstrap`; se șterge după pregătire (§4.2) |
+| `STAGING_DB_MIGRATOR_PASSWORD`, `STAGING_DB_API_PASSWORD`, `STAGING_DB_WORKER_PASSWORD` | secrete | mediul `staging-admin` | `bootstrap` (setează parolele rolurilor) |
+| `STAGING_INIT_JSON` | secret | mediul `staging-admin` | `init`; lipsa lui sare pasul, cu rularea verde |
+
+Ambele medii sunt restrânse la ramura `main`; `staging-admin` are în plus un recenzent obligatoriu (§4.3).
+
+**Rotația parolelor.** Parola `genesis_migrator` apare de două ori: în `STAGING_DB_MIGRATOR_PASSWORD` și în șirul `STAGING_DB_MIGRATOR_CONNECTION`, care există în ambele medii. La rotație se actualizează toate trei valorile, apoi se rulează `bootstrap`; altfel, `migrate` și `init` eșuează cu credențialul vechi. Parolele `genesis_api` și `genesis_worker` apar și în `.env.db` de pe VM, care se actualizează în aceeași fereastră, urmată de un deploy.
 
 ## 6. Riscuri și evoluție
 
