@@ -26,9 +26,18 @@ function chromePath() {
   return found;
 }
 
+// A cold Chrome on a shared CI runner can take well over 10 s to open its DevTools port.
+const CHROME_START_TIMEOUT_MS = Number(process.env.CHROME_START_TIMEOUT_MS ?? 60_000);
+
 async function devtoolsUrl(profile) {
   const file = join(profile, "DevToolsActivePort");
-  for (let i = 0; i < 100; i++) {
+  const deadline = Date.now() + CHROME_START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (chrome.exitCode !== null) {
+      throw new Error(
+        `Chrome exited with code ${chrome.exitCode} before opening its DevTools port`,
+      );
+    }
     if (existsSync(file)) {
       const [port, path] = readFileSync(file, "utf8").split("\n");
       if (port && path) {
@@ -37,7 +46,7 @@ async function devtoolsUrl(profile) {
     }
     await sleep(100);
   }
-  throw new Error("Chrome did not open its DevTools port");
+  throw new Error(`Chrome did not open its DevTools port within ${CHROME_START_TIMEOUT_MS} ms`);
 }
 
 function connect(url) {
