@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Local Auth secrets written by scripts/local/setup-auth-secrets.sh
+.env

@@ -26,6 +26,17 @@
 - `deploy/` — imagini și artefacte de implementare
 - `docs/` — documentația
 
+## Dezvoltare locală
+
+Autentificarea locală rulează pe stiva Supabase (în afara Aspire), iar configurația ei versionată e `supabase/config.jsonc`.
+
+1. `supabase start` pornește stiva (Auth, Mailpit pentru emailurile locale la `http://127.0.0.1:54324`, Postgres).
+2. `bash scripts/local/setup-auth-secrets.sh` generează o singură dată secretul cârligului de înregistrare în `supabase/.env` (ignorat de git) și îl salvează ca secret de utilizator al AppHost; verificarea e `bash scripts/local/setup-auth-secrets.sh --check`. Valoarea nu se afișează și nu intră în repo.
+3. După fiecare schimbare în `supabase/config.jsonc` sau în `supabase/templates/`: `supabase stop && supabase start` (fără `--no-backup`, ca datele locale să rămână).
+4. `aspire run` pornește baza de date, Redis, API (pe portul fix 5080, pe care îl apelează cârligul din containerul Auth), worker și web.
+
+Suita care dovedește fluxurile reale de autentificare (cârlig, coduri din Mailpit, TOTP) rulează doar pe cerere, cu stiva pornită și fără `api` din Aspire pe portul 5080: `GENESIS_SUPABASE_LOCAL=1 dotnet test --project tests/Genesis.Auth.Tests -c Release`. Fără variabilă, testele se raportează ca omise.
+
 ## Documentația
 
 Documentația completă este în [`docs/`](docs/README.md):
