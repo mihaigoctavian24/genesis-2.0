@@ -229,8 +229,8 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task PolicyCountsMatchTheDesign()
     {
-        Assert.Equal(83L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
-        Assert.Equal(56L, await ScalarAsync<long>(
+        Assert.Equal(84L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
+        Assert.Equal(55L, await ScalarAsync<long>(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis' AND policyname = 'api_all'"));
     }
 

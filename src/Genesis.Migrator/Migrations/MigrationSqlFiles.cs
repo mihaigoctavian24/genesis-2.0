@@ -58,6 +58,7 @@ public static class MigrationSqlFiles
         "0060_placement_version_fixed.sql",
         "0070_semester_archive_guard.sql",
         "0080_faculty_short_code.sql",
+        "0090_audit_event_api_policies.sql",
     ];
 
     /// <summary>The closed list for each resource prefix.</summary>

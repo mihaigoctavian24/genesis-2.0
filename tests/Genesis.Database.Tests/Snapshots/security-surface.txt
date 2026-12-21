@@ -114,7 +114,8 @@ function|genesis.tg_student_group_parent_uncommitted()|owner=genesis_migrator|se
 policy|genesis.academic_year|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.action_token|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.app_user|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.audit_event|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.audit_event|audit_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.audit_event|audit_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.audit_event|audit_worker_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_worker
 policy|genesis.booking|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.building|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api

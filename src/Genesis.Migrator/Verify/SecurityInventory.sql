@@ -18,17 +18,17 @@ JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
 HAVING count(*) <> 62;
 
--- invariant: policy_count_is_83
-SELECT count(*) AS actual, 83 AS expected
+-- invariant: policy_count_is_84
+SELECT count(*) AS actual, 84 AS expected
 FROM pg_policies
 WHERE schemaname = 'genesis'
-HAVING count(*) <> 83;
+HAVING count(*) <> 84;
 
--- invariant: api_all_policy_count_is_56
-SELECT count(*) AS actual, 56 AS expected
+-- invariant: api_all_policy_count_is_55
+SELECT count(*) AS actual, 55 AS expected
 FROM pg_policies
 WHERE schemaname = 'genesis' AND policyname = 'api_all'
-HAVING count(*) <> 56;
+HAVING count(*) <> 55;
 
 -- invariant: application_objects_owned_by_migrator
 SELECT kind, name, owner FROM (
