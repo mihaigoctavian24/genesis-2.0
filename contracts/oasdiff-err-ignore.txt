@@ -1,0 +1,37 @@
+# Breaking changes accepted on purpose; read by the breaking-change check in pr.yml (oasdiff --err-ignore).
+# Each line is "<METHOD> <path> <oasdiff message>". Once merged, main no longer produces these differences,
+# so the entries match nothing; the next pull request that changes the contract clears them.
+#
+# Phase 3 review (SA-C-01): strict JSON number handling. Integers are no longer accepted as strings, so
+# request types narrow from `integer, string` to `integer` and the numeric-string patterns disappear.
+# No client depends on the string form (pre-pilot; the web uses the generated types).
+POST /api/v1/academic-years the `semesters/items/number` request property `type` changed from `integer, string` to `integer`
+GET /api/v1/semesters the `items/number` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters the `items/weekCount` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+POST /api/v1/semesters the `number` request property `type` changed from `integer, string` to `integer`
+POST /api/v1/semesters the `number` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `201`
+POST /api/v1/semesters the `weekCount` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `201`
+GET /api/v1/semesters/{id} the `number` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id} the `weekCount` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PATCH /api/v1/semesters/{id} the `number` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PATCH /api/v1/semesters/{id} the `weekCount` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id}/delivery-periods the `items/firstWeek` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id}/delivery-periods the `items/lastWeek` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id}/delivery-periods the `items/weekMask` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id}/delivery-periods the `items/weeks/items` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PUT /api/v1/semesters/{id}/delivery-periods the `items/weeks/items` request property `type` changed from `integer, string` to `integer`
+PUT /api/v1/semesters/{id}/delivery-periods the `items/firstWeek` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PUT /api/v1/semesters/{id}/delivery-periods the `items/lastWeek` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PUT /api/v1/semesters/{id}/delivery-periods the `items/weekMask` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PUT /api/v1/semesters/{id}/delivery-periods the `items/weeks/items` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id}/phases the `items/phaseNo` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PUT /api/v1/semesters/{id}/phases the `items/phaseNo` request property `type` changed from `integer, string` to `integer`
+PUT /api/v1/semesters/{id}/phases the `items/phaseNo` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/semesters/{id}/weeks the `items/weekNo` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PUT /api/v1/semesters/{id}/weeks the `items/weekNo` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+GET /api/v1/time-grids the `items/tickMinutes` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+POST /api/v1/time-grids the `tickMinutes` request property `type` changed from `integer, string` to `integer`
+POST /api/v1/time-grids the `tickMinutes` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `201`
+GET /api/v1/time-grids/{id} the `tickMinutes` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`
+PATCH /api/v1/time-grids/{id} the `tickMinutes` request property `type` changed from `null, integer, string` to `null, integer`
+PATCH /api/v1/time-grids/{id} the `tickMinutes` response's property pattern `^-?(?:0|[1-9]\d*)$` was removed for the status `200`

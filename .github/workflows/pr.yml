@@ -272,7 +272,9 @@ jobs:
           set -euo pipefail
           if git cat-file -e origin/main:contracts/openapi.json 2>/dev/null; then
             git show origin/main:contracts/openapi.json > "$RUNNER_TEMP/base-openapi.json"
-            oasdiff breaking "$RUNNER_TEMP/base-openapi.json" contracts/openapi.json --fail-on ERR
+            # Deliberate breaking changes are listed, one per line, in contracts/oasdiff-err-ignore.txt.
+            oasdiff breaking "$RUNNER_TEMP/base-openapi.json" contracts/openapi.json --fail-on ERR \
+              --err-ignore contracts/oasdiff-err-ignore.txt
           else
             echo "no base contract - breaking check skipped"
           fi
