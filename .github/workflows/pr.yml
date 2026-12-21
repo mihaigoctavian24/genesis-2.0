@@ -99,6 +99,12 @@ jobs:
       - name: Local auth secrets script test
         run: bash scripts/tests/setup-auth-secrets.test.sh
 
+      - name: Hosted auth configuration script test
+        run: bash scripts/tests/configure-auth.test.sh
+
+      - name: Staging test users script test
+        run: bash scripts/tests/seed-test-users.test.sh
+
   dotnet-test:
     name: dotnet-test
     needs: static
