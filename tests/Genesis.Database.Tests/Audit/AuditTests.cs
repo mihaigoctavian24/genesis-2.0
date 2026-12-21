@@ -167,6 +167,30 @@ public sealed class AuditTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task TC77_a_failed_audit_write_leaves_the_change_uncommittable()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_a_failed_audit_write_leaves_the_change_uncommittable));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        var assignment = new RoleAssignment(sc.User2, "faculty_secretariat", sc.F1, grantedBy: sc.User1);
+
+        // An actor with no app_user row: the entity row is accepted, the audit insert fails on audit_event.actor_id and
+        // EF rolls back only to the savepoint around the audit context, leaving the transaction healthy.
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(Guid.CreateVersion7()), ct: Ct))
+        {
+            await using var db = scope.CreateDbContext<IdentityDbContext>();
+            db.RoleAssignments.Add(assignment);
+            await Assert.ThrowsAnyAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+
+            scope.IsFailed.Should().BeTrue();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => scope.CommitAsync(Ct));
+        }
+
+        (await CountAsync(clone, $"SELECT count(*) FROM genesis.role_assignment WHERE id = '{assignment.Id}'")).Should().Be(0);
+        (await EventsAsync(clone, "role_assignment", assignment.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task TC77_system_context()
     {
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_system_context));

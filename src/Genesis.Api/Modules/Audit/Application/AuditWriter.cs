@@ -35,9 +35,18 @@ internal sealed class AuditWriter : IAuditWriter
             CorrelationId = CorrelationIds.Current(),
         };
 
-        await using var db = scope.CreateDbContext<AuditDbContext>();
-        db.AuditEvents.Add(auditEvent);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await using var db = scope.CreateDbContext<AuditDbContext>();
+            db.AuditEvents.Add(auditEvent);
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            // The change the event records stays in the transaction; it must not commit without its event.
+            scope.MarkFailed();
+            throw;
+        }
     }
 
     // The unit-of-work context kind names the transport of the request; the audit trail names the cause.

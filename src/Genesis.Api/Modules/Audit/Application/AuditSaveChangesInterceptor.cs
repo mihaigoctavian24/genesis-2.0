@@ -14,7 +14,8 @@ namespace Genesis.Api.Modules.Audit.Application;
 /// <summary>
 /// Turns the changes of <see cref="AuditedAttribute"/> entities into audit events on the same connection and
 /// transaction as the change (D-16). One instance serves one unit of work; the events are written after the
-/// entity rows were saved and before the scope commits, so both become durable together or not at all.
+/// entity rows were saved and before the scope commits, so both become durable together or not at all: when an event
+/// cannot be written the scope is marked failed and refuses to commit.
 /// </summary>
 internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAuditWriter writer) : SaveChangesInterceptor
 {
@@ -55,10 +56,20 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
         if (eventData.Context is { } context && _pending.TryGetValue(context, out var entries))
         {
             _pending.Remove(context);
-            foreach (var entry in entries)
+            try
             {
-                await writer.WriteAsync(scope, entry, cancellationToken);
-                entry.Diff?.Dispose();
+                foreach (var entry in entries)
+                {
+                    await writer.WriteAsync(scope, entry, cancellationToken);
+                    entry.Diff?.Dispose();
+                }
+            }
+            catch
+            {
+                // The entity rows are already in the transaction, and EF rolled back only to the savepoint around the
+                // audit insert: committing now would keep the change without its event, so the scope may only roll back.
+                scope.MarkFailed();
+                throw;
             }
         }
 
