@@ -2,8 +2,8 @@ using System.Security.Claims;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Genesis.Api.Tests.Auth;
