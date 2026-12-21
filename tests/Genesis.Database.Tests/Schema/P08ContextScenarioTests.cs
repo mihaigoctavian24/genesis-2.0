@@ -41,6 +41,8 @@ public sealed class P08ContextScenarioTests(ScenarioFixture fixture) : IClassFix
         return (thread, proposal, series, overrideId);
     }
 
+    // The faculty is the source's (commitment_faculty_consistent). The API contexts of this class hold no faculty, so every
+    // commitment written here belongs to a faculty other than the context's.
     private async Task<Guid> CommittedCommitmentAsync(Guid faculty, Guid? proposal = null, Guid? occurrence = null, Guid? booking = null, string status = "confirmed")
     {
         await using var s = await Owner();
@@ -57,7 +59,7 @@ public sealed class P08ContextScenarioTests(ScenarioFixture fixture) : IClassFix
     public async Task ctx_override_id_makes_the_held_row_of_the_targeted_proposal_writable_whatever_its_status(string proposalStatus)
     {
         var (_, proposal, _, overrideId) = await ProposalAndOverrideAsync(proposalStatus);
-        var held = await CommittedCommitmentAsync(Sc.F2, proposal: proposal, status: "held");
+        var held = await CommittedCommitmentAsync(Sc.F1, proposal: proposal, status: "held");
 
         await using var s = await ApiAsync("override", proposal: null, overrideId: overrideId, locked: true);
         (await s.ScalarAsync<Guid>("SELECT ctx_override_id()")).Should().Be(overrideId);
@@ -77,7 +79,7 @@ public sealed class P08ContextScenarioTests(ScenarioFixture fixture) : IClassFix
             await setup.CommitAsync();
         }
 
-        var commitment = await CommittedCommitmentAsync(Sc.F2, occurrence: occurrence);
+        var commitment = await CommittedCommitmentAsync(Sc.F1, occurrence: occurrence);
         await using var s = await ApiAsync("override", overrideId: overrideId, locked: true);
         (await s.ExecAsync(Touch, commitment)).Should().Be(1);
     }
@@ -90,9 +92,9 @@ public sealed class P08ContextScenarioTests(ScenarioFixture fixture) : IClassFix
         {
             booking = Guid.CreateVersion7();
             await setup.ExecAsync(
-                "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by) " +
-                "VALUES ($1, $2, $3, 'event', 'Booked', 'single', '2027-03-22T10:00:00Z', '2027-03-22T12:00:00Z', 'confirmed', $4)",
-                booking, Sc.OpenSemester, Sc.Room2, Sc.User1);
+                "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by, requesting_faculty_id) " +
+                "VALUES ($1, $2, $3, 'event', 'Booked', 'single', '2027-03-22T10:00:00Z', '2027-03-22T12:00:00Z', 'confirmed', $4, $5)",
+                booking, Sc.OpenSemester, Sc.Room2, Sc.User1, Sc.F2);
             await setup.CommitAsync();
         }
 
@@ -106,7 +108,7 @@ public sealed class P08ContextScenarioTests(ScenarioFixture fixture) : IClassFix
     public async Task ctx_override_id_does_not_open_an_unrelated_commitment_of_another_faculty()
     {
         var (_, _, _, overrideId) = await ProposalAndOverrideAsync("valid");
-        var unrelated = await CommittedCommitmentAsync(Sc.F2);
+        var unrelated = await CommittedCommitmentAsync(Sc.F1);
         await using var s = await ApiAsync("override", overrideId: overrideId, locked: true);
         (await s.ExecAsync(Touch, unrelated)).Should().Be(0);
     }
@@ -116,8 +118,8 @@ public sealed class P08ContextScenarioTests(ScenarioFixture fixture) : IClassFix
     {
         var (_, valid, _, _) = await ProposalAndOverrideAsync("valid");
         var (_, accepted, _, _) = await ProposalAndOverrideAsync("accepted");
-        var heldOfValid = await CommittedCommitmentAsync(Sc.F2, proposal: valid, status: "held");
-        var heldOfAccepted = await CommittedCommitmentAsync(Sc.F2, proposal: accepted, status: "held");
+        var heldOfValid = await CommittedCommitmentAsync(Sc.F1, proposal: valid, status: "held");
+        var heldOfAccepted = await CommittedCommitmentAsync(Sc.F1, proposal: accepted, status: "held");
 
         await using (var unaccepted = await ApiAsync("apply_proposal", proposal: valid, locked: true))
         {

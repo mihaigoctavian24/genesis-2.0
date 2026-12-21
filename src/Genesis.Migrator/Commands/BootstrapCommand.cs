@@ -1,3 +1,4 @@
+using Genesis.Migrator.Bootstrap;
 using Genesis.Migrator.Persistence;
 using Npgsql;
 
@@ -39,12 +40,15 @@ internal static class BootstrapCommand
                 continue;
             }
 
+            // Only a SCRAM-SHA-256 verifier computed here reaches the server, never the plaintext: the ALTER ROLE text can
+            // end up in the server log (log_statement, or log_min_error_statement when it fails).
             // Utility statements take no bind parameters: format() quotes the identifier and literal server-side.
+            var verifier = ScramSha256.CreateVerifier(password);
             string statement;
             await using (var build = new NpgsqlCommand("SELECT format('ALTER ROLE %I PASSWORD %L', $1, $2)", connection))
             {
                 build.Parameters.AddWithValue(role);
-                build.Parameters.AddWithValue(password);
+                build.Parameters.AddWithValue(verifier);
                 statement = (string)(await build.ExecuteScalarAsync(ct))!;
             }
 

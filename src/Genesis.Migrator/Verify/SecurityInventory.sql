@@ -18,17 +18,17 @@ JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
 HAVING count(*) <> 62;
 
--- invariant: policy_count_is_83
-SELECT count(*) AS actual, 83 AS expected
+-- invariant: policy_count_is_84
+SELECT count(*) AS actual, 84 AS expected
 FROM pg_policies
 WHERE schemaname = 'genesis'
-HAVING count(*) <> 83;
+HAVING count(*) <> 84;
 
--- invariant: api_all_policy_count_is_56
-SELECT count(*) AS actual, 56 AS expected
+-- invariant: api_all_policy_count_is_55
+SELECT count(*) AS actual, 55 AS expected
 FROM pg_policies
 WHERE schemaname = 'genesis' AND policyname = 'api_all'
-HAVING count(*) <> 56;
+HAVING count(*) <> 55;
 
 -- invariant: application_objects_owned_by_migrator
 SELECT kind, name, owner FROM (
@@ -98,3 +98,59 @@ FROM pg_roles
 WHERE rolname IN ('genesis_migrator', 'genesis_api', 'genesis_worker')
   AND (rolsuper OR rolbypassrls)
 ORDER BY rolname COLLATE "C";
+
+-- invariant: public_has_no_execute_on_genesis_functions
+SELECT function_name FROM (
+  SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS function_name
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f'::"char", p.proowner))) a
+  WHERE n.nspname = 'genesis' AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'
+) f
+ORDER BY function_name COLLATE "C";
+
+-- invariant: security_definer_functions_pin_search_path
+SELECT function_name, config FROM (
+  SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS function_name,
+         COALESCE(array_to_string(p.proconfig, ';'), '') AS config
+  FROM pg_proc p
+  JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'genesis' AND p.prosecdef
+    AND NOT COALESCE(p.proconfig @> ARRAY['search_path=genesis, pg_temp'], false)
+) f
+ORDER BY function_name COLLATE "C";
+
+-- invariant: audit_event_not_writable_by_runtime_roles
+SELECT role, priv FROM (
+  SELECT r.rolname::text AS role, priv
+  FROM pg_roles r
+  CROSS JOIN unnest(ARRAY['UPDATE', 'DELETE', 'TRUNCATE']) AS priv
+  WHERE r.rolname IN ('genesis_api', 'genesis_worker')
+    AND has_table_privilege(r.oid, 'genesis.audit_event'::regclass, priv)
+) g
+ORDER BY role COLLATE "C", priv COLLATE "C";
+
+-- invariant: worker_privileges_are_the_expected_set
+SELECT what FROM (
+  SELECT 'table ' || c.relname || ' ' || a.privilege_type AS what
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r'::"char", c.relowner))) a
+  WHERE n.nspname = 'genesis' AND a.grantee = 'genesis_worker'::regrole
+  UNION ALL
+  SELECT 'column ' || c.relname || '.' || t.attname || ' ' || a.privilege_type
+  FROM pg_attribute t
+  JOIN pg_class c ON c.oid = t.attrelid
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  CROSS JOIN LATERAL aclexplode(t.attacl) a
+  WHERE n.nspname = 'genesis' AND t.attacl IS NOT NULL AND NOT t.attisdropped AND a.grantee = 'genesis_worker'::regrole
+) w
+WHERE what NOT IN (
+  'table generation_run SELECT', 'table generation_snapshot SELECT', 'table timetable SELECT',
+  'table timetable_version SELECT', 'table meeting_series SELECT',
+  'table timetable_version INSERT', 'table placement INSERT', 'table audit_event INSERT',
+  'column generation_run.status UPDATE', 'column generation_run.attempt UPDATE', 'column generation_run.progress UPDATE',
+  'column generation_run.heartbeat_at UPDATE', 'column generation_run.started_at UPDATE',
+  'column generation_run.finished_at UPDATE', 'column generation_run.result_version_id UPDATE',
+  'column generation_run.error UPDATE', 'column generation_run.updated_at UPDATE')
+ORDER BY what COLLATE "C";

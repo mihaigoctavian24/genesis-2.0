@@ -109,6 +109,26 @@ public sealed class BootstrapTests(PostgresFixture fixture) : IAsyncLifetime
         (await ScalarAsync<string>(DatabaseRoles.Api, "SHOW search_path")).Should().StartWith("genesis, extensions");
     }
 
+    [Theory]
+    [InlineData(DatabaseRoles.Api, "1min")]
+    [InlineData(DatabaseRoles.Worker, "1min")]
+    [InlineData(DatabaseRoles.Migrator, "0")]
+    public async Task RuntimeSessionsEndTransactionsLeftIdle(string role, string expected)
+    {
+        // B-WR-01: an abandoned transaction cannot keep the semester lock and a pooled connection forever.
+        (await ScalarAsync<string>(role, "SHOW idle_in_transaction_session_timeout")).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task TheMigratorCannotChangeTheRuntimeRolesSettings()
+    {
+        // Why the timeout lives in bootstrap and not in a migration: role settings need CREATEROLE.
+        await using var connection = await _db.OpenAsync(DatabaseRoles.Migrator);
+        await using var command = new NpgsqlCommand("ALTER ROLE genesis_api SET idle_in_transaction_session_timeout = '5min'", connection);
+        var error = await Assert.ThrowsAsync<PostgresException>(() => command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
+        error.SqlState.Should().Be("42501");
+    }
+
     [Fact]
     public async Task MigrateAppliesTheInitialMigrationOnce()
     {
@@ -122,7 +142,8 @@ public sealed class BootstrapTests(PostgresFixture fixture) : IAsyncLifetime
 
         exit.Should().Be(0, output.ToString());
         output.ToString().Should().Contain("No pending migrations.");
-        (await ScalarAsync<long>(DatabaseRoles.Admin, "SELECT count(*) FROM genesis_meta.\"__EFMigrationsHistory\"")).Should().Be(1);
+        (await ScalarAsync<string>(DatabaseRoles.Admin, "SELECT string_agg(\"MigrationId\", ',' ORDER BY \"MigrationId\") FROM genesis_meta.\"__EFMigrationsHistory\""))
+            .Should().Be("20261222090000_InitialSchema,20261222100000_ReviewHardening");
         (await ScalarAsync<bool>(DatabaseRoles.Admin, "SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NULL")).Should().BeTrue();
     }
 

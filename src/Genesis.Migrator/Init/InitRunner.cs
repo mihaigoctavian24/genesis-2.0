@@ -27,6 +27,7 @@ internal static class InitRunner
         var institution = config.Institution;
 
         var institutionUpdated = false;
+        var differences = 0;
         if (placeholder)
         {
             await UpdateInstitutionAsync(connection, transaction, institution, ct);
@@ -40,6 +41,15 @@ internal static class InitRunner
             await transaction.RollbackAsync(ct);
             output.WriteLine("init refused: the database already holds another institution identity (UC-AD-01 3a). Nothing was changed.");
             return 1;
+        }
+        else
+        {
+            // Same identity: an existing institution is never rewritten, but fields that differ from the file are reported.
+            foreach (var field in current.DifferingFields(institution))
+            {
+                differences++;
+                output.WriteLine($"init: institution.{field} differs from the stored value and was left unchanged.");
+            }
         }
 
         var facultiesCreated = 0;
@@ -61,7 +71,15 @@ internal static class InitRunner
             if (await insert.ExecuteScalarAsync(ct) is Guid created)
             {
                 facultiesCreated++;
-                await AuditAsync(connection, transaction, "faculty", created, "insert", created, new { shortCode = faculty.ShortCode }, ct);
+                await AuditAsync(connection, transaction, "faculty", created, "create", created, new { shortCode = faculty.ShortCode }, ct);
+            }
+            else
+            {
+                foreach (var field in await FacultyDifferencesAsync(connection, transaction, faculty, ct))
+                {
+                    differences++;
+                    output.WriteLine($"init: faculty {faculty.ShortCode} exists with a different {field}; it was left unchanged.");
+                }
             }
         }
 
@@ -71,15 +89,19 @@ internal static class InitRunner
 
         await transaction.CommitAsync(ct);
         output.WriteLine(
-            $"init completed: institution {(institutionUpdated ? "updated" : "unchanged")}, {facultiesCreated} faculties created, {invitations} invitations created.");
+            $"init completed: institution {(institutionUpdated ? "updated" : "unchanged")}, {facultiesCreated} faculties created, {invitations} invitations created"
+            + (differences > 0 ? $", {differences} differences left unchanged." : "."));
         return 0;
     }
 
-    private static async Task<(string Name, string[] AllowedEmailDomains)> ReadInstitutionAsync(
+    private static async Task<StoredInstitution> ReadInstitutionAsync(
         NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(
-            "SELECT name, allowed_email_domains FROM genesis.institution WHERE id = @id FOR UPDATE", connection, transaction);
+            """
+            SELECT name, allowed_email_domains, short_name, logo_url, time_zone, default_language, student_email_domains
+            FROM genesis.institution WHERE id = @id FOR UPDATE
+            """, connection, transaction);
         command.Parameters.AddWithValue("id", Guid.Parse(InstitutionId));
         await using var reader = await command.ExecuteReaderAsync(ct);
         if (!await reader.ReadAsync(ct))
@@ -87,7 +109,84 @@ internal static class InitRunner
             throw new InvalidOperationException("The institution row is missing; run migrate first.");
         }
 
-        return (reader.GetString(0), reader.GetFieldValue<string[]>(1));
+        return new StoredInstitution(
+            reader.GetString(0),
+            reader.GetFieldValue<string[]>(1),
+            reader.GetString(2),
+            await reader.IsDBNullAsync(3, ct) ? null : reader.GetString(3),
+            reader.GetString(4),
+            reader.GetString(5),
+            reader.GetFieldValue<string[]>(6));
+    }
+
+    /// <summary>Names of the fields of an existing faculty that differ from the file; values are not printed.</summary>
+    private static async Task<List<string>> FacultyDifferencesAsync(
+        NpgsqlConnection connection, NpgsqlTransaction transaction, FacultyConfig faculty, CancellationToken ct)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT name, name_en, color FROM genesis.faculty WHERE short_code = @code", connection, transaction);
+        command.Parameters.AddWithValue("code", faculty.ShortCode);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        var fields = new List<string>();
+        if (!await reader.ReadAsync(ct))
+        {
+            return fields;
+        }
+
+        if (!string.Equals(reader.GetString(0), faculty.Name, StringComparison.Ordinal))
+        {
+            fields.Add("name");
+        }
+
+        if (!string.Equals(await reader.IsDBNullAsync(1, ct) ? null : reader.GetString(1), faculty.NameEn, StringComparison.Ordinal))
+        {
+            fields.Add("nameEn");
+        }
+
+        if (!string.Equals(reader.GetString(2), faculty.Color, StringComparison.OrdinalIgnoreCase))
+        {
+            fields.Add("color");
+        }
+
+        return fields;
+    }
+
+    private sealed record StoredInstitution(
+        string Name,
+        string[] AllowedEmailDomains,
+        string ShortName,
+        string? LogoUrl,
+        string TimeZone,
+        string DefaultLanguage,
+        string[] StudentEmailDomains)
+    {
+        public IEnumerable<string> DifferingFields(InstitutionConfig file)
+        {
+            if (!string.Equals(ShortName, file.ShortName, StringComparison.Ordinal))
+            {
+                yield return "shortName";
+            }
+
+            if (!string.Equals(LogoUrl, file.LogoUrl, StringComparison.Ordinal))
+            {
+                yield return "logoUrl";
+            }
+
+            if (!string.Equals(TimeZone, file.TimeZone, StringComparison.Ordinal))
+            {
+                yield return "timeZone";
+            }
+
+            if (!string.Equals(DefaultLanguage, file.DefaultLanguage, StringComparison.Ordinal))
+            {
+                yield return "defaultLanguage";
+            }
+
+            if (!StudentEmailDomains.Order(StringComparer.Ordinal).SequenceEqual(file.StudentEmailDomains.Order(StringComparer.Ordinal), StringComparer.Ordinal))
+            {
+                yield return "studentEmailDomains";
+            }
+        }
     }
 
     private static async Task UpdateInstitutionAsync(
@@ -158,7 +257,7 @@ internal static class InitRunner
         }
 
         // The diff holds the invitation grants only: e-mail addresses are personal data.
-        await AuditAsync(connection, transaction, "user_invitation", created, "insert", null, new { grants = new[] { role } }, ct);
+        await AuditAsync(connection, transaction, "user_invitation", created, "create", null, new { grants = new[] { role } }, ct);
         return 1;
     }
 

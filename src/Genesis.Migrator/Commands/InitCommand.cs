@@ -21,7 +21,7 @@ internal static class InitCommand
         InitConfig config;
         try
         {
-            config = InitConfig.Parse(json);
+            config = InitConfig.Parse(json).Normalized();
         }
         catch (JsonException ex)
         {

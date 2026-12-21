@@ -75,6 +75,10 @@ public sealed class InitScriptTests(PostgresFixture fixture)
             "SELECT count(*) FROM genesis.audit_event WHERE actor_kind = 'system' AND channel = 'system' AND context = 'system_job' AND actor_id IS NULL"))
             .Should().Be(5);
         (await ScalarAsync<long>(database, "SELECT count(*) FROM genesis.audit_event WHERE diff::text LIKE '%@%'")).Should().Be(0);
+
+        // the design's action vocabulary: created rows are 'create', the filled institution row is 'update'
+        (await ScalarAsync<string>(database, "SELECT string_agg(entity || ':' || action, ',' ORDER BY entity, action) FROM genesis.audit_event"))
+            .Should().Be("faculty:create,faculty:create,institution:update,user_invitation:create,user_invitation:create");
     }
 
     [Fact]
@@ -124,6 +128,8 @@ public sealed class InitScriptTests(PostgresFixture fixture)
     [InlineData("admin@universitate.example", "admin@altundeva.example")]
     [InlineData("\"studentEmailDomains\": [\"stud.universitate.example\"]", "\"studentEmailDomains\": [\"stud.universitate.example\", \"altul.example\"]")]
     [InlineData("\"invitationValidDays\": 30", "\"invitationValidDays\": 30, \"extra\": 1")]
+    [InlineData("\"timeZone\": \"GTB Standard Time\"", "\"timeZone\": \"Europe/Bucharest\"")]
+    [InlineData("\"timeZone\": \"Not/AZone\"", "\"timeZone\": \"Europe/Bucharest\"")]
     public async Task An_invalid_file_exits_2_and_writes_nothing(string replacement, string original)
     {
         await using var database = await fixture.CloneAsync(nameof(An_invalid_file_exits_2_and_writes_nothing));
@@ -144,6 +150,102 @@ public sealed class InitScriptTests(PostgresFixture fixture)
         }
 
         (await SnapshotAsync(database)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task Short_codes_are_stored_in_upper_case_so_a_re_run_in_lower_case_creates_no_second_faculty()
+    {
+        await using var database = await fixture.CloneAsync(nameof(Short_codes_are_stored_in_upper_case_so_a_re_run_in_lower_case_creates_no_second_faculty));
+        var lower = WriteVariant(json => json.Replace("\"shortCode\": \"FI\"", "\"shortCode\": \"fi\"", StringComparison.Ordinal));
+        try
+        {
+            (await InitAsync(database, lower)).Exit.Should().Be(0);
+            (await InitAsync(database, ConfigPath("example.json"))).Exit.Should().Be(0);
+            var (exit, output) = await InitAsync(database, lower);
+            exit.Should().Be(0, because: output);
+        }
+        finally
+        {
+            File.Delete(lower);
+        }
+
+        (await ScalarAsync<string>(database, "SELECT string_agg(short_code, ',' ORDER BY short_code) FROM genesis.faculty")).Should().Be("FD,FI");
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+            database, "INSERT INTO genesis.faculty (id, short_code, name, color) VALUES (gen_random_uuid(), 'fx', 'Lower', '#000000')"));
+    }
+
+    [Fact]
+    public async Task A_re_run_reports_the_fields_it_leaves_unchanged()
+    {
+        await using var database = await fixture.CloneAsync(nameof(A_re_run_reports_the_fields_it_leaves_unchanged));
+        (await InitAsync(database, ConfigPath("example.json"))).Exit.Should().Be(0);
+        var before = await SnapshotAsync(database);
+
+        var changed = WriteVariant(json => json
+            .Replace("\"shortName\": \"UEX\"", "\"shortName\": \"UEX2\"", StringComparison.Ordinal)
+            .Replace("Facultatea de Drept", "Facultatea de Științe Juridice", StringComparison.Ordinal));
+        try
+        {
+            var (exit, output) = await InitAsync(database, changed);
+            exit.Should().Be(0, because: output);
+            output.Should().Contain("institution.shortName differs").And.Contain("faculty FD exists with a different name")
+                .And.Contain("2 differences left unchanged");
+        }
+        finally
+        {
+            File.Delete(changed);
+        }
+
+        (await SnapshotAsync(database)).Should().Be(before);
+        (await ScalarAsync<string>(database, "SELECT short_name FROM genesis.institution")).Should().Be("UEX");
+    }
+
+    [Theory]
+    [InlineData("\"firstAdmin\": { \"email\": \"admin@universitate.example\", \"displayName\": \"Administrator Exemplu\" },", "")]
+    [InlineData("\"timeZone\": \"Europe/Bucharest\",", "")]
+    [InlineData("\"faculties\": [", "\"faculties\": [null, ")]
+    [InlineData("\"studentEmailDomains\": [\"stud.universitate.example\"]", "\"studentEmailDomains\": [null]")]
+    public async Task A_structurally_incomplete_file_exits_2_with_a_message_instead_of_crashing(string original, string replacement)
+    {
+        // A-WR-11: a missing required property or a null element used to surface as a NullReferenceException.
+        await using var database = await fixture.CloneAsync(nameof(A_structurally_incomplete_file_exits_2_with_a_message_instead_of_crashing));
+        var before = await SnapshotAsync(database);
+        var file = WriteVariant(json =>
+        {
+            json.Should().Contain(original);
+            return json.Replace(original, replacement, StringComparison.Ordinal);
+        });
+        try
+        {
+            var (exit, output) = await InitAsync(database, file);
+            exit.Should().Be(2, because: output);
+            output.Should().Contain("init: the file is not valid");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        (await SnapshotAsync(database)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task The_optional_logo_and_english_names_may_be_omitted()
+    {
+        await using var database = await fixture.CloneAsync(nameof(The_optional_logo_and_english_names_may_be_omitted));
+        var file = WriteVariant(json => System.Text.RegularExpressions.Regex.Replace(
+            json.Replace("\"logoUrl\": null,", string.Empty, StringComparison.Ordinal), "\"nameEn\": \"[^\"]*\", ", string.Empty));
+        try
+        {
+            var (exit, output) = await InitAsync(database, file);
+            exit.Should().Be(0, because: output);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM genesis.faculty WHERE name_en IS NULL")).Should().Be(2);
     }
 
     [Fact]
