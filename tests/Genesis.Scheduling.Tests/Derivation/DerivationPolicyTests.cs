@@ -22,6 +22,20 @@ public sealed class DerivationPolicyTests
     }
 
     [Fact]
+    public void Biweekly_with_unequal_parities_on_a_contiguous_period_takes_the_first_week_parity()
+    {
+        Domain(Ok(M1, 4, RecurrencePolicy.Biweekly).Single()).Should().Equal(0x55UL);
+        Domain(Ok(WeekMask.Range(2, 8), 4, RecurrencePolicy.Biweekly).Single()).Should().Equal(0xAAUL);
+    }
+
+    [Fact]
+    public void Biweekly_with_unequal_parities_on_a_non_contiguous_period_takes_the_larger_parity()
+    {
+        var s = Ok(WeekMask.FromWeeks([1, 2, 4, 6]), 3, RecurrencePolicy.Biweekly).Should().ContainSingle().Subject;
+        s.MaskDomain.Should().ContainSingle().Which.Weeks().Should().Equal(2, 4, 6);
+    }
+
+    [Fact]
     public void Custom_policy_uses_the_explicit_mask()
     {
         var s = Ok(M1, 2, RecurrencePolicy.Custom, explicitMask: new WeekMask(0x41)).Should().ContainSingle().Subject;
@@ -81,6 +95,18 @@ public sealed class DerivationPolicyTests
     public void Invalid_session_count_is_refused(int n) =>
         SeriesDerivation.Derive(new DerivationRequest(n, Full, RecurrencePolicy.Derived)).Error!.Code
             .Should().Be("derivation.invalid_input");
+
+    [Theory]
+    [InlineData(RecurrencePolicy.Derived, 3)]
+    [InlineData(RecurrencePolicy.Derived, 4)]
+    [InlineData(RecurrencePolicy.Biweekly, 3)]
+    [InlineData(RecurrencePolicy.Weekly, 7)]
+    public void Undefined_parity_choice_is_refused_as_invalid_input(RecurrencePolicy policy, int n)
+    {
+        var r = SeriesDerivation.Derive(new DerivationRequest(n, M1, policy, (ParityChoice)7));
+        r.Error!.Code.Should().Be("derivation.invalid_input");
+        r.Series.Should().BeEmpty();
+    }
 
     [Fact]
     public void Empty_period_is_refused() =>

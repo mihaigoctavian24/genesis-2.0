@@ -17,7 +17,9 @@ public static class DefaultPeriods
     /// <summary>Code of weeks 8..14.</summary>
     public const string SecondModule = "M2";
 
-    private const int FirstModuleLastWeek = 7;
+    /// <summary>Last week of the first module M1.</summary>
+    public const int FirstModuleLastWeek = 7;
+
     private const int SecondModuleLastWeek = 14;
 
     /// <summary>The default periods of a semester with <paramref name="weekCount"/> teaching weeks (1..63).</summary>

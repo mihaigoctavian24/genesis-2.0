@@ -27,8 +27,10 @@ public sealed record RecurrenceBadge(BadgeKind Kind, string? Parity, string? Per
     /// <param name="periodMask">The delivery period mask.</param>
     /// <param name="periodCode">The period code, or null for the full semester.</param>
     /// <param name="meetingsPerWeek">Index of the series within the week for the same group (1, 2, ...).</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="meetingsPerWeek"/> is less than 1.</exception>
     public static RecurrenceBadge Derive(WeekMask mask, WeekMask periodMask, string? periodCode, int meetingsPerWeek)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(meetingsPerWeek, 1);
         var count = mask.Count;
         if (count == 1)
         {

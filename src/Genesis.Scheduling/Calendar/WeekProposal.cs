@@ -5,9 +5,11 @@ using Genesis.Scheduling.Model;
 namespace Genesis.Scheduling.Calendar;
 
 /// <summary>
-/// Proposes the teaching weeks of a semester from its dates and vacations: weeks start on the Monday of the
-/// semester's first ISO week, a week whose Monday to Friday are all vacation is skipped, kept weeks are numbered
-/// 1..N. All work is arithmetic on day numbers and clamped ranges; vacations are never enumerated day by day.
+/// Proposes the teaching weeks of a semester from its dates and vacations: candidate weeks start on the Monday of the
+/// semester's first ISO week, a week is kept only when at least one of its Monday to Friday lies inside
+/// [start, end] and is not vacation, and kept weeks are numbered 1..N. A semester that starts on a weekend therefore
+/// begins with the following week. All work is arithmetic on day numbers and clamped ranges; vacations are never
+/// enumerated day by day.
 /// </summary>
 public static class WeekProposal
 {
@@ -49,7 +51,7 @@ public static class WeekProposal
 
         for (var monday = startDay - IsoOffset(start); monday <= endDay; monday += WeekDays)
         {
-            if (CoveredDays(merged, monday, monday + TeachingDays - 1) == TeachingDays)
+            if (!HasTeachingWeekday(merged, monday, startDay, endDay))
             {
                 continue;
             }
@@ -64,8 +66,16 @@ public static class WeekProposal
         }
 
         return weeks.Count == 0
-            ? WeekProposalResult.InvalidInput("vacations: every week of the semester is vacation")
+            ? WeekProposalResult.InvalidInput("vacations: the semester has no weekday outside the vacations")
             : WeekProposalResult.Ok(weeks.ToImmutable(), noTeaching.ToImmutable());
+    }
+
+    /// <summary>True when a weekday of the week of <paramref name="monday"/> lies inside [startDay, endDay] and is not vacation.</summary>
+    private static bool HasTeachingWeekday((int First, int Last)[] merged, int monday, int startDay, int endDay)
+    {
+        var from = Math.Max(monday, startDay);
+        var to = Math.Min(monday + TeachingDays - 1, endDay);
+        return to >= from && CoveredDays(merged, from, to) < to - from + 1;
     }
 
     private static int IsoOffset(DateOnly date) => ((int)date.DayOfWeek + 6) % WeekDays;

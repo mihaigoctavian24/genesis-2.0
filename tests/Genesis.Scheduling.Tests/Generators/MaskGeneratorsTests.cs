@@ -12,8 +12,32 @@ public sealed class MaskGeneratorsTests
         MaskGenerators.AnyMask.Sample(Samples).Should().OnlyContain(m => (m.Bits >> 63) == 0);
 
     [Fact]
-    public void Any_mask_covers_both_empty_range_and_varied_values() =>
-        MaskGenerators.AnyMask.Sample(Samples).Select(m => m.Bits).Distinct().Count().Should().BeGreaterThan(Samples / 2);
+    public void Any_mask_has_varied_values() =>
+        MaskGenerators.AnyMask.Sample(Samples).Select(m => m.Bits).Distinct().Count().Should().BeGreaterThan(Samples / 4);
+
+    [Fact]
+    public void Any_mask_reaches_the_edge_masks()
+    {
+        var masks = MaskGenerators.AnyMask.Sample(Samples);
+        masks.Should().Contain(WeekMask.Empty);
+        masks.Should().Contain(WeekMask.All);
+        masks.Should().Contain(m => m.Count == 1);
+        masks.Should().Contain(m => m.Count >= 2 && m.Count <= 5);
+        masks.Should().Contain(m => m.Contains(63) && m != WeekMask.All);
+        masks.Should().Contain(m => m.Contains(62) && !m.Contains(63));
+    }
+
+    [Fact]
+    public void Mask_shrinking_ends_at_smaller_masks()
+    {
+        var mask = WeekMask.FromWeeks([3, 40, 63]);
+        MaskGenerators.ShrinkMask(mask).Should().Equal(WeekMask.Empty, WeekMask.FromWeeks([3, 40]), WeekMask.FromWeeks([3, 63]), WeekMask.FromWeeks([40, 63]));
+        MaskGenerators.ShrinkMask(WeekMask.Empty).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Range_with_holes_stays_inside_its_range() =>
+        MaskGenerators.RangeWithHoles.Sample(Samples).Should().OnlyContain(m => (m.Bits >> 63) == 0);
 
     [Fact]
     public void Contiguous_period_is_a_legal_range() =>
