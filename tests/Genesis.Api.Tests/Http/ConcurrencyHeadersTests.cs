@@ -33,11 +33,15 @@ public sealed class ConcurrencyHeadersTests
 
     [Theory]
     [InlineData(null, "Missing")]
-    [InlineData("*", "Mismatch")]
+    [InlineData("*", "Match")]
     [InlineData("W/\"42\"", "Mismatch")]
     [InlineData("\"41\"", "Mismatch")]
     [InlineData("\"42\"", "Match")]
     [InlineData("\"1\", \"42\"", "Match")]
+    [InlineData("42", "Malformed")]
+    [InlineData("\"42", "Malformed")]
+    [InlineData("\"1\", 42", "Malformed")]
+    [InlineData("", "Malformed")]
     public void EvaluateComparesIfMatchWithTheCurrentTag(string? header, string expected) =>
         ConcurrencyHeaders.Evaluate(Request(header).Request, "\"42\"").ToString().Should().Be(expected);
 

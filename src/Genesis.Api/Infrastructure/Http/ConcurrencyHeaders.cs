@@ -11,10 +11,13 @@ internal enum PreconditionOutcome
     /// <summary>The request carries no <c>If-Match</c> (428).</summary>
     Missing,
 
-    /// <summary>The header is weak, <c>*</c> or names another version (412).</summary>
+    /// <summary>The request carries an <c>If-Match</c> that is not a valid entity-tag list, such as an unquoted tag (400).</summary>
+    Malformed,
+
+    /// <summary>Every listed tag is weak or names another version (412).</summary>
     Mismatch,
 
-    /// <summary>One of the listed tags equals the current one.</summary>
+    /// <summary>One of the listed tags equals the current one, or the header is <c>*</c>.</summary>
     Match,
 }
 
@@ -36,21 +39,27 @@ internal static class ConcurrencyHeaders
         return $"\"{Base64Url.EncodeToString(hash)}\"";
     }
 
-    /// <summary>Compares the request's <c>If-Match</c> with <paramref name="currentTag"/>; weak tags and <c>*</c> never match.</summary>
+    /// <summary>
+    /// Compares the request's <c>If-Match</c> with <paramref name="currentTag"/>, the tag of a resource that exists (RFC 9110
+    /// §13.1.1): <c>*</c> matches it, a strong tag matches when equal, and a weak tag never matches (the comparison is
+    /// strong). A header that is present but does not parse as an entity-tag list is <see cref="PreconditionOutcome.Malformed"/>,
+    /// not missing, so a client that sent one learns that its header was wrong.
+    /// </summary>
     public static PreconditionOutcome Evaluate(HttpRequest request, string currentTag)
     {
-        if (!request.Headers.ContainsKey(HeaderNames.IfMatch))
+        ArgumentNullException.ThrowIfNull(request);
+        if (!request.Headers.TryGetValue(HeaderNames.IfMatch, out var values))
         {
             return PreconditionOutcome.Missing;
         }
 
-        var tags = request.GetTypedHeaders().IfMatch;
-        if (tags.Count == 0)
+        if (!EntityTagHeaderValue.TryParseStrictList(values, out var tags) || tags.Count == 0)
         {
-            return PreconditionOutcome.Missing;
+            return PreconditionOutcome.Malformed;
         }
 
-        return tags.Any(tag => tag.Tag.HasValue && !tag.IsWeak && string.Equals(tag.Tag.Value, currentTag, StringComparison.Ordinal))
+        return tags.Any(tag => tag.Equals(EntityTagHeaderValue.Any)
+                               || (!tag.IsWeak && string.Equals(tag.Tag.Value, currentTag, StringComparison.Ordinal)))
             ? PreconditionOutcome.Match
             : PreconditionOutcome.Mismatch;
     }

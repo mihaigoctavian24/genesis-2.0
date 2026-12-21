@@ -177,6 +177,24 @@ public sealed class TC102_SemesterLifecycleTests(PostgresFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task TC_102_b_an_unparseable_if_match_is_400_not_428()
+    {
+        using var response = await CalendarApiCalls.PatchSemesterAsync(_data.AsSg(), _second.Id, new { status = "planning" }, "42", Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.BadRequest, "request.malformed", Ct);
+        (await StatusAsync(_second)).Should().Be("setup");
+    }
+
+    [Fact]
+    public async Task TC_102_b_if_match_star_matches_the_existing_semester()
+    {
+        using var response = await CalendarApiCalls.PatchSemesterAsync(_data.AsSg(), _second.Id, new { status = "planning" }, "*", Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync(Ct));
+        (await StatusAsync(_second)).Should().Be("planning");
+    }
+
+    [Fact]
     public async Task TC_102_b_a_stale_if_match_is_412_and_carries_the_current_etag()
     {
         var stale = await CalendarApiCalls.SemesterETagAsync(_data.AsSg(), _second.Id, Ct);

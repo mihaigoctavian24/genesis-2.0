@@ -6,7 +6,10 @@ namespace Genesis.Api.Modules.Calendar.Application;
 /// <summary>Turns the <c>If-Match</c> comparison of a write into the refusal the API answers with.</summary>
 internal static class Preconditions
 {
-    /// <summary>Null when the request's <c>If-Match</c> names <paramref name="currentTag"/>; otherwise 428 (absent) or 412 (stale) carrying the current tag.</summary>
+    /// <summary>
+    /// Null when the request's <c>If-Match</c> names <paramref name="currentTag"/> or is <c>*</c>; otherwise 428 (absent),
+    /// 400 (not a valid entity-tag list) or 412 (stale), each carrying the current tag.
+    /// </summary>
     public static CalendarFailure? Check(HttpRequest request, string currentTag)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -17,6 +20,11 @@ internal static class Preconditions
                 StatusCodes.Status428PreconditionRequired,
                 ErrorCodes.PreconditionRequired,
                 "This change needs an If-Match header with the current entity tag.",
+                CurrentETag: currentTag),
+            PreconditionOutcome.Malformed => new CalendarFailure(
+                StatusCodes.Status400BadRequest,
+                ErrorCodes.MalformedRequest,
+                "The If-Match header is not a valid list of entity tags; send the quoted tag from the ETag header.",
                 CurrentETag: currentTag),
             _ => new CalendarFailure(
                 StatusCodes.Status412PreconditionFailed,
