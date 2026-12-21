@@ -79,6 +79,8 @@ Secretele de staging stau în două medii GitHub, ambele restrânse la ramura `m
 - `staging`: folosit de job-ul `deploy-staging` din `main.yml`, care rulează automat după fiecare integrare în `main`, fără aprobare. Conține doar ce are nevoie deployul: cheia SSH și amprenta VM-ului, conexiunea `genesis_migrator` pentru `migrate` și `verify` și valorile Supabase pentru testele de fum.
 - `staging-admin`: folosit doar de fluxul manual `db-bootstrap`, cu un recenzent obligatoriu (fiecare rulare așteaptă aprobarea). Conține conexiunea de administrare (`postgres`), cele trei parole de rol, conexiunea `genesis_migrator` pentru `init` și fișierul `init`. Job-ul `deploy-staging` nu poate citi niciodată credențialul de administrare.
 
+Ambele job-uri care ating baza de date folosesc același grup de concurență, `staging-db`, deci un `bootstrap` (de exemplu, o rotație de parole) nu se suprapune cu `migrate`, `verify` sau verificările unui deploy.
+
 ## 5. Valorile de predat pentru planul 13
 
 | Valoare | Ce este |

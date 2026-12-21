@@ -20,16 +20,17 @@ permissions:
   contents: read
   packages: read
 
-concurrency:
-  group: db-bootstrap
-  cancel-in-progress: false
-
 jobs:
   run:
     name: ${{ inputs.step }}
     # The admin credential lives only in the staging-admin environment (main only, required reviewer); the
     # guard keeps a dispatch from any other ref from even asking for it.
     if: github.ref == 'refs/heads/main'
+    # Shared with deploy-staging: a bootstrap (e.g. a password rotation) never overlaps a deploy's migrate,
+    # verify or readiness checks.
+    concurrency:
+      group: staging-db
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging-admin

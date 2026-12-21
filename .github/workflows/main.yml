@@ -278,8 +278,9 @@ jobs:
 
   deploy-staging:
     name: deploy-staging
+    # Shared with db-bootstrap: every job that touches the staging database runs alone.
     concurrency:
-      group: staging-deploy
+      group: staging-db
       cancel-in-progress: false
     needs: images
     # workflow_dispatch can run this workflow on any ref; only main deploys (the staging environment is also
