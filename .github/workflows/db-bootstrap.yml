@@ -81,7 +81,8 @@ jobs:
           for v in GENESIS_DB_CONNECTION GENESIS_MIGRATOR_PASSWORD GENESIS_API_PASSWORD GENESIS_WORKER_PASSWORD; do
             [ -n "${!v}" ] || { echo "::error::${v} is not configured in the staging-admin environment" >&2; exit 1; }
           done
-          docker run --rm -e GENESIS_DB_CONNECTION -e GENESIS_MIGRATOR_PASSWORD -e GENESIS_API_PASSWORD \
+          docker run --rm --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+            -e GENESIS_DB_CONNECTION -e GENESIS_MIGRATOR_PASSWORD -e GENESIS_API_PASSWORD \
             -e GENESIS_WORKER_PASSWORD "$IMAGE" bootstrap
 
       - name: Load the first installation data

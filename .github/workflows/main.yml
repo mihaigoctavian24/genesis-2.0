@@ -369,8 +369,9 @@ jobs:
           set -euo pipefail
           [ -n "$GENESIS_DB_CONNECTION" ] || { echo "::error::STAGING_DB_MIGRATOR_CONNECTION is not set" >&2; exit 1; }
           image="ghcr.io/mihaigoctavian24/genesis-migrator@${MIGRATOR_DIGEST}"
-          docker run --rm -e GENESIS_DB_CONNECTION "$image" migrate
-          docker run --rm -e GENESIS_DB_CONNECTION "$image" verify
+          hardening=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges)
+          docker run --rm "${hardening[@]}" -e GENESIS_DB_CONNECTION "$image" migrate
+          docker run --rm "${hardening[@]}" -e GENESIS_DB_CONNECTION "$image" verify
 
       - name: Log the VM in to GHCR
         env:
