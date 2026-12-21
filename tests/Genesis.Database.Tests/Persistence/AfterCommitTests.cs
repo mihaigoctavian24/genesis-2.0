@@ -57,6 +57,32 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
     }
 
     [Fact]
+    public async Task A_cancelled_request_still_commits_and_runs_its_actions_with_an_uncancelled_token()
+    {
+        await using var dataSource = ApiDataSource();
+        var email = $"after-commit-{Guid.CreateVersion7():N}@ura.example";
+        using var aborted = new CancellationTokenSource();
+        var cancelledInAction = true;
+
+        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(RlsContext.Empty, ct: Ct))
+        {
+            await InsertPendingAsync(scope, Sc.LeafGroup, email);
+            scope.AfterCommit(token =>
+            {
+                cancelledInAction = token.CanBeCanceled;
+                return ValueTask.CompletedTask;
+            });
+
+            // The client disconnects just as the commit starts.
+            await aborted.CancelAsync();
+            await scope.CommitAsync(aborted.Token);
+        }
+
+        cancelledInAction.Should().BeFalse();
+        (await VisibleFromAnotherConnectionAsync(email)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Actions_do_not_run_when_the_scope_is_disposed_without_a_commit()
     {
         await using var dataSource = ApiDataSource();

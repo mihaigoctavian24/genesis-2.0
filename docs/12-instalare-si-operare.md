@@ -299,6 +299,7 @@ API-ul și workerul citesc configurarea standard .NET (fișierul `appsettings.js
 | `ConnectionStrings__Genesis` | api, worker | `Host=…;Port=5432;Username=genesis_api;…` (rolul diferă pe container) | conexiunea aplicației la PostgreSQL | da |
 | `ConnectionStrings__Hangfire` | api, worker | aceeași bază, schema `hangfire` | coada de joburi | da |
 | `Redis__Configuration` | api, worker | `redis:6379,ssl=true,abortConnect=false` (cu parola) | progres, anulare, *backplane* SignalR, cache | da |
+| `Redis__SnapshotSigningKey` | api | 32 de octeți aleatori, în base64, aceiași pe toate instanțele API | semnătura HMAC a instantaneelor apelantului păstrate în Redis; fără ea, fiecare proces semnează cu o cheie aleatorie proprie și instanțele nu își împart *cache*-ul | da |
 | `Auth__Authority`, `Auth__Audience`, `Auth__JwksUrl` | api | emitentul OIDC, `authenticated`, adresa JWKS | validarea JWT | nu |
 | `Cors__AllowedOrigins` | api | originea exactă a aplicației web | CORS limitat la frontend | nu |
 | `Web__BaseUrl` | api | adresa publică a aplicației web (în preproducție, `https://genesis-schedule.app`) | adresa paginii de autentificare din răspunsul invitațiilor | nu |

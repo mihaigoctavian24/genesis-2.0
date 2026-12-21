@@ -20,21 +20,24 @@ internal sealed class CallerSnapshotReader(
 {
     public async ValueTask<CallerSnapshot> ReadAsync(Guid userId, CancellationToken ct)
     {
+        // The version is read before the database, so a change committed after this point makes the write below a no-op.
         var cached = await cache.GetAsync(userId, ct);
-        if (cached is not null)
+        if (cached.Snapshot is { } hit)
         {
-            return cached;
+            return hit;
         }
 
         var snapshot = await LoadAsync(userId, ct);
         if (snapshot.State == CallerState.NotProvisioned && await TryProvisionAsync(userId, ct))
         {
+            // Provisioning invalidated the entry, so the version read above is stale and the fresh snapshot is not cached
+            // by this request; the next one caches it.
             snapshot = await LoadAsync(userId, ct);
         }
 
         if (snapshot.State != CallerState.NotProvisioned)
         {
-            await cache.SetAsync(snapshot, ct);
+            await cache.SetAsync(snapshot, cached.Version, ct);
         }
 
         return snapshot;

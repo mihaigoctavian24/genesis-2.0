@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Security.Cryptography;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.Realtime;
@@ -73,7 +74,7 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
 
         snapshot.State.Should().Be(CallerState.NotProvisioned);
         snapshot.Roles.Should().BeEmpty();
-        (await cache.GetAsync(userId, Ct)).Should().BeNull();
+        (await cache.GetAsync(userId, Ct)).Snapshot.Should().BeNull();
         (await _multiplexer.GetDatabase().KeyExistsAsync(RedisCallerSnapshotCache.Key(userId))).Should().BeFalse();
         await using var connection = await _database.OpenAsync(DatabaseRoles.Migrator);
         await using var command = new NpgsqlCommand("SELECT count(*) FROM genesis.app_user WHERE id = $1", connection);
@@ -167,6 +168,80 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
         }
 
         (await _multiplexer.GetDatabase().KeyExistsAsync(RedisCallerSnapshotCache.Key(user))).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task A_read_that_started_before_a_revocation_cannot_write_the_old_snapshot_back()
+    {
+        var user = await IdentitySeed.UserAsync(_database);
+        await IdentitySeed.RoleAsync(_database, user, AppRoles.Admin);
+        var cache = NewCache();
+
+        // The request misses the cache and loads the roles; the revocation commits before it writes them back.
+        var miss = await cache.GetAsync(user, Ct);
+        var stale = await NewReader(new NoCallerSnapshotCache()).ReadAsync(user, Ct);
+        await using (var scope = await NewUnitOfWork().BeginAsync(RlsContext.Empty with { Kind = "system_job", Channel = "system", ActorKind = "system", ContextRef = user }, Ct))
+        {
+            NewBus(cache).Invalidate(scope, user);
+            await scope.CommitAsync(Ct);
+        }
+
+        await cache.SetAsync(stale, miss.Version, Ct);
+
+        miss.Snapshot.Should().BeNull();
+        (await _multiplexer.GetDatabase().KeyExistsAsync(RedisCallerSnapshotCache.Key(user))).Should().BeFalse();
+        (await cache.GetAsync(user, Ct)).Snapshot.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_snapshot_cached_before_an_invalidation_is_ignored_even_when_its_key_survived()
+    {
+        var user = await IdentitySeed.UserAsync(_database);
+        var cache = NewCache();
+        await NewReader(cache).ReadAsync(user, Ct);
+        var entry = await _multiplexer.GetDatabase().StringGetAsync(RedisCallerSnapshotCache.Key(user));
+
+        // The invalidation moved the version on, but the delete of the entry was lost.
+        await cache.RemoveAsync(user, Ct);
+        await _multiplexer.GetDatabase().StringSetAsync(RedisCallerSnapshotCache.Key(user), entry, TimeSpan.FromSeconds(60));
+
+        (await cache.GetAsync(user, Ct)).Snapshot.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_entry_not_signed_by_the_api_is_a_miss(bool sameKey)
+    {
+        var user = await IdentitySeed.UserAsync(_database);
+        await IdentitySeed.RoleAsync(_database, user, AppRoles.Teacher);
+        var key = RandomNumberGenerator.GetBytes(32);
+        await new RedisCallerSnapshotCache(_multiplexer, NullLogger<RedisCallerSnapshotCache>.Instance, key).SetAsync(
+            new CallerSnapshot(user, CallerState.Active, "x@ura.example", [new ScopedRole(AppRoles.Admin, null, null)], [], null), string.Empty, Ct);
+
+        var reader = new RedisCallerSnapshotCache(_multiplexer, NullLogger<RedisCallerSnapshotCache>.Instance, sameKey ? key : RandomNumberGenerator.GetBytes(32));
+        var read = await reader.GetAsync(user, Ct);
+
+        if (sameKey)
+        {
+            read.Snapshot!.Roles.Should().ContainSingle().Which.Role.Should().Be(AppRoles.Admin);
+        }
+        else
+        {
+            read.Snapshot.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public async Task A_hand_written_entry_without_a_signature_is_a_miss()
+    {
+        var user = await IdentitySeed.UserAsync(_database);
+        await _multiplexer.GetDatabase().StringSetAsync(
+            RedisCallerSnapshotCache.Key(user),
+            $$"""{"userId":"{{user}}","state":"Active","email":"x@ura.example","roles":[{"role":"admin"}],"studentGroupIds":[]}""",
+            TimeSpan.FromSeconds(60));
+
+        (await NewCache().GetAsync(user, Ct)).Snapshot.Should().BeNull();
     }
 
     [Fact]
