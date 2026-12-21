@@ -36,6 +36,11 @@ ALTER ROLE genesis_worker SET search_path = genesis, extensions, public;
 ALTER ROLE genesis_migrator SET timezone = 'UTC';
 ALTER ROLE genesis_api SET timezone = 'UTC';
 ALTER ROLE genesis_worker SET timezone = 'UTC';
+-- A transaction left open by a bug (an undisposed unit of work, a hung await) would keep the semester lock and a pooled
+-- connection forever; the server ends such a session after a minute of idleness inside a transaction.
+-- Set here because changing another role's settings needs CREATEROLE, which genesis_migrator does not hold.
+ALTER ROLE genesis_api SET idle_in_transaction_session_timeout = '60s';
+ALTER ROLE genesis_worker SET idle_in_transaction_session_timeout = '60s';
 
 ALTER DEFAULT PRIVILEGES FOR ROLE genesis_migrator IN SCHEMA hangfire
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO genesis_api, genesis_worker;
