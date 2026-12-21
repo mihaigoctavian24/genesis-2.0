@@ -4,6 +4,7 @@ using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Audit.Public;
+using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Api.Modules.Identity.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -21,6 +22,7 @@ builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
     builder.Services.AddAuditModule();
+    builder.Services.AddBookingsModule();
 }
 
 builder.Services.AddGenesisOpenApi();

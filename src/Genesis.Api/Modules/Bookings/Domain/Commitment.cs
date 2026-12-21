@@ -15,7 +15,7 @@ internal sealed class Commitment
 
     public Guid? GroupId { get; set; }
 
-    public Guid ResourceId { get; private set; }
+    public Guid? ResourceId { get; private set; }
 
     public NpgsqlRange<DateTime> During { get; set; }
 
@@ -29,7 +29,7 @@ internal sealed class Commitment
 
     public Guid? ProposalId { get; set; }
 
-    public Guid SourceId { get; private set; }
+    public Guid? SourceId { get; private set; }
 
     public Guid SemesterId { get; set; }
 

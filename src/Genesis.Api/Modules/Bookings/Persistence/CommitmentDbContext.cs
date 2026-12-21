@@ -1,6 +1,7 @@
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Bookings.Domain;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace Genesis.Api.Modules.Bookings.Persistence;
 
@@ -16,11 +17,11 @@ internal sealed class CommitmentDbContext(DbContextOptions<CommitmentDbContext> 
             entity.ToTable("commitment", ModelConventions.Schema);
             entity.HasKey(x => x.Id);
             entity.Property(x => x.ResourceKind).IsRequired();
-            entity.Property(x => x.ResourceId).ValueGeneratedOnAddOrUpdate().Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
+            entity.Property(x => x.ResourceId).ValueGeneratedOnAddOrUpdate().Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             entity.Property(x => x.During).HasColumnType("tstzrange");
             entity.Property(x => x.Status).IsRequired();
             entity.Property(x => x.SourceKind).IsRequired();
-            entity.Property(x => x.SourceId).ValueGeneratedOnAddOrUpdate().Metadata.SetAfterSaveBehavior(Microsoft.EntityFrameworkCore.Metadata.PropertySaveBehavior.Ignore);
+            entity.Property(x => x.SourceId).ValueGeneratedOnAddOrUpdate().Metadata.SetAfterSaveBehavior(PropertySaveBehavior.Ignore);
             entity.Property(x => x.CreatedAt).ValueGeneratedOnAdd().HasDefaultValueSql("now()");
             entity.Property(x => x.UpdatedAt).ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
         });
