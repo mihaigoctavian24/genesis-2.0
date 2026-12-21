@@ -7,7 +7,7 @@ namespace Genesis.Api.Infrastructure.Persistence;
 
 internal sealed class UnitOfWork(NpgsqlDataSource dataSource, IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories) : IUnitOfWork
 {
-    private const string LockSql = "SELECT pg_advisory_xact_lock(hashtext($1))";
+    private const string LockSql = "SELECT pg_advisory_xact_lock(1195724371, hashtext($1))";
 
     // Transaction-scoped (is_local = true): the settings vanish at commit or rollback, so a pooled connection never carries a context over.
     private const string SetContextSql =

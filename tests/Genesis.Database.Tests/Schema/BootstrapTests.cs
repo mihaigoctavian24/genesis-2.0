@@ -122,7 +122,8 @@ public sealed class BootstrapTests(PostgresFixture fixture) : IAsyncLifetime
 
         exit.Should().Be(0, output.ToString());
         output.ToString().Should().Contain("No pending migrations.");
-        (await ScalarAsync<long>(DatabaseRoles.Admin, "SELECT count(*) FROM genesis_meta.\"__EFMigrationsHistory\"")).Should().Be(1);
+        (await ScalarAsync<string>(DatabaseRoles.Admin, "SELECT string_agg(\"MigrationId\", ',' ORDER BY \"MigrationId\") FROM genesis_meta.\"__EFMigrationsHistory\""))
+            .Should().Be("20261222090000_InitialSchema,20261222100000_ReviewHardening");
         (await ScalarAsync<bool>(DatabaseRoles.Admin, "SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NULL")).Should().BeTrue();
     }
 

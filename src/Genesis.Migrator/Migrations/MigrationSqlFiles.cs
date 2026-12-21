@@ -44,10 +44,20 @@ public static class MigrationSqlFiles
         "0500_reference_data.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/ReviewHardening</c> (migration <c>20261222100000_ReviewHardening</c>).</summary>
+    public const string ReviewHardeningPrefix = "Genesis.Migrator.Migrations.Sql.ReviewHardening.";
+
+    /// <summary>The files of <c>20261222100000_ReviewHardening</c>, in execution order.</summary>
+    public static IReadOnlyList<string> ReviewHardening { get; } =
+    [
+        "0010_semester_lock_two_key.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [InitialPrefix] = Initial,
+            [ReviewHardeningPrefix] = ReviewHardening,
         };
 }

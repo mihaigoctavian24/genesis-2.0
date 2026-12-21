@@ -46,12 +46,46 @@ public sealed class SemesterLockTests(ScenarioFixture fixture) : IClassFixture<S
         var held = await s.ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_locks l
-             WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid() AND l.granted AND l.objsubid = 1
-               AND l.classid = ((hashtext('publish:' || $1::text)::bigint >> 32) & 4294967295)::oid
+             WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid() AND l.granted AND l.mode = 'ExclusiveLock'
+               AND l.objsubid = 2 AND l.classid = $2::oid
                AND l.objid   = (hashtext('publish:' || $1::text)::bigint & 4294967295)::oid
             """,
-            Sc.OpenSemester.ToString());
+            Sc.OpenSemester.ToString(), (long)SqlHelpers.SemesterLockNamespace);
         held.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_shared_lock_on_the_same_keys_is_refused_with_GN001()
+    {
+        // pg_advisory_xact_lock_shared takes the same keys in ShareLock mode, which concurrent writers could all hold (A-WR-01).
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        var room = await Sc.NewRoomAsync(s);
+        await s.ExecAsync(
+            "SELECT pg_advisory_xact_lock_shared($2, hashtext('publish:' || $1::text))",
+            Sc.OpenSemester.ToString(), SqlHelpers.SemesterLockNamespace);
+        await SqlHelpers.ExpectSqlStateAsync(
+            () => Sc.InsertCommitmentAsync(s, "room", room, T(10, 0), T(11, 20)), LockState, "commitment_semester_lock");
+    }
+
+    [Fact]
+    public async Task The_old_single_key_lock_is_refused_with_GN001()
+    {
+        // The bigint form lives in the shared single-key space (objsubid = 1); only the namespaced two-key form counts (B-IN-01).
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        var room = await Sc.NewRoomAsync(s);
+        await s.ExecAsync("SELECT pg_advisory_xact_lock(hashtext('publish:' || $1::text))", Sc.OpenSemester.ToString());
+        await SqlHelpers.ExpectSqlStateAsync(
+            () => Sc.InsertCommitmentAsync(s, "room", room, T(10, 0), T(11, 20)), LockState, "commitment_semester_lock");
+    }
+
+    [Fact]
+    public async Task A_two_key_lock_in_another_namespace_is_refused_with_GN001()
+    {
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        var room = await Sc.NewRoomAsync(s);
+        await s.ExecAsync("SELECT pg_advisory_xact_lock(1, hashtext('publish:' || $1::text))", Sc.OpenSemester.ToString());
+        await SqlHelpers.ExpectSqlStateAsync(
+            () => Sc.InsertCommitmentAsync(s, "room", room, T(10, 0), T(11, 20)), LockState, "commitment_semester_lock");
     }
 
     [Fact]

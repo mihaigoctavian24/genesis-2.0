@@ -20,8 +20,8 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
         "VALUES ($1, 'room', $2, tstzrange($3, $4, '[)'), 'confirmed', 'event', $5, $6, $7)";
 
     private const string HoldsSemesterLock =
-        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted AND objsubid = 1 " +
-        "AND classid = ((hashtext('publish:' || $1::text)::bigint >> 32) & 4294967295)::oid " +
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted AND mode = 'ExclusiveLock' " +
+        "AND objsubid = 2 AND classid = 1195724371::oid " +
         "AND objid = (hashtext('publish:' || $1::text)::bigint & 4294967295)::oid";
 
     private Scenario Sc => fixture.Data;
