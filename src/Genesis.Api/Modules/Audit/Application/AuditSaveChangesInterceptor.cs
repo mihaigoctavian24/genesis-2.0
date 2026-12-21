@@ -147,39 +147,39 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
         return result;
     }
 
-    private static SortedDictionary<string, DiffValue> Diff(EntityEntry entry)
+    // [AuditIgnore] values (personal data) never enter the diff; a change to one is still recorded, as a redacted marker,
+    // so an update that touches only such fields (an e-mail address, for instance) still leaves an event.
+    private static SortedDictionary<string, object> Diff(EntityEntry entry)
     {
         var table = StoreObjectIdentifier.Create(entry.Metadata, StoreObjectType.Table);
-        var diff = new SortedDictionary<string, DiffValue>(StringComparer.Ordinal);
+        var diff = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var property in entry.Properties)
         {
             var metadata = property.Metadata;
-            if (Skipped.Contains(metadata.Name)
-                || metadata.IsPrimaryKey()
-                || metadata.IsConcurrencyToken
-                || metadata.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null)
+            if (Skipped.Contains(metadata.Name) || metadata.IsPrimaryKey() || metadata.IsConcurrencyToken)
             {
                 continue;
             }
 
-            var column = table is { } id ? metadata.GetColumnName(id) : metadata.GetColumnName();
+            var ignored = metadata.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null;
+            var column = (table is { } id ? metadata.GetColumnName(id) : metadata.GetColumnName()) ?? metadata.Name;
             switch (entry.State)
             {
-                case EntityState.Added:
+                case EntityState.Added when !ignored:
                     if (property.CurrentValue is not null)
                     {
-                        diff[column ?? metadata.Name] = new DiffValue(null, property.CurrentValue);
+                        diff[column] = new DiffValue(null, property.CurrentValue);
                     }
 
                     break;
-                case EntityState.Deleted:
-                    diff[column ?? metadata.Name] = new DiffValue(property.OriginalValue, null);
+                case EntityState.Deleted when !ignored:
+                    diff[column] = new DiffValue(property.OriginalValue, null);
                     break;
-                default:
+                case EntityState.Modified:
                     if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue)
                         && !ValueEquals(property.OriginalValue, property.CurrentValue))
                     {
-                        diff[column ?? metadata.Name] = new DiffValue(property.OriginalValue, property.CurrentValue);
+                        diff[column] = ignored ? RedactedChange.Instance : new DiffValue(property.OriginalValue, property.CurrentValue);
                     }
 
                     break;
@@ -202,4 +202,10 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
     }
 
     private sealed record DiffValue(object? Old, object? New);
+
+    /// <summary>Serialized as <c>{"changed": true}</c>: the field changed, its values are not recorded.</summary>
+    private sealed record RedactedChange(bool Changed)
+    {
+        public static RedactedChange Instance { get; } = new(true);
+    }
 }

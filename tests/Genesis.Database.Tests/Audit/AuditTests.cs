@@ -63,6 +63,12 @@ public sealed class AuditTests(PostgresFixture fixture)
         return (long)(await command.ExecuteScalarAsync(Ct))!;
     }
 
+    // A field whose change is recorded without its values: exactly {"changed": true}.
+    private static bool Redacted(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Object
+        && value.EnumerateObject().Select(p => p.Name).SequenceEqual(["changed"])
+        && value.GetProperty("changed").GetBoolean();
+
     private static Guid ToGuid(ActivityTraceId traceId) => Guid.ParseExact(traceId.ToHexString(), "N");
 
     [Fact]
@@ -143,8 +149,38 @@ public sealed class AuditTests(PostgresFixture fixture)
 
         var events = await EventsAsync(clone, "app_user", sc.User2);
         var diff = events.Should().ContainSingle().Subject.Diff!;
-        diff.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["language"]);
-        diff.RootElement.GetRawText().Should().NotContain(NewEmail).And.NotContain(NewName);
+        diff.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["display_name", "email", "language"]);
+        diff.RootElement.GetProperty("language").GetProperty("new").GetString().Should().Be("en");
+        Redacted(diff.RootElement.GetProperty("email")).Should().BeTrue();
+        Redacted(diff.RootElement.GetProperty("display_name")).Should().BeTrue();
+        diff.RootElement.GetRawText().Should().NotContain(NewEmail).And.NotContain(NewName).And.NotContain("@");
+    }
+
+    [Fact]
+    public async Task TC77_a_change_of_personal_data_alone_is_audited_without_its_values()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_a_change_of_personal_data_alone_is_audited_without_its_values));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        const string NewEmail = "only.the.address@example.test";
+        string oldEmail;
+
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
+        {
+            await using var db = scope.CreateDbContext<IdentityDbContext>();
+            var user = await db.AppUsers.SingleAsync(x => x.Id == sc.User2, Ct);
+            oldEmail = user.Email;
+            user.Email = NewEmail;
+            await db.SaveChangesAsync(Ct);
+            await scope.CommitAsync(Ct);
+        }
+
+        var audit = (await EventsAsync(clone, "app_user", sc.User2)).Should().ContainSingle().Subject;
+        audit.Action.Should().Be("update");
+        audit.ActorId.Should().Be(sc.User1);
+        audit.Diff!.RootElement.EnumerateObject().Select(p => p.Name).Should().Equal("email");
+        Redacted(audit.Diff.RootElement.GetProperty("email")).Should().BeTrue();
+        audit.Diff.RootElement.GetRawText().Should().NotContain(NewEmail).And.NotContain(oldEmail);
     }
 
     [Fact]
