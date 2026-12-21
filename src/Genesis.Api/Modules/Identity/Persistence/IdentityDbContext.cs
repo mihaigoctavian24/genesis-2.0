@@ -22,6 +22,12 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     /// <summary>Read-only: student groups with their faculty, until the academic module offers this as a port.</summary>
     public DbSet<StudentGroupRef> StudentGroups => Set<StudentGroupRef>();
 
+    /// <summary>Read-only: faculties, to validate the scope of a role grant.</summary>
+    public DbSet<FacultyRef> Faculties => Set<FacultyRef>();
+
+    /// <summary>Read-only: programs with their faculty, to validate the scope of a role grant.</summary>
+    public DbSet<ProgramRef> Programs => Set<ProgramRef>();
+
     /// <summary>Read-only: the teacher records that are linked to a user, until the availability module offers this as a port.</summary>
     public DbSet<TeacherRef> TeacherRefs => Set<TeacherRef>();
 
@@ -108,6 +114,21 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
         {
             entity.HasNoKey();
             entity.ToSqlQuery("SELECT g.id, p.faculty_id FROM genesis.student_group g JOIN genesis.program p ON p.id = g.program_id");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.FacultyId).HasColumnName("faculty_id");
+        });
+
+        modelBuilder.Entity<FacultyRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT f.id FROM genesis.faculty f");
+            entity.Property(x => x.Id).HasColumnName("id");
+        });
+
+        modelBuilder.Entity<ProgramRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT p.id, p.faculty_id FROM genesis.program p");
             entity.Property(x => x.Id).HasColumnName("id");
             entity.Property(x => x.FacultyId).HasColumnName("faculty_id");
         });

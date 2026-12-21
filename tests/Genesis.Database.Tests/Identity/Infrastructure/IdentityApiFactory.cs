@@ -38,6 +38,9 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
     /// <summary>The sign-up hook secret the host is configured with; set before the first request, null leaves it unset.</summary>
     public string? HookSecret { get; set; }
 
+    /// <summary>The web application's address the host is configured with (<c>Web:BaseUrl</c>); null leaves the default.</summary>
+    public string? WebBaseUrl { get; set; }
+
     /// <summary>Every log line the host wrote, formatted with its structured values and exception text.</summary>
     public LogCapture Logs { get; } = new();
 
@@ -83,6 +86,7 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
                 ["Auth:Audience"] = TestIssuer.DefaultAudience,
                 ["Cors:AllowedOrigins:0"] = "https://web.test",
                 ["Auth:HookSecret"] = HookSecret,
+                ["Web:BaseUrl"] = WebBaseUrl,
             }));
 
 

@@ -22,11 +22,17 @@ public static class ErrorCodes
     /// <summary>The invited address is outside the institution's allowed e-mail domains; used with 422.</summary>
     public const string IdentityInvitationDomainNotAllowed = "identity.invitation.domain_not_allowed";
 
-    /// <summary>The role cannot be assigned through this operation; used with 422.</summary>
+    /// <summary>The caller may not grant, revoke or touch this role or account; used with 403.</summary>
     public const string IdentityUserRoleNotAssignable = "identity.user.role_not_assignable";
 
     /// <summary>The change would leave the system without an active administrator; used with 409.</summary>
     public const string IdentityUserLastAdmin = "identity.user.last_admin";
+
+    /// <summary>The account's status does not allow the requested change (for example reactivating an active account); used with 409.</summary>
+    public const string IdentityUserInvalidTransition = "identity.user.invalid_transition";
+
+    /// <summary>The invitation is no longer pending and cannot be revoked; used with 409.</summary>
+    public const string IdentityInvitationNotPending = "identity.invitation.not_pending";
 
     public const string Unexpected = "platform.unexpected";
 
