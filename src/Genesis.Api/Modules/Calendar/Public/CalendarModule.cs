@@ -22,6 +22,9 @@ public static class CalendarModule
         services.TryAddScoped<SemesterUpdate>();
         services.TryAddScoped<TeachingWeeksUpdate>();
         services.TryAddScoped<SemesterLifecycle>();
+        services.TryAddScoped<DeliveryPeriodsUpdate>();
+        services.TryAddScoped<CalendarExceptions>();
+        services.TryAddScoped<ISemesterCalendar, SemesterCalendar>();
         return services;
     }
 }

@@ -13,6 +13,8 @@ public static class CalendarEndpoints
     {
         v1.MapAcademicYearEndpoints();
         v1.MapSemesterEndpoints();
+        v1.MapDeliveryPeriodEndpoints();
+        v1.MapCalendarExceptionEndpoints();
         return v1;
     }
 }

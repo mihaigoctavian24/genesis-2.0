@@ -75,6 +75,19 @@ public sealed class CalendarTestData : IAsyncDisposable
         return client;
     }
 
+    /// <summary>Inserts a faculty through the owner connection and returns its id.</summary>
+    public async Task<Guid> SeedFacultyAsync()
+    {
+        var suffix = Suffix(Guid.CreateVersion7());
+        var faculty = Guid.CreateVersion7();
+        await using var s = await Session.BeginAsync(Database, DatabaseRoles.Migrator);
+        await s.ExecAsync(
+            "INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, $3, '#778899')",
+            faculty, "F" + suffix[..6].ToUpperInvariant(), "Faculty " + suffix);
+        await s.CommitAsync();
+        return faculty;
+    }
+
     /// <summary>
     /// Inserts a course offering in the semester of <paramref name="periodId"/> (a delivery period) with its own faculty,
     /// program and course, through the owner connection, and returns the offering id.
