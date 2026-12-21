@@ -15,7 +15,7 @@ import { LimeArrow } from "./AuthField";
 import type { Heading, View } from "./AuthViews";
 import { Brand } from "./Brand";
 import { KeyIcon, ShieldCheckIcon, UserPlusIcon } from "./icons";
-import { canMorph, morph, MORPH_NAME } from "./motion";
+import { canMorph, clearMorphed, morph, MORPH_NAME } from "./motion";
 
 const loadViews = () => import("./AuthViews");
 const AuthViews = lazy(loadViews);
@@ -104,6 +104,7 @@ export function AuthWindow({ locale }: AuthWindowProps) {
   function openWindow() {
     const button = opener.current;
     if (!button || !canMorph()) {
+      clearMorphed();
       setOpen(true);
       return;
     }
@@ -124,6 +125,7 @@ export function AuthWindow({ locale }: AuthWindowProps) {
   function close() {
     const button = opener.current;
     if (!button || !canMorph()) {
+      clearMorphed();
       reset();
       return;
     }
