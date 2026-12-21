@@ -596,6 +596,14 @@ endpoints:
     writes: [course_offering, meeting_series, audit_event]
     outcomes: *facultyOwn
 
+  - id: updateOfferingComponent
+    request:
+      route: "PUT /api/v1/offerings/{rel.offering}/components/{rel.component}"
+      body: "{body.componentUpdate}"
+      headers: { If-Match: "*" }
+    writes: [offering_component, meeting_series, audit_event]
+    outcomes: *facultyOwn
+
   - id: generateOfferings
     request:
       route: "POST /api/v1/offerings/generate"

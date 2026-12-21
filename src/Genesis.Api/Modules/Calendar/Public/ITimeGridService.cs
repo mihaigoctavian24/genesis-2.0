@@ -13,4 +13,5 @@ public interface ITimeGridService
 /// <param name="Id">Identifier.</param>
 /// <param name="TickMinutes">Length of one grid tick in minutes.</param>
 /// <param name="SessionMinutes">Minutes of one teaching session on the grid.</param>
-public sealed record TimeGridSummary(Guid Id, int TickMinutes, int SessionMinutes);
+/// <param name="WidestWindowMinutes">Minutes of the widest day window of the grid; 0 when no window can be read.</param>
+public sealed record TimeGridSummary(Guid Id, int TickMinutes, int SessionMinutes, int WidestWindowMinutes = 0);

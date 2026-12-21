@@ -777,6 +777,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offerings/{id}/components/{componentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a component of an offering of a faculty the caller manages (sessions, length, audience level, room types, required features, recurrence policy, custom mask, parity) and derives its series again by ordinal, keeping the placements; answers with the component, the series diff and the warnings. Needs the component's or the collection's If-Match tag. */
+        put: operations["updateOfferingComponent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -961,6 +978,58 @@ export interface components {
             needsPattern: boolean;
             /** @description The sections of the component. */
             sections: components["schemas"]["SectionDto"][];
+        };
+        /** @description The change of a component by its initiating faculty's secretariat; a field left out keeps its value. */
+        ComponentUpdate: {
+            /**
+             * Format: int32
+             * @description Sessions each section attends over the delivery period, 1 to 126.
+             */
+            totalSessions?: null | number;
+            /**
+             * Format: int32
+             * @description Length of one session, a multiple of 5 minutes that fits the widest day window of the program's time grid.
+             */
+            sessionMinutes?: null | number;
+            /** @description One of `year`, `series`, `group`, `subgroup`. */
+            audienceLevel?: null | string;
+            /** @description A non-empty set of room types. */
+            roomTypes?: null | string[];
+            /** @description The room features the sessions need, a JSON object keyed by the room-feature catalog. */
+            requiredFeatures?: unknown;
+            /** @description One of `derived`, `weekly`, `biweekly`, `custom`; the series are derived again from it. */
+            recurrencePolicy?: null | string;
+            /**
+             * Format: int64
+             * @description The weeks of the `custom` policy as a bit set inside the delivery period; required with that policy and ignored otherwise.
+             */
+            customWeekMask?: null | number;
+            /** @description Fixed parity of the biweekly series: `odd`, `even` or `free`; only for the `derived` and `biweekly` policies. */
+            parity?: null | string;
+        };
+        /** @description The component after an update, what the regeneration did to its series, and the warnings of the change. */
+        ComponentUpdateResultDto: {
+            /** @description The component with its sections and series. */
+            component: components["schemas"]["ComponentDto"];
+            /** @description The series that were kept, updated, added or removed. */
+            seriesDiff: components["schemas"]["SeriesDiffDto"];
+            /** @description What the change accepted but a secretariat should check; empty when there is none. */
+            warnings: components["schemas"]["ComponentWarningDto"][];
+        };
+        /** @description Something a secretariat should look at in an accepted component change. */
+        ComponentWarningDto: {
+            /** @description Stable code, for example `academic.component.mask_session_mismatch`. */
+            code: string;
+            /**
+             * Format: int32
+             * @description For a mask warning, the number of weeks of the mask.
+             */
+            maskWeeks: null | number;
+            /**
+             * Format: int32
+             * @description For a mask warning, the number of sessions of the component.
+             */
+            sessions: null | number;
         };
         /** @description Body of `POST /courses`. */
         CourseCreate: {
@@ -2235,6 +2304,17 @@ export interface components {
              */
             endDate?: null | string;
         };
+        /** @description What a regeneration did to the meeting series of a component, matched by ordinal. */
+        SeriesDiffDto: {
+            /** @description Series that already had the derived values. */
+            kept: components["schemas"]["SeriesRefDto"][];
+            /** @description Series whose values changed in place; their identity and placements stay. */
+            updated: components["schemas"]["SeriesRefDto"][];
+            /** @description Series that are new. */
+            added: components["schemas"]["SeriesRefDto"][];
+            /** @description Series that the derivation no longer has and that nothing referred to. */
+            removed: components["schemas"]["SeriesRefDto"][];
+        };
         /** @description One meeting series of a section: a recurring session pattern the timetable engine places as one unit. */
         SeriesDto: {
             /**
@@ -2263,6 +2343,19 @@ export interface components {
              * @description Length of one session.
              */
             durationMinutes: number;
+        };
+        /** @description A series of a section the regeneration touched. */
+        SeriesRefDto: {
+            /**
+             * Format: uuid
+             * @description The section.
+             */
+            sectionId: string;
+            /**
+             * Format: int32
+             * @description The series' ordinal in the section.
+             */
+            ordinal: number;
         };
         /** @description A teaching week of a semester. */
         TeachingWeekDto: {
@@ -7055,6 +7148,105 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    updateOfferingComponent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                componentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComponentUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentUpdateResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -300,7 +300,8 @@ internal sealed class Offerings(
                             && db.Groups.Any(g => g.Id == a.StudentGroupId && db.Programs.Any(p => p.Id == g.ProgramId && visible.Contains(p.FacultyId))))),
                 ct);
 
-    private static async Task<ComponentsView> LoadComponentsAsync(AcademicDbContext db, Guid offeringId, CancellationToken ct)
+    /// <summary>The components of an offering with their sections and series and the entity tag of the collection.</summary>
+    internal static async Task<ComponentsView> LoadComponentsAsync(AcademicDbContext db, Guid offeringId, CancellationToken ct)
     {
         var components = (await db.Components.AsNoTracking().Where(c => c.OfferingId == offeringId).ToListAsync(ct))
             .OrderBy(c => NominalHours.ActivityTypes.ToList().IndexOf(c.ActivityType))

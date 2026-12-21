@@ -81,6 +81,17 @@ internal static class TimeGridJson
         return (null, errors.ToDictionary());
     }
 
+    /// <summary>Minutes of the widest day window; a window that cannot be read counts 0, and 0 is the answer when there is none.</summary>
+    public static int WidestWindowMinutes(IReadOnlyDictionary<string, DayWindowDto>? windows) =>
+        windows?.Values
+            .Where(w => w is not null)
+            .Select(w => TimeOnly.TryParseExact(w.Start, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
+                && TimeOnly.TryParseExact(w.End, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end)
+                    ? (int)(end - start).TotalMinutes
+                    : 0)
+            .DefaultIfEmpty(0)
+            .Max() ?? 0;
+
     /// <summary>The API form of a stored grid row. Throws <see cref="InvalidDataException"/> when the stored JSON is not the expected shape.</summary>
     public static (IReadOnlyDictionary<string, DayWindowDto> DayWindow, IReadOnlyList<string> StartTimes) ToApi(string dayWindowJson, string startTimesJson)
     {

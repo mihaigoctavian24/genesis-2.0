@@ -207,14 +207,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
             return Domain.TimeGrid.DefaultSessionMinutes;
         }
 
-        var widest = windows?.Values
-            .Where(w => w is not null)
-            .Select(w => TimeOnly.TryParseExact(w.Start, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
-                && TimeOnly.TryParseExact(w.End, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end)
-                    ? (int)(end - start).TotalMinutes
-                    : 0)
-            .DefaultIfEmpty(0)
-            .Max() ?? 0;
+        var widest = TimeGridJson.WidestWindowMinutes(windows);
         if (widest > 0 && minutes > widest)
         {
             errors["sessionMinutes"] = [string.Create(CultureInfo.InvariantCulture, $"A session cannot be longer than the widest day window ({widest} minutes).")];

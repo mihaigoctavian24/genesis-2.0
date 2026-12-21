@@ -6219,6 +6219,142 @@
         ]
       }
     },
+    "/api/v1/offerings/{id}/components/{componentId}": {
+      "put": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes a component of an offering of a faculty the caller manages (sessions, length, audience level, room types, required features, recurrence policy, custom mask, parity) and derives its series again by ordinal, keeping the placements; answers with the component, the series diff and the warnings. Needs the component's or the collection's If-Match tag.",
+        "operationId": "updateOfferingComponent",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "componentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComponentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComponentUpdateResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -6766,6 +6902,127 @@
           }
         },
         "description": "One activity of an offering (lecture, seminar, laboratory or project) with its sections and series."
+      },
+      "ComponentUpdate": {
+        "type": "object",
+        "properties": {
+          "totalSessions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Sessions each section attends over the delivery period, 1 to 126.",
+            "format": "int32"
+          },
+          "sessionMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Length of one session, a multiple of 5 minutes that fits the widest day window of the program's time grid.",
+            "format": "int32"
+          },
+          "audienceLevel": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of `year`, `series`, `group`, `subgroup`."
+          },
+          "roomTypes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "A non-empty set of room types."
+          },
+          "requiredFeatures": {
+            "description": "The room features the sessions need, a JSON object keyed by the room-feature catalog."
+          },
+          "recurrencePolicy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One of `derived`, `weekly`, `biweekly`, `custom`; the series are derived again from it."
+          },
+          "customWeekMask": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The weeks of the `custom` policy as a bit set inside the delivery period; required with that policy and ignored otherwise.",
+            "format": "int64"
+          },
+          "parity": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Fixed parity of the biweekly series: `odd`, `even` or `free`; only for the `derived` and `biweekly` policies."
+          }
+        },
+        "description": "The change of a component by its initiating faculty's secretariat; a field left out keeps its value."
+      },
+      "ComponentUpdateResultDto": {
+        "required": [
+          "component",
+          "seriesDiff",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "component": {
+            "description": "The component with its sections and series.",
+            "$ref": "#/components/schemas/ComponentDto"
+          },
+          "seriesDiff": {
+            "description": "The series that were kept, updated, added or removed.",
+            "$ref": "#/components/schemas/SeriesDiffDto"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComponentWarningDto"
+            },
+            "description": "What the change accepted but a secretariat should check; empty when there is none."
+          }
+        },
+        "description": "The component after an update, what the regeneration did to its series, and the warnings of the change."
+      },
+      "ComponentWarningDto": {
+        "required": [
+          "code",
+          "maskWeeks",
+          "sessions"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable code, for example `academic.component.mask_session_mismatch`."
+          },
+          "maskWeeks": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "For a mask warning, the number of weeks of the mask.",
+            "format": "int32"
+          },
+          "sessions": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "For a mask warning, the number of sessions of the component.",
+            "format": "int32"
+          }
+        },
+        "description": "Something a secretariat should look at in an accepted component change."
       },
       "CourseCreate": {
         "required": [
@@ -9395,6 +9652,46 @@
         "additionalProperties": false,
         "description": "Body of `PATCH /semesters/{id}`; a null member is absent and leaves the value unchanged (F-15)."
       },
+      "SeriesDiffDto": {
+        "required": [
+          "kept",
+          "updated",
+          "added",
+          "removed"
+        ],
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRefDto"
+            },
+            "description": "Series that already had the derived values."
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRefDto"
+            },
+            "description": "Series whose values changed in place; their identity and placements stay."
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRefDto"
+            },
+            "description": "Series that are new."
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRefDto"
+            },
+            "description": "Series that the derivation no longer has and that nothing referred to."
+          }
+        },
+        "description": "What a regeneration did to the meeting series of a component, matched by ordinal."
+      },
       "SeriesDto": {
         "required": [
           "id",
@@ -9448,6 +9745,26 @@
           }
         },
         "description": "One meeting series of a section: a recurring session pattern the timetable engine places as one unit."
+      },
+      "SeriesRefDto": {
+        "required": [
+          "sectionId",
+          "ordinal"
+        ],
+        "type": "object",
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "description": "The section.",
+            "format": "uuid"
+          },
+          "ordinal": {
+            "type": "integer",
+            "description": "The series' ordinal in the section.",
+            "format": "int32"
+          }
+        },
+        "description": "A series of a section the regeneration touched."
       },
       "TeachingWeekDto": {
         "required": [

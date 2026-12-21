@@ -17,9 +17,20 @@ internal sealed class TimeGridLookup : ITimeGridService
         ArgumentNullException.ThrowIfNull(scope);
 
         await using var db = scope.CreateDbContext<CalendarDbContext>();
-        return await db.TimeGrids.AsNoTracking()
-            .Where(g => g.Id == id)
-            .Select(g => new TimeGridSummary(g.Id, g.TickMinutes, g.SessionMinutes))
-            .FirstOrDefaultAsync(ct);
+        var grid = await db.TimeGrids.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id, ct);
+        return grid is null ? null : new TimeGridSummary(grid.Id, grid.TickMinutes, grid.SessionMinutes, Widest(grid));
+    }
+
+    // A grid whose stored windows cannot be read has no widest window; the callers then skip the check that needs it.
+    private static int Widest(Domain.TimeGrid grid)
+    {
+        try
+        {
+            return TimeGridJson.WidestWindowMinutes(TimeGridJson.ToApi(grid.DayWindowJson, grid.StartTimesJson).DayWindow);
+        }
+        catch (InvalidDataException)
+        {
+            return 0;
+        }
     }
 }

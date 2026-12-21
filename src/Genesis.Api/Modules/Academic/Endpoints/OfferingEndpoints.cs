@@ -128,6 +128,39 @@ internal static class OfferingEndpoints
             .ProducesNotModified()
             .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound);
 
+        v1.MapPut(
+                "/offerings/{id:guid}/components/{componentId:guid}",
+                async (
+                    Guid id,
+                    Guid componentId,
+                    [FromBody] ComponentUpdate update,
+                    HttpRequest request,
+                    HttpResponse response,
+                    [FromServices] Components components,
+                    CancellationToken ct) =>
+                    (await components.UpdateAsync(id, componentId, update, request, ct)).ToHttpResult(
+                        info =>
+                        {
+                            ConcurrencyHeaders.SetETag(response, info.ETag);
+                            return TypedResults.Ok(info.Result);
+                        },
+                        response))
+            .WithName("updateOfferingComponent")
+            .WithTags(AcademicEndpoints.Tag)
+            .WithSummary("Changes a component of an offering of a faculty the caller manages (sessions, length, audience level, room types, required features, recurrence policy, custom mask, parity) and derives its series again by ordinal, keeping the placements; answers with the component, the series diff and the warnings. Needs the component's or the collection's If-Match tag.")
+            .RequireAuthorization(Policies.AcademicStructureWrite)
+            .WithMetadata(new RequestSizeLimitAttribute(AcademicEndpoints.MaxBodyBytes))
+            .Produces<ComponentUpdateResultDto>(StatusCodes.Status200OK)
+            .ProducesProblems(
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status409Conflict,
+                StatusCodes.Status412PreconditionFailed,
+                StatusCodes.Status422UnprocessableEntity,
+                StatusCodes.Status428PreconditionRequired);
+
         return v1;
     }
 }

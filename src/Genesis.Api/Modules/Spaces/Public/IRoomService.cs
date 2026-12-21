@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Contracts.Spaces;
 
@@ -51,6 +52,13 @@ public interface IRoomService
     /// null when there is none. The bound the offering checks use for the size of a section.
     /// </summary>
     Task<int?> LargestEligibleCapacityAsync(IUnitOfWorkScope scope, IReadOnlyCollection<string> roomTypes, CancellationToken ct);
+
+    /// <summary>
+    /// Validates a set of required room features (a JSON object keyed by the room-feature catalog) in the caller's transaction and
+    /// returns it as canonical JSON ready to store. A key the catalog does not have is 422 <c>spaces.room.unknown_feature</c>; any
+    /// other value that does not fit is 422 <c>validation.failed</c>; the field errors are keyed <c>features.&lt;key&gt;</c>.
+    /// </summary>
+    Task<SpacesResult<string>> ValidateRequiredFeaturesAsync(IUnitOfWorkScope scope, JsonElement features, CancellationToken ct);
 
     /// <summary>Every active room, from the reference cache, in its own read-only unit of work.</summary>
     Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct);

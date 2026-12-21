@@ -201,6 +201,8 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.newGroup" => await NewGroupAsync(Guid.Parse(await ValueAsync("rel.program", context))),
             "rel.course" => await NewCourseAsync(Guid.Parse(await ValueAsync("rel.program", context))),
             "rel.offering" => await NewOfferingAsync(RelatedFaculty(context)),
+            "rel.component" => await NewComponentAsync(Guid.Parse(await ValueAsync("rel.offering", context))),
+            "body.componentUpdate" => """{"roomTypes":["seminar","lecture_room"]}""",
             "body.offering" => await OfferingBodyAsync(RelatedFaculty(context)),
             "body.offeringPatch" => """{"status":"ready"}""",
             "body.offeringGenerate" => $$"""{"semesterId":"{{Scenario.OpenSemester}}","programIds":["{{await ValueAsync("rel.program", context)}}"],"studyYears":[1]}""",
@@ -316,6 +318,18 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             Scenario.OpenSemester,
             faculty,
             Scenario.DeliveryM1);
+        return id.ToString();
+    }
+
+    private async Task<string> NewComponentAsync(Guid offering)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.offering_component (id, offering_id, activity_type, total_sessions, session_minutes, audience_level, room_types) " +
+            "VALUES ($1, $2, 'lecture', 14, 80, 'year', ARRAY['lecture_room'])",
+            id,
+            offering);
         return id.ToString();
     }
 

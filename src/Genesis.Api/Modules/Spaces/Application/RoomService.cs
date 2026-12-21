@@ -354,6 +354,18 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
     }
 
     /// <inheritdoc />
+    public async Task<SpacesResult<string>> ValidateRequiredFeaturesAsync(IUnitOfWorkScope scope, JsonElement features, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<SpacesDbContext>();
+        var validation = RoomFeatureValidator.Validate(features, await CatalogAsync(db, ct), isVirtual: false);
+        return FeatureFailure(validation) is { } failure
+            ? SpacesResult.Failed<string>(failure.Status, failure.Code, failure.Detail, failure.Errors)
+            : SpacesResult.Success(validation.Json);
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct) =>
         [.. (await rows.RoomsAsync(ct)).Where(r => r.Room.IsActive)];
 
