@@ -187,7 +187,7 @@ public sealed class RlsIsolationTests(ScenarioFixture fixture) : IClassFixture<S
             }
         }
 
-        tables.Should().HaveCount(62);
+        tables.Should().HaveCount(63);
         await using var connection = new NpgsqlConnection(fixture.Postgres.SuperuserConnectionString(fixture.Database.Name));
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await using (var setRole = new NpgsqlCommand($"SET ROLE {role}", connection))

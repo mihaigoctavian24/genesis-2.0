@@ -171,6 +171,7 @@ policy|genesis.notification|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_
 policy|genesis.offering_audience|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.offering_component|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.override_approval|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.pending_student_membership|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.placement|placement_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.placement|placement_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.placement|placement_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
@@ -617,6 +618,17 @@ relation-acl|genesis.override_approval|genesis_migrator|SELECT
 relation-acl|genesis.override_approval|genesis_migrator|TRIGGER
 relation-acl|genesis.override_approval|genesis_migrator|TRUNCATE
 relation-acl|genesis.override_approval|genesis_migrator|UPDATE
+relation-acl|genesis.pending_student_membership|genesis_api|DELETE
+relation-acl|genesis.pending_student_membership|genesis_api|INSERT
+relation-acl|genesis.pending_student_membership|genesis_api|SELECT
+relation-acl|genesis.pending_student_membership|genesis_api|UPDATE
+relation-acl|genesis.pending_student_membership|genesis_migrator|DELETE
+relation-acl|genesis.pending_student_membership|genesis_migrator|INSERT
+relation-acl|genesis.pending_student_membership|genesis_migrator|REFERENCES
+relation-acl|genesis.pending_student_membership|genesis_migrator|SELECT
+relation-acl|genesis.pending_student_membership|genesis_migrator|TRIGGER
+relation-acl|genesis.pending_student_membership|genesis_migrator|TRUNCATE
+relation-acl|genesis.pending_student_membership|genesis_migrator|UPDATE
 relation-acl|genesis.placement|genesis_api|DELETE
 relation-acl|genesis.placement|genesis_api|INSERT
 relation-acl|genesis.placement|genesis_api|SELECT
@@ -951,6 +963,7 @@ relation|genesis.notification|kind=r|owner=genesis_migrator|rls=true|force=false
 relation|genesis.offering_audience|kind=r|owner=genesis_migrator|rls=true|force=false
 relation|genesis.offering_component|kind=r|owner=genesis_migrator|rls=true|force=false
 relation|genesis.override_approval|kind=r|owner=genesis_migrator|rls=true|force=false
+relation|genesis.pending_student_membership|kind=r|owner=genesis_migrator|rls=true|force=false
 relation|genesis.placement|kind=r|owner=genesis_migrator|rls=true|force=false
 relation|genesis.planning_phase|kind=r|owner=genesis_migrator|rls=true|force=false
 relation|genesis.program|kind=r|owner=genesis_migrator|rls=true|force=false

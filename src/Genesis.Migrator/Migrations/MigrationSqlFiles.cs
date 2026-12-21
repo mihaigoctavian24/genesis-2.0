@@ -90,6 +90,15 @@ public static class MigrationSqlFiles
         "0020_semester_within_year.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/PendingStudentMembership</c> (migration <c>20261226090000_PendingStudentMembership</c>).</summary>
+    public const string PendingStudentMembershipPrefix = "Genesis.Migrator.Migrations.Sql.PendingStudentMembership.";
+
+    /// <summary>The files of <c>20261226090000_PendingStudentMembership</c>, in execution order.</summary>
+    public static IReadOnlyList<string> PendingStudentMembership { get; } =
+    [
+        "0010_table.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -99,5 +108,6 @@ public static class MigrationSqlFiles
             [CalendarGuardsPrefix] = CalendarGuards,
             [CalendarReviewHardeningPrefix] = CalendarReviewHardening,
             [SemesterDatesGuardPrefix] = SemesterDatesGuard,
+            [PendingStudentMembershipPrefix] = PendingStudentMembership,
         };
 }

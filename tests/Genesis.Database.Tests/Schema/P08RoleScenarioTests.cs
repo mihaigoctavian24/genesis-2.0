@@ -294,7 +294,7 @@ public sealed class P08RoleScenarioTests(ScenarioFixture fixture) : IClassFixtur
 
         var asMigrator = await Dump(DatabaseRoles.Migrator);
         asMigrator.ExitCode.Should().Be(0, asMigrator.Stderr);
-        asMigrator.Stdout.Split('\n').Count(l => l.StartsWith("CREATE TABLE genesis.", StringComparison.Ordinal)).Should().Be(62);
+        asMigrator.Stdout.Split('\n').Count(l => l.StartsWith("CREATE TABLE genesis.", StringComparison.Ordinal)).Should().Be(63);
         asMigrator.Stdout.Should().Contain("COPY genesis.institution");
     }
 
