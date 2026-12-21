@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Genesis.Scheduling.Time;
 
 /// <summary>A half-open interval [Start, End) of minutes of the day, 0 &lt;= Start &lt; End &lt;= 1440.</summary>
@@ -26,8 +28,15 @@ public readonly record struct MinuteInterval
     public int DurationMinutes => End - Start;
 
     /// <summary>Builds the interval that starts at a clock time and lasts the given minutes.</summary>
+    /// <exception cref="ArgumentException"><paramref name="start"/> is not a whole minute.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The interval does not fit within the day.</exception>
     public static MinuteInterval FromClock(TimeOnly start, int durationMinutes)
     {
+        if (start.Ticks % TimeSpan.TicksPerMinute != 0)
+        {
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"{start:HH:mm:ss.FFFFFFF} is not a whole minute."), nameof(start));
+        }
+
         var from = (start.Hour * 60) + start.Minute;
         return new MinuteInterval(from, from + durationMinutes);
     }

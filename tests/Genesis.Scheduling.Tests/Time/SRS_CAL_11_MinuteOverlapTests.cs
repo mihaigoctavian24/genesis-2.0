@@ -51,4 +51,12 @@ public sealed class SRS_CAL_11_MinuteOverlapTests
 
     [Fact]
     public void SRS_CAL_11_a_day_has_288_ticks() => Ticks.FromMinutes(MinuteInterval.MinutesPerDay).Should().Be(288);
+
+    [Fact]
+    public void SRS_CAL_11_a_clock_start_with_seconds_is_refused_instead_of_truncated()
+    {
+        var act = () => MinuteInterval.FromClock(new TimeOnly(10, 0, 30), 60);
+        act.Should().Throw<ArgumentException>().WithMessage("10:00:30 is not a whole minute*");
+        MinuteInterval.FromClock(new TimeOnly(10, 0), 60).Should().Be(new MinuteInterval(600, 660));
+    }
 }

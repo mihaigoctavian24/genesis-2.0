@@ -86,9 +86,8 @@ public readonly record struct WeekMask
         ArgumentOutOfRangeException.ThrowIfLessThan(first, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(last, MaxWeeks);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(first, last);
-        var count = last - first + 1;
-        var run = count == 64 ? ulong.MaxValue : (1UL << count) - 1;
-        return new WeekMask(run << (first - 1));
+        var count = last - first + 1; // at most 63, so the shift below never reaches 64
+        return new WeekMask(((1UL << count) - 1) << (first - 1));
     }
 
     /// <summary>Reads a mask from its database representation; negative values are refused.</summary>
