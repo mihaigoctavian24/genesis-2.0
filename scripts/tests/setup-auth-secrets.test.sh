@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regression test of scripts/local/setup-auth-secrets.sh: runs it in a throwaway copy with a stubbed dotnet and checks
 # that the secret is generated once, kept on a second run, written with mode 600, handed to dotnet without appearing on
-# the command line, and that --check notices a mismatch. Needs bash and openssl only.
+# the command line, and that --check notices a mismatch. Needs bash, jq and openssl only.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -56,5 +56,12 @@ printf 'Parameters:auth-hook-secret = v1,whsec_other\n' > "$work/store/secrets.t
 if run --check >/dev/null 2>&1; then fail "--check passed with different values"; fi
 
 if run --bogus >/dev/null 2>&1; then fail "an unknown option was accepted"; fi
+
+# A quoted value in supabase/.env means the value without its quotes, as the Supabase CLI reads it.
+quoted="v1,whsec_$(openssl rand -base64 24)"
+printf 'OTHER=1\nGENESIS_AUTH_HOOK_SECRET="%s"\n' "$quoted" > "$env_file"
+run >/dev/null
+[ "$(cat "$work/store/secrets.txt")" = "Parameters:auth-hook-secret = $quoted" ] || fail "the quotes reached the user secret"
+run --check >/dev/null || fail "--check reported a mismatch for a quoted value"
 
 echo "setup-auth-secrets: ok"

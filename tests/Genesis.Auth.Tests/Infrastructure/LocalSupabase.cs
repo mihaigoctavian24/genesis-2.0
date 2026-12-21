@@ -50,7 +50,9 @@ public static class LocalSupabase
             throw new InvalidOperationException("GENESIS_AUTH_HOOK_SECRET is empty in supabase/.env: run scripts/local/setup-auth-secrets.sh.");
         }
 
-        return line[prefix.Length..];
+        // As the Supabase CLI reads it: surrounding quotes are not part of the value.
+        var value = line[prefix.Length..].Trim();
+        return value.Length >= 2 && (value[0] == '"' || value[0] == '\'') && value[^1] == value[0] ? value[1..^1] : value;
     }
 
     public static string RepositoryRoot()
