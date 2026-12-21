@@ -13,6 +13,8 @@ internal static class CalendarErrors
     private const string UniqueViolation = "23505";
     private const string CheckViolation = "23514";
     private const string ForeignKeyViolation = "23503";
+    private const string ExclusionViolation = "23P01";
+    private const string SemesterOverlapConstraint = "semester_no_overlap";
     private const string ArchivedConstraint = "semester_archived";
     private const string OfferingPeriodForeignKey = "course_offering_period_fk";
     private const string PeriodInUseConstraint = "delivery_period_in_use";
@@ -61,6 +63,8 @@ internal static class CalendarErrors
                 "teaching_week_monday_uk" => Invalid<T>("Two teaching weeks of the semester cannot start on the same Monday."),
                 _ => null,
             },
+            ExclusionViolation when constraint == SemesterOverlapConstraint =>
+                Conflict<T>(ErrorCodes.CalendarSemesterOverlaps, "The semester overlaps another semester of the same academic year."),
             CheckViolation when constraint == ArchivedConstraint =>
                 Conflict<T>(ErrorCodes.CalendarSemesterArchived, "The semester is archived and no longer accepts changes."),
             CheckViolation when constraint == PeriodInUseConstraint =>

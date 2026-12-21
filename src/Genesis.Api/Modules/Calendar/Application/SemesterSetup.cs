@@ -4,6 +4,7 @@ using Genesis.Api.Modules.Calendar.Domain;
 using Genesis.Api.Modules.Calendar.Persistence;
 using Genesis.Contracts.Calendar;
 using Genesis.Scheduling.Calendar;
+using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Calendar.Application;
 
@@ -110,6 +111,31 @@ internal static class SemesterSetup
             _ => Invalid(new Dictionary<string, string[]> { [path + "vacations"] = [proposal.Message ?? "The vacations leave no teaching week."] }),
         };
     }
+
+    /// <summary>Whether two semesters share a day; both first and last days belong to a semester.</summary>
+    public static bool Overlaps(DateOnly start, DateOnly end, DateOnly otherStart, DateOnly otherEnd) =>
+        start <= otherEnd && otherStart <= end;
+
+    /// <summary>
+    /// The number of a semester of the year, other than <paramref name="exceptId"/>, whose dates overlap
+    /// <paramref name="start"/>..<paramref name="end"/>, or null. Semesters with the same number are skipped: that clash is
+    /// <c>calendar.semester.already_exists</c>, reported by the database's unique key. The exclusion constraint
+    /// <c>semester_no_overlap</c> enforces the same rule against concurrent writers.
+    /// </summary>
+    public static async Task<short?> FindOverlapAsync(
+        CalendarDbContext db, Guid academicYearId, Guid? exceptId, short number, DateOnly start, DateOnly end, CancellationToken ct) =>
+        await db.Semesters.AsNoTracking()
+            .Where(s => s.AcademicYearId == academicYearId && s.Id != exceptId && s.Number != number && s.StartDate <= end && start <= s.EndDate)
+            .OrderBy(s => s.Number)
+            .Select(s => (short?)s.Number)
+            .FirstOrDefaultAsync(ct);
+
+    /// <summary>The refusal of a semester whose dates overlap semester <paramref name="otherNumber"/> of its year (409).</summary>
+    public static CalendarResult<T> Overlap<T>(int otherNumber) =>
+        CalendarResult<T>.Failed(
+            StatusCodes.Status409Conflict,
+            ErrorCodes.CalendarSemesterOverlaps,
+            string.Create(CultureInfo.InvariantCulture, $"The semester overlaps semester {otherNumber} of the same academic year; semesters of a year cannot share a day."));
 
     /// <summary>Adds the semester row, in <c>setup</c>; the caller saves before adding its children.</summary>
     public static Semester AddSemester(CalendarDbContext db, Guid academicYearId, SemesterPlan plan, Guid? actor)

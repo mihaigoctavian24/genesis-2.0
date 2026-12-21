@@ -42,6 +42,11 @@ internal sealed class SemesterService(IUnitOfWork unitOfWork, ICallerContext cal
         }
 
         var plan = planned.Value;
+        if (await SemesterSetup.FindOverlapAsync(db, year.Id, null, (short)plan.Number, plan.StartDate, plan.EndDate, ct) is { } other)
+        {
+            return SemesterSetup.Overlap<SemesterDto>(other);
+        }
+
         try
         {
             var semester = SemesterSetup.AddSemester(db, year.Id, plan, context.UserId);

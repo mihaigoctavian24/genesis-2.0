@@ -27,7 +27,8 @@ internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerCont
 
     /// <summary>
     /// Applies the patch under the semester lock. Order of refusals: lock wait (409 busy), unknown or invisible (404), archived
-    /// (409), missing or stale <c>If-Match</c> (428, 412), then the patch itself (422, 409 invalid transition).
+    /// (409), missing or stale <c>If-Match</c> (428, 412), then the patch itself (422, 409 invalid transition, 409 dates
+    /// overlapping another semester of the year).
     /// </summary>
     public async Task<CalendarResult<UpdatedSemester>> PatchAsync(Guid id, SemesterPatch patch, HttpRequest request, CancellationToken ct)
     {
@@ -110,6 +111,11 @@ internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerCont
                 ErrorCodes.ValidationFailed,
                 "The semester change is not valid.",
                 errors);
+        }
+
+        if (datesChanged && await SemesterSetup.FindOverlapAsync(db, semester.AcademicYearId, semester.Id, semester.Number, start, end, ct) is { } other)
+        {
+            return SemesterSetup.Overlap<bool>(other);
         }
 
         if (patch.Status is { } requested && requested == SemesterStatus.Planning && semester.Status == SemesterStatus.Setup)

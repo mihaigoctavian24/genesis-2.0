@@ -80,6 +80,16 @@ public static class MigrationSqlFiles
         "0010_delivery_period_in_use_guard.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/SemesterDatesGuard</c> (migration <c>20261225090000_SemesterDatesGuard</c>).</summary>
+    public const string SemesterDatesGuardPrefix = "Genesis.Migrator.Migrations.Sql.SemesterDatesGuard.";
+
+    /// <summary>The files of <c>20261225090000_SemesterDatesGuard</c>, in execution order.</summary>
+    public static IReadOnlyList<string> SemesterDatesGuard { get; } =
+    [
+        "0010_semester_no_overlap.sql",
+        "0020_semester_within_year.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -88,5 +98,6 @@ public static class MigrationSqlFiles
             [ReviewHardeningPrefix] = ReviewHardening,
             [CalendarGuardsPrefix] = CalendarGuards,
             [CalendarReviewHardeningPrefix] = CalendarReviewHardening,
+            [SemesterDatesGuardPrefix] = SemesterDatesGuard,
         };
 }

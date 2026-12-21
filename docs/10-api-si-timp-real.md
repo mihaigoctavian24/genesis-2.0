@@ -247,6 +247,7 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 **Calendarul** are câteva reguli care nu se văd din formele cererilor.
 
 - `POST /academic-years` creează anul și semestrele lui într-o singură tranzacție (`{ label, startDate, endDate, copyFrom?, semesters[] }`, cu vacanțele fiecărui semestru): sistemul propune săptămânile didactice din luni în luni, omite o săptămână doar când toate zilele de luni până vineri sunt în vacanță și transformă zilele de vacanță din săptămânile parțiale în zile fără cursuri. `Location` arată spre `/semesters?academicYear={id}`. Datele sunt cuprinse între anii 1900 și 2200, iar un membru necunoscut în corp dă `400`.
+- Un semestru stă în interiorul anului său (altfel `422 validation.failed`), iar două semestre ale aceluiași an nu au nicio zi comună: crearea anului cu semestre care se suprapun, crearea unui semestru peste altul și mutarea datelor unui semestru peste altul dau `409 calendar.semester.overlaps`, fără nicio scriere. Același număr de semestru de două ori rămâne `409 calendar.semester.already_exists`. Ambele reguli sunt păzite și în baza de date, pentru scrierile concurente.
 - Un semestru are cel mult 63 de săptămâni (`422 calendar.semester.too_many_weeks`); perioadele implicite `FULL`, `M1` și `M2` (aceasta din urmă de la 8 săptămâni) se generează la creare, iar `FULL` nu se editează și nu apare în corpul `PUT …/delivery-periods`.
 - Un semestru nou are starea `setup` și nu e vizibil celor fără rol. `PATCH` poate doar să-l deschidă pentru planificare (`planning`); trecerea în `teaching` se face singură, la data de început, după ora instituției. Repetarea stării curente nu face nimic.
 - Structura (săptămânile didactice și perioadele de predare) se blochează când o facultate a publicat (`409 calendar.semester.has_published_timetables`); zilele libere, datele semestrului și fazele rămân editabile. O perioadă folosită de o ofertă nu se șterge și nu pierde săptămâni (`409 calendar.delivery_period.in_use`); mărirea ei e permisă. Regula e păzită și în baza de date, ca o ofertă adăugată concurent să nu scape verificării. Un `PUT …/weeks` care ar lăsa o zi liberă în afara oricărei săptămâni didactice e refuzat cu `422 calendar.week_outside_semester`, iar corpul numește zilele libere afectate.
@@ -833,6 +834,7 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `calendar.semester.too_many_weeks` | 422 | semestrul ar avea mai mult de 63 de săptămâni didactice |
 | `calendar.semester.invalid_transition` | 409 | trecere de stare nepermisă a semestrului |
 | `calendar.semester.already_exists` | 409 | anul are deja un semestru cu acest număr |
+| `calendar.semester.overlaps` | 409 | datele semestrului se suprapun cu ale altui semestru din același an |
 | `calendar.semester_busy` | 409 | semestrul e modificat de altă cerere; operația se poate relua |
 | `calendar.academic_year.label_taken` | 409 | eticheta anului academic există deja |
 | `calendar.delivery_period.in_use` | 409 | perioada de predare e folosită de o ofertă |

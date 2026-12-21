@@ -26,6 +26,8 @@ public sealed class CalendarErrorsTests(PostgresFixture fixture) : IAsyncLifetim
     [InlineData("23505", "calendar_exception_day_uk", 409, "calendar.exception.already_exists")]
     [InlineData("23505", "delivery_period_code_uk", 422, "validation.failed")]
     [InlineData("23505", "teaching_week_monday_uk", 422, "validation.failed")]
+    [InlineData("23P01", "semester_no_overlap", 409, "calendar.semester.overlaps")]
+    [InlineData("23514", "semester_within_year", 422, "validation.failed")]
     [InlineData("23514", "semester_archived", 409, "calendar.semester_archived")]
     [InlineData("23514", "delivery_period_in_use", 409, "calendar.delivery_period.in_use")]
     [InlineData("23514", "delivery_period_mask_ck", 422, "validation.failed")]
@@ -48,6 +50,7 @@ public sealed class CalendarErrorsTests(PostgresFixture fixture) : IAsyncLifetim
     [Theory]
     [InlineData("23505", "app_user_email_uk")]
     [InlineData("23514", "commitment_window_ck")]
+    [InlineData("23P01", "commitment_no_overlap")]
     [InlineData("42501", null)]
     [InlineData("XX000", null)]
     public void SRS_CAL_02_other_database_errors_stay_unexpected(string sqlState, string? constraint) =>

@@ -73,6 +73,9 @@ public static class ErrorCodes
     /// <summary>The semester already exists for the academic year and number; used with 409.</summary>
     public const string CalendarSemesterAlreadyExists = "calendar.semester.already_exists";
 
+    /// <summary>The semester's dates overlap another semester of the same academic year; used with 409.</summary>
+    public const string CalendarSemesterOverlaps = "calendar.semester.overlaps";
+
     /// <summary>The semester lock was not granted in time; used with 409, the whole operation may be retried.</summary>
     public const string CalendarSemesterBusy = "calendar.semester_busy";
 
