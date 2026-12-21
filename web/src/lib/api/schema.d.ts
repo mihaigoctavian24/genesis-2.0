@@ -21,10 +21,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/academic-years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the academic years, newest first. */
+        get: operations["listAcademicYears"];
+        put?: never;
+        /** Creates an academic year, optionally with its semesters. */
+        post: operations["createAcademicYear"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semesters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the semesters the caller may see, optionally of one academic year or status. */
+        get: operations["listSemesters"];
+        put?: never;
+        /** Creates a semester with its proposed teaching weeks and default periods. */
+        post: operations["createSemester"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semesters/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns a semester with its entity tag. */
+        get: operations["getSemester"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semesters/{id}/weeks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the teaching weeks of a semester with their parity. */
+        get: operations["listTeachingWeeks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Body of `POST /academic-years`. Copying a structure exists only here, as Guid? AcademicYearCreate.CopyFrom (D-17). */
+        AcademicYearCreate: {
+            /** @description Year label, `YYYY-YYYY`. */
+            label: string;
+            /**
+             * Format: date
+             * @description First day of the year.
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day of the year.
+             */
+            endDate: string;
+            /**
+             * Format: uuid
+             * @description Year whose semester structure is copied, or null.
+             */
+            copyFrom: null | string;
+            /** @description Semesters to create with the year, or null. */
+            semesters: null | components["schemas"]["SemesterCreateItem"][];
+        };
+        /** @description An academic year (P09 §3.1). */
+        AcademicYearDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description Canonical label, `YYYY-YYYY` with an ASCII hyphen. */
+            label: string;
+            /**
+             * Format: date
+             * @description First day of the year.
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day of the year.
+             */
+            endDate: string;
+        };
+        /** @description An inclusive range of dates. */
+        DateRangeDto: {
+            /**
+             * Format: date
+             * @description First day.
+             */
+            first: string;
+            /**
+             * Format: date
+             * @description Last day.
+             */
+            last: string;
+        };
         /**
          * @description The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's
          *     domain `code` and the `traceId` that correlates the response with logs and traces.
@@ -49,6 +174,104 @@ export interface components {
         MeDto: {
             /** Format: uuid */
             id: string;
+        };
+        /**
+         * @description Body of `POST /semesters`. There is no copy member: copying exists only as `copyFrom` on
+         *     `POST /academic-years` (D-17). The status is always `setup` on creation.
+         */
+        SemesterCreate: {
+            /**
+             * Format: uuid
+             * @description Owning academic year.
+             */
+            academicYearId: string;
+            /**
+             * Format: int32
+             * @description Semester number within the year.
+             */
+            number: number | string;
+            /**
+             * Format: date
+             * @description First day.
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day.
+             */
+            endDate: string;
+            /** @description Date ranges without teaching. */
+            vacations: components["schemas"]["DateRangeDto"][];
+        };
+        /** @description A semester created together with its academic year. */
+        SemesterCreateItem: {
+            /**
+             * Format: int32
+             * @description Semester number within the year (1 or 2).
+             */
+            number: number | string;
+            /**
+             * Format: date
+             * @description First day of the semester.
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day of the semester.
+             */
+            endDate: string;
+            /** @description Date ranges without teaching. */
+            vacations: components["schemas"]["DateRangeDto"][];
+        };
+        /** @description A semester (P09 §3.1). */
+        SemesterDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Owning academic year.
+             */
+            academicYearId: string;
+            /**
+             * Format: int32
+             * @description Semester number within the year.
+             */
+            number: number | string;
+            /**
+             * Format: date
+             * @description First day.
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day.
+             */
+            endDate: string;
+            /** @description One of `setup`, `planning`, `teaching`, `archived`. */
+            status: string;
+            /**
+             * Format: int32
+             * @description Number of teaching weeks.
+             */
+            weekCount: number | string;
+        };
+        /** @description A teaching week of a semester. */
+        TeachingWeekDto: {
+            /**
+             * Format: int32
+             * @description Week number, from 1.
+             */
+            weekNo: number | string;
+            /**
+             * Format: date
+             * @description Monday of the week.
+             */
+            monday: string;
+            /** @description Either `odd` or `even`. */
+            parity: string;
         };
     };
     responses: never;
@@ -79,6 +302,294 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listAcademicYears: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicYearDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createAcademicYear: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcademicYearCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademicYearDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listSemesters: {
+        parameters: {
+            query?: {
+                academicYear?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createSemester: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SemesterCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getSemester: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listTeachingWeeks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeachingWeekDto"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

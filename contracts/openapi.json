@@ -40,10 +40,498 @@
           }
         ]
       }
+    },
+    "/api/v1/academic-years": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Lists the academic years, newest first.",
+        "operationId": "listAcademicYears",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AcademicYearDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Creates an academic year, optionally with its semesters.",
+        "operationId": "createAcademicYear",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcademicYearCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcademicYearDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/semesters": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Lists the semesters the caller may see, optionally of one academic year or status.",
+        "operationId": "listSemesters",
+        "parameters": [
+          {
+            "name": "academicYear",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SemesterDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Creates a semester with its proposed teaching weeks and default periods.",
+        "operationId": "createSemester",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SemesterCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemesterDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/semesters/{id}": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Returns a semester with its entity tag.",
+        "operationId": "getSemester",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemesterDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/semesters/{id}/weeks": {
+      "get": {
+        "tags": [
+          "Calendar"
+        ],
+        "summary": "Lists the teaching weeks of a semester with their parity.",
+        "operationId": "listTeachingWeeks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeachingWeekDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AcademicYearCreate": {
+        "required": [
+          "label",
+          "startDate",
+          "endDate",
+          "copyFrom",
+          "semesters"
+        ],
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Year label, `YYYY-YYYY`."
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First day of the year.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last day of the year.",
+            "format": "date"
+          },
+          "copyFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Year whose semester structure is copied, or null.",
+            "format": "uuid"
+          },
+          "semesters": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SemesterCreateItem"
+            },
+            "description": "Semesters to create with the year, or null."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /academic-years`. Copying a structure exists only here, as Guid? AcademicYearCreate.CopyFrom (D-17)."
+      },
+      "AcademicYearDto": {
+        "required": [
+          "id",
+          "label",
+          "startDate",
+          "endDate"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Canonical label, `YYYY-YYYY` with an ASCII hyphen."
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First day of the year.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last day of the year.",
+            "format": "date"
+          }
+        },
+        "description": "An academic year (P09 §3.1)."
+      },
+      "DateRangeDto": {
+        "required": [
+          "first",
+          "last"
+        ],
+        "type": "object",
+        "properties": {
+          "first": {
+            "type": "string",
+            "description": "First day.",
+            "format": "date"
+          },
+          "last": {
+            "type": "string",
+            "description": "Last day.",
+            "format": "date"
+          }
+        },
+        "additionalProperties": false,
+        "description": "An inclusive range of dates."
+      },
       "GenesisProblem": {
         "required": [
           "code",
@@ -118,6 +606,176 @@
           }
         },
         "description": "The authenticated caller, as identified by the `sub` claim of the access token."
+      },
+      "SemesterCreate": {
+        "required": [
+          "academicYearId",
+          "number",
+          "startDate",
+          "endDate",
+          "vacations"
+        ],
+        "type": "object",
+        "properties": {
+          "academicYearId": {
+            "type": "string",
+            "description": "Owning academic year.",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Semester number within the year.",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First day.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last day.",
+            "format": "date"
+          },
+          "vacations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DateRangeDto"
+            },
+            "description": "Date ranges without teaching."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /semesters`. There is no copy member: copying exists only as `copyFrom` on\n`POST /academic-years` (D-17). The status is always `setup` on creation."
+      },
+      "SemesterCreateItem": {
+        "required": [
+          "number",
+          "startDate",
+          "endDate",
+          "vacations"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Semester number within the year (1 or 2).",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First day of the semester.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last day of the semester.",
+            "format": "date"
+          },
+          "vacations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DateRangeDto"
+            },
+            "description": "Date ranges without teaching."
+          }
+        },
+        "additionalProperties": false,
+        "description": "A semester created together with its academic year."
+      },
+      "SemesterDto": {
+        "required": [
+          "id",
+          "academicYearId",
+          "number",
+          "startDate",
+          "endDate",
+          "status",
+          "weekCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "academicYearId": {
+            "type": "string",
+            "description": "Owning academic year.",
+            "format": "uuid"
+          },
+          "number": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Semester number within the year.",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First day.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last day.",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `setup`, `planning`, `teaching`, `archived`."
+          },
+          "weekCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Number of teaching weeks.",
+            "format": "int32"
+          }
+        },
+        "description": "A semester (P09 §3.1)."
+      },
+      "TeachingWeekDto": {
+        "required": [
+          "weekNo",
+          "monday",
+          "parity"
+        ],
+        "type": "object",
+        "properties": {
+          "weekNo": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Week number, from 1.",
+            "format": "int32"
+          },
+          "monday": {
+            "type": "string",
+            "description": "Monday of the week.",
+            "format": "date"
+          },
+          "parity": {
+            "type": "string",
+            "description": "Either `odd` or `even`."
+          }
+        },
+        "description": "A teaching week of a semester."
       }
     },
     "securitySchemes": {
@@ -129,6 +787,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Calendar"
+    },
     {
       "name": "Identity"
     }
