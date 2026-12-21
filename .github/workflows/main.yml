@@ -324,8 +324,8 @@ jobs:
       - name: Sync deploy bundle
         run: |
           set -euo pipefail
-          # No --delete: the VM keeps its own .env.staging, .env.db and .env.images.
-          rsync -az --exclude '.env.staging' --exclude '.env.db' --exclude '.env.images' \
+          # No --delete: the VM keeps its own .env.staging, .env.db, .env.auth and .env.images.
+          rsync -az --exclude '.env.staging' --exclude '.env.db' --exclude '.env.auth' --exclude '.env.images' \
             -e "ssh -F $SSH_CONFIG" deploy/ "staging:/opt/genesis/deploy/"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -380,6 +380,20 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | ssh -F "$SSH_CONFIG" staging "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+
+      # The hook secret goes over SSH stdin into a file only the deploy user can read, never into an argument. Without the
+      # secret the API still starts and the hook answers 503.
+      - name: Write the auth hook secret on the VM
+        env:
+          SECRET: ${{ secrets.STAGING_AUTH_HOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SECRET" ]; then
+            echo "::notice::STAGING_AUTH_HOOK_SECRET is not set; the before-user-created hook answers 503 until it is"
+            exit 0
+          fi
+          printf 'AUTH_HOOK_SECRET=%s\n' "$SECRET" \
+            | ssh -F "$SSH_CONFIG" staging 'umask 077; cat > /opt/genesis/deploy/compose/.env.auth; chmod 600 /opt/genesis/deploy/compose/.env.auth'
 
       # deploy.sh refuses to point api or worker at the database unless the migrate step above was enabled.
       - name: Deploy by digest
@@ -446,6 +460,22 @@ jobs:
           grep -qi '^content-type: application/problem+json' <<<"$headers" \
             || { echo "expected application/problem+json" >&2; exit 1; }
 
+          # The institution record is public: the sign-in screen reads the allowed e-mail domains from it.
+          inst_code=$(curl -s -o "$RUNNER_TEMP/institution.json" -w '%{http_code}' "$base/api/v1/institution" || true)
+          [ "$inst_code" = "200" ] \
+            || { echo "::error::GET /api/v1/institution answered $inst_code, expected 200 (is the institution initialised?)" >&2; exit 1; }
+          jq -e '.allowedEmailDomains | type == "array" and length > 0' "$RUNNER_TEMP/institution.json" > /dev/null \
+            || { echo "::error::the institution record carries no allowedEmailDomains" >&2; exit 1; }
+
+          # The hook refuses an unsigned call: 401, or 503 while no secret is configured (reported, not failed).
+          hook_code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' \
+            "$base/api/v1/auth/hooks/before-user-created" || true)
+          case "$hook_code" in
+            401) ;;
+            503) echo "::notice::the before-user-created hook answered 503: no hook secret is configured on the VM" ;;
+            *) echo "::error::the hook answered $hook_code to an unsigned call, expected 401" >&2; exit 1 ;;
+          esac
+
           # The calendar routes must not be served anonymously: a call without a token gets the 401 problem.
           # This proves only the refusal, not that the route exists: the fallback authorization policy answers the
           # same 401 problem (with the same WWW-Authenticate: Bearer challenge) to every unmatched path as well, so
@@ -473,6 +503,32 @@ jobs:
           expected="ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}"
           [ "$running" = "$expected" ] \
             || { echo "::error::the running api container is not exactly $expected (got: ${running:-none})" >&2; exit 1; }
+
+      # Only once the hosted project has the hook enabled (repository variable STAGING_AUTH_HOOK_ENABLED, set after
+      # deploy/supabase/configure-auth.sh ran): an outside address cannot sign up, and e-mail confirmation is mandatory.
+      - name: Smoke tests of the hosted auth configuration
+        if: ${{ vars.STAGING_AUTH_HOOK_ENABLED == 'true' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "${SUPABASE_URL:-}" ] || { echo "::error::SUPABASE_URL is not set" >&2; exit 1; }
+          jq -n --arg email "smoke-${GITHUB_RUN_ID}@outside.invalid" --arg password "Smoke-${GITHUB_RUN_ID}-Aa1xyz" \
+            '{email: $email, password: $password}' > "$RUNNER_TEMP/signup.json"
+          signup_code=$(curl -s -o "$RUNNER_TEMP/signup-response.json" -w '%{http_code}' -X POST \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' \
+            --data-binary @"$RUNNER_TEMP/signup.json" "$SUPABASE_URL/auth/v1/signup" || true)
+          [ "$signup_code" = "400" ] \
+            || { echo "::error::sign-up with an outside address answered $signup_code, expected 400" >&2; exit 1; }
+          grep -q 'Folosește adresa ta de email a universității' "$RUNNER_TEMP/signup-response.json" \
+            || { echo "::error::the sign-up refusal does not carry the domain message" >&2; exit 1; }
+
+          settings_code=$(curl -s -o "$RUNNER_TEMP/auth-settings.json" -w '%{http_code}' \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" "$SUPABASE_URL/auth/v1/settings" || true)
+          [ "$settings_code" = "200" ] || { echo "::error::GET /auth/v1/settings answered $settings_code" >&2; exit 1; }
+          jq -e '.mailer_autoconfirm == false' "$RUNNER_TEMP/auth-settings.json" > /dev/null \
+            || { echo "::error::mailer_autoconfirm is not false on the hosted project" >&2; exit 1; }
 
       - name: Log the VM out of GHCR
         if: always()

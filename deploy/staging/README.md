@@ -53,6 +53,8 @@ Cele două fișiere sunt separate intenționat. Fiecare cheie din `.env.staging`
 
 Cheia secretă Supabase nu se pune niciodată pe VM.
 
+Un al treilea fișier, `.env.auth` (șablon: `.env.auth.example`), conține secretul hook-ului `before-user-created` al Supabase Auth. Nu se completează de mână: jobul `deploy-staging` îl scrie din secretul GitHub `STAGING_AUTH_HOOK_SECRET` (mediul `staging`), prin stdin SSH, cu mod 600, și rsync nu îl atinge. `deploy.sh` îl dă lui Compose doar pentru interpolare, deci secretul ajunge numai în containerul `api`, ca `Auth__HookSecret`. Fără fișier, API-ul pornește, iar hook-ul răspunde 503.
+
 ## 4. Imaginile din GHCR
 
 Pachetele `genesis-api`, `genesis-worker` și `genesis-web` rămân private. VM-ul nu păstrează nicio credențială permanentă pentru registru. La fiecare deploy, job-ul `deploy-staging` (cu permisiunea `packages: read`) trimite prin SSH `GITHUB_TOKEN`-ul său de scurtă durată către `docker login ghcr.io --password-stdin`, rulează `deploy.sh` și apoi rulează întotdeauna `docker logout ghcr.io` (inclusiv la eșec). Un `docker pull` manual pe VM cere deci propriul tău `docker login ghcr.io` cu un PAT cu scopul `read:packages`, urmat de `docker logout`.

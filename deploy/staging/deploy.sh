@@ -38,6 +38,13 @@ db_env=()
 if [ -f .env.db ]; then
   db_env=(--env-file .env.db)
 fi
+# The hook secret lives in the VM-only .env.auth, written by the deploy job over SSH and used, like .env.db, only to
+# interpolate the compose file: it reaches the api container alone, as Auth__HookSecret. Optional: without the file
+# the API starts and the before-user-created hook answers 503.
+auth_env=()
+if [ -f .env.auth ]; then
+  auth_env=(--env-file .env.auth)
+fi
 # Older VMs kept the connections in .env.staging, whose keys reach both containers. They still work, with a warning.
 if grep -qE '^[[:space:]]*(API|WORKER)_DB_CONNECTION=[^[:space:]]' .env.staging; then
   echo "WARNING: .env.staging sets API_DB_CONNECTION or WORKER_DB_CONNECTION, so api and worker each receive" \
@@ -45,7 +52,7 @@ if grep -qE '^[[:space:]]*(API|WORKER)_DB_CONNECTION=[^[:space:]]' .env.staging;
 fi
 
 compose_with() {
-  docker compose -f compose.staging.yml --env-file .env.staging ${db_env[@]+"${db_env[@]}"} --env-file "$1" "${@:2}"
+  docker compose -f compose.staging.yml --env-file .env.staging ${db_env[@]+"${db_env[@]}"} ${auth_env[@]+"${auth_env[@]}"} --env-file "$1" "${@:2}"
 }
 
 # One line per expected service: "<service> <state> <health> <restarts>", exited containers included.

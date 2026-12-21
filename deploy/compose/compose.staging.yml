@@ -26,6 +26,13 @@ services:
       # From .env.db. Optional: while empty the API runs without a database, so a VM that predates the database
       # keeps working.
       ConnectionStrings__genesis: ${API_DB_CONNECTION:-}
+      # From .env.auth, written on the VM by the deploy job. While empty the before-user-created hook answers 503
+      # and the API still starts.
+      Auth__HookSecret: ${AUTH_HOOK_SECRET:-}
+      # Caddy reaches the API from this network, so its X-Forwarded-For and X-Forwarded-Proto are trusted.
+      ForwardedHeaders__KnownNetworks__0: 172.31.240.0/24
+      # Public address of the web app, used in the sign-in links of invitations.
+      Web__BaseUrl: ${WEB_BASE_URL:-https://genesis-schedule.app}
 
   worker:
     <<: *app
@@ -90,6 +97,13 @@ services:
       - no-new-privileges:true
     depends_on:
       - api
+
+# An explicit subnet, so that the address Caddy connects from is known to the API (ForwardedHeaders__KnownNetworks__0).
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.31.240.0/24
 
 volumes:
   caddy_data:
