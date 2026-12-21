@@ -449,6 +449,8 @@ SELECT set_config('genesis.user_id',     :user_id,     true),
 
 `set_config(…, true)` este echivalentul parametrizabil al lui `SET LOCAL`: valoarea este valabilă doar până la sfârșitul tranzacției, deci nu se scurge pe o conexiune refolosită din *pool*, iar valorile se leagă ca parametri, fără risc de injecție SQL. Politicile sunt separate pe comandă și permit scrierea doar pentru facultățile din context. Regula este *fail closed*: fără context, mulțimea facultăților este vidă și scrierea este refuzată. Garda „doar în starea `draft`” stă în triggerul plasărilor, nu în politică.
 
+Adresele studenților fără cont (`pending_student_membership`) sunt date personale și au aceeași protecție, pe facultatea grupei: le citesc facultățile din context (SF și decanatul facultății grupei), administratorul și SG; le scriu și le șterg doar facultățile din context și administratorul; prima autentificare a studentului, care rulează într-un context de sistem, le citește și le consumă pe ale adresei lui. Rândurile doar se adaugă și se șterg, deci API-ul nu are drept de `UPDATE` pe tabel.
+
 ### 5.5 Contextele de sistem auditate
 
 Unele operații legitime scriu în orarul altei facultăți: aplicarea unei propuneri acceptate într-un *thread* între facultăți, decizia SG la escaladare și aprobarea unei forțe majore cerute pe o propunere, care aplică propunerea în aceeași tranzacție. Pentru ele, interceptorul stabilește un context explicit — `apply_proposal` sau `escalation`, cu identificatorul propunerii, ori `override`, cu identificatorul cererii de forță majoră.

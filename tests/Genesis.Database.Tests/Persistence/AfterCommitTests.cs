@@ -12,6 +12,9 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
+    // The pending links are scoped to the faculty of the group; a system context may write them, like the first sign-in.
+    private static RlsContext SystemContext => RlsContext.Empty with { Kind = "system_job", Channel = "system" };
+
     private NpgsqlDataSource ApiDataSource() => NpgsqlDataSource.Create(fixture.Database.ConnectionString(DatabaseRoles.Api));
 
     private static async Task InsertPendingAsync(IUnitOfWorkScope scope, Guid group, string email)
@@ -39,7 +42,7 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
         var runs = 0;
         long seen = -1;
 
-        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(RlsContext.Empty, ct: Ct))
+        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(SystemContext, ct: Ct))
         {
             await InsertPendingAsync(scope, Sc.LeafGroup, email);
             scope.AfterCommit(async _ =>
@@ -64,7 +67,7 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
         using var aborted = new CancellationTokenSource();
         var cancelledInAction = true;
 
-        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(RlsContext.Empty, ct: Ct))
+        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(SystemContext, ct: Ct))
         {
             await InsertPendingAsync(scope, Sc.LeafGroup, email);
             scope.AfterCommit(token =>
@@ -88,7 +91,7 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
         await using var dataSource = ApiDataSource();
         var runs = 0;
 
-        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(RlsContext.Empty, ct: Ct))
+        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(SystemContext, ct: Ct))
         {
             scope.AfterCommit(_ =>
             {
@@ -106,7 +109,7 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
         await using var dataSource = ApiDataSource();
         var runs = 0;
 
-        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(RlsContext.Empty, ct: Ct))
+        await using (var scope = await new UnitOfWork(dataSource, []).BeginAsync(SystemContext, ct: Ct))
         {
             scope.AfterCommit(_ =>
             {
@@ -127,7 +130,7 @@ public sealed class AfterCommitTests(ScenarioFixture fixture) : IClassFixture<Sc
         var logger = new CapturingLogger();
         var second = 0;
 
-        await using (var scope = await new UnitOfWork(dataSource, [], logger: logger).BeginAsync(RlsContext.Empty, ct: Ct))
+        await using (var scope = await new UnitOfWork(dataSource, [], logger: logger).BeginAsync(SystemContext, ct: Ct))
         {
             scope.AfterCommit(_ => throw new TimeoutException("secret-address@ura.example"));
             scope.AfterCommit(_ =>

@@ -13,6 +13,8 @@ function-acl|genesis.allocate_version_no(p_timetable uuid)|genesis_worker|EXECUT
 function-acl|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|genesis_api|EXECUTE
 function-acl|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|genesis_worker|EXECUTE
+function-acl|genesis.ctx_allows_group_students(p_group uuid, p_write boolean)|genesis_api|EXECUTE
+function-acl|genesis.ctx_allows_group_students(p_group uuid, p_write boolean)|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_allows_series(p_faculty uuid, p_series uuid)|genesis_api|EXECUTE
 function-acl|genesis.ctx_allows_series(p_faculty uuid, p_series uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_allows_series(p_faculty uuid, p_series uuid)|genesis_worker|EXECUTE
@@ -95,6 +97,7 @@ function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_migrator|EXEC
 function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_worker|EXECUTE
 function|genesis.allocate_version_no(p_timetable uuid)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|owner=genesis_migrator|secdef=false|config=
+function|genesis.ctx_allows_group_students(p_group uuid, p_write boolean)|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_allows_series(p_faculty uuid, p_series uuid)|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_faculty_ids()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_kind()|owner=genesis_migrator|secdef=false|config=
@@ -171,7 +174,9 @@ policy|genesis.notification|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_
 policy|genesis.offering_audience|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.offering_component|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.override_approval|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.pending_student_membership|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.pending_student_membership|pending_membership_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.pending_student_membership|pending_membership_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.pending_student_membership|pending_membership_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.placement|placement_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.placement|placement_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.placement|placement_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
@@ -621,7 +626,6 @@ relation-acl|genesis.override_approval|genesis_migrator|UPDATE
 relation-acl|genesis.pending_student_membership|genesis_api|DELETE
 relation-acl|genesis.pending_student_membership|genesis_api|INSERT
 relation-acl|genesis.pending_student_membership|genesis_api|SELECT
-relation-acl|genesis.pending_student_membership|genesis_api|UPDATE
 relation-acl|genesis.pending_student_membership|genesis_migrator|DELETE
 relation-acl|genesis.pending_student_membership|genesis_migrator|INSERT
 relation-acl|genesis.pending_student_membership|genesis_migrator|REFERENCES

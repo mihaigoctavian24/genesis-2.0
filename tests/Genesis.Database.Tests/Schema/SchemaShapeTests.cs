@@ -141,7 +141,7 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task ContextFunctionsExistAndTolerateMissingContext()
     {
-        Assert.Equal(12L, await ScalarAsync<long>(
+        Assert.Equal(13L, await ScalarAsync<long>(
             "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'genesis' AND p.proname LIKE 'ctx\\_%'"));
         Assert.True(await ScalarAsync<bool>("SELECT genesis.ctx_user_id() IS NULL"));
         Assert.Equal("{}", await ScalarAsync<string>("SELECT genesis.ctx_faculty_ids()::text"));
@@ -229,8 +229,8 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task PolicyCountsMatchTheDesign()
     {
-        Assert.Equal(85L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
-        Assert.Equal(56L, await ScalarAsync<long>(
+        Assert.Equal(87L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
+        Assert.Equal(55L, await ScalarAsync<long>(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis' AND policyname = 'api_all'"));
     }
 
