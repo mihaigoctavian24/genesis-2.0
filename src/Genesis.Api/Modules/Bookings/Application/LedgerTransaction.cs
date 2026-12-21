@@ -94,6 +94,11 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
             return overlaps;
         }
 
+        foreach (var probe in probes)
+        {
+            ValidateProbe(probe);
+        }
+
         try
         {
             await using var command = new NpgsqlCommand(OverlapSql, scope.Connection, scope.Transaction);
@@ -137,22 +142,54 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
 
     public ValueTask DisposeAsync() => scope.DisposeAsync();
 
+    private static readonly string[] SourceKinds = ["occurrence", "event", "exam", "maintenance", "hold", "proposal"];
+
+    // The registry's own checks, repeated here so a malformed draft is refused before any SQL runs.
     private void Validate(CommitmentDraft draft)
     {
-        ArgumentNullException.ThrowIfNull(draft);
+        ValidateProbe(draft);
         if (draft.SemesterId != semesterId)
         {
             throw new ArgumentException($"A commitment of semester {draft.SemesterId} cannot be written in the ledger of semester {semesterId}.", nameof(draft));
         }
 
+        if (draft.Status is not ("held" or "confirmed"))
+        {
+            throw new ArgumentException($"A commitment is written as held or confirmed, not '{draft.Status}'.", nameof(draft));
+        }
+
+        if (!SourceKinds.Contains(draft.SourceKind, StringComparer.Ordinal))
+        {
+            throw new ArgumentException($"Unknown source kind '{draft.SourceKind}'.", nameof(draft));
+        }
+
+        if (draft.Status == "confirmed" && draft.ExpiresAt is not null)
+        {
+            throw new ArgumentException("A confirmed commitment does not expire.", nameof(draft));
+        }
+
+        if (draft.SourceKind == "proposal" && draft.Status == "confirmed")
+        {
+            throw new ArgumentException("A proposal's place is only held; it is confirmed through its occurrence.", nameof(draft));
+        }
+
+        if (draft.OverrideId is not null && draft.ResourceKind != "group")
+        {
+            throw new ArgumentException("A force-majeure override covers only group commitments.", nameof(draft));
+        }
+    }
+
+    private static void ValidateProbe(CommitmentDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
         if (draft.ResourceKind is not ("room" or "teacher" or "group"))
         {
             throw new ArgumentException($"Unknown resource kind '{draft.ResourceKind}'.", nameof(draft));
         }
 
-        if (draft.Status is not ("held" or "confirmed"))
+        if (draft.Start >= draft.End)
         {
-            throw new ArgumentException($"A commitment is written as held or confirmed, not '{draft.Status}'.", nameof(draft));
+            throw new ArgumentException($"A commitment needs a non-empty interval; {draft.Start:O} is not before {draft.End:O}.", nameof(draft));
         }
     }
 

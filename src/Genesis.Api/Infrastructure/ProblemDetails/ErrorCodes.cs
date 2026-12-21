@@ -25,6 +25,9 @@ public static class ErrorCodes
 
     public const string CommitmentForbidden = "commitment.forbidden";
 
+    /// <summary>The registry refused a malformed commitment: a check or foreign key of the table, or an invalid interval.</summary>
+    public const string CommitmentInvalid = "commitment.invalid";
+
     /// <summary>The semester lock was not granted within the lock timeout; the whole operation may be retried.</summary>
     public const string CommitmentSemesterBusy = "commitment.semester_busy";
 

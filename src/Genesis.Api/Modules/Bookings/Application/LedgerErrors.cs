@@ -10,6 +10,10 @@ internal static class LedgerErrors
     private const string ExclusionViolation = "23P01";
     private const string SemesterLockMissing = "GN001";
     private const string InsufficientPrivilege = "42501";
+    private const string CheckViolation = "23514";
+    private const string ForeignKeyViolation = "23503";
+    private const string DataException = "22000";
+    private const string CommitmentConstraintPrefix = "commitment_";
     private const string NoOverlapConstraint = "commitment_no_overlap";
     private const string OverrideCoverageConstraint = "commitment_override_coverage";
 
@@ -35,6 +39,10 @@ internal static class LedgerErrors
             PostgresErrors.DeadlockDetected => ErrorCodes.CommitmentDeadlock,
             PostgresErrors.LockNotAvailable => ErrorCodes.CommitmentSemesterBusy,
             InsufficientPrivilege => ErrorCodes.CommitmentForbidden,
+            CheckViolation or ForeignKeyViolation when IsCommitmentConstraint(postgres.ConstraintName) => ErrorCodes.CommitmentInvalid,
+
+            // tstzrange(starts, ends) with ends before starts: the only plain data exception the ledger's statements raise.
+            DataException => ErrorCodes.CommitmentInvalid,
             _ => null,
         };
 
@@ -42,4 +50,7 @@ internal static class LedgerErrors
             ? null
             : new CommitmentConflictException(code, postgres.SqlState, postgres.ConstraintName, postgres.SqlState is PostgresErrors.DeadlockDetected or PostgresErrors.LockNotAvailable, exception);
     }
+
+    private static bool IsCommitmentConstraint(string? constraintName) =>
+        constraintName is not null && constraintName.StartsWith(CommitmentConstraintPrefix, StringComparison.Ordinal);
 }

@@ -11,7 +11,10 @@ public interface ILedgerTransaction : IAsyncDisposable
     /// <summary>The unit-of-work scope, for writing audit events in the same transaction.</summary>
     IUnitOfWorkScope Scope { get; }
 
-    /// <summary>Inserts the drafts in one statement; returns the number of rows written.</summary>
+    /// <summary>
+    /// Inserts the drafts in one statement; returns the number of rows written. A draft that breaks one of the registry's
+    /// own rules (interval, kinds, status and expiry, semester) is refused with <see cref="ArgumentException"/> before any SQL.
+    /// </summary>
     Task<int> InsertBatchAsync(IReadOnlyList<CommitmentDraft> drafts, CancellationToken ct = default);
 
     /// <summary>Turns the held commitments of a source into confirmed ones that no longer expire; returns the rows changed.</summary>

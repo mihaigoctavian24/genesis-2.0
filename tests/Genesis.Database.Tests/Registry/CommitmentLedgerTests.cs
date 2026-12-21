@@ -114,6 +114,63 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Ledger_malformed_drafts_are_refused_before_any_sql()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_malformed_drafts_are_refused_before_any_sql));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var valid = Draft(sc, "room", sc.Room1, 15);
+        CommitmentDraft[] malformed =
+        [
+            valid with { End = valid.Start },
+            valid with { End = valid.Start.AddMinutes(-10) },
+            valid with { SourceKind = "booking" },
+            valid with { ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) },
+            valid with { SourceKind = "proposal" },
+            valid with { OverrideId = Guid.CreateVersion7() },
+            valid with { ResourceKind = "building" },
+        ];
+
+        await using var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct);
+        foreach (var draft in malformed)
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => tx.InsertBatchAsync([draft], Ct));
+        }
+
+        await Assert.ThrowsAsync<ArgumentException>(() => tx.FindOverlapsAsync([valid with { End = valid.Start.AddMinutes(-10) }], Ct));
+
+        // Nothing reached the server, so the transaction is still healthy.
+        (await tx.InsertBatchAsync([valid], Ct)).Should().Be(1);
+        await tx.CommitAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Ledger_a_check_or_foreign_key_refusal_of_the_registry_is_a_typed_invalid_conflict()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_a_check_or_foreign_key_refusal_of_the_registry_is_a_typed_invalid_conflict));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var ledger = LedgerOver(dataSource);
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.InsertBatchAsync([Draft(sc, "group", sc.YearGroup, 15)], Ct));
+            error.Code.Should().Be(ErrorCodes.CommitmentInvalid);
+            error.SqlState.Should().Be("23514");
+            error.ConstraintName.Should().Be("commitment_leaf_group");
+        }
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.InsertBatchAsync([Draft(sc, "room", Guid.CreateVersion7(), 15)], Ct));
+            error.Code.Should().Be(ErrorCodes.CommitmentInvalid);
+            error.SqlState.Should().Be("23503");
+            error.ConstraintName.Should().StartWith("commitment_");
+        }
+    }
+
+    [Fact]
     public async Task Ledger_the_lock_is_taken_first_and_serializes_the_same_semester_only()
     {
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_the_lock_is_taken_first_and_serializes_the_same_semester_only));
