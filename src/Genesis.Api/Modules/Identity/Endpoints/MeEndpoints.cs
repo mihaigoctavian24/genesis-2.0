@@ -31,6 +31,6 @@ public static class MeEndpoints
             .WithTags(Tag)
             .WithSummary("Changes the caller's language or display name.");
 
-        return v1.MapInstitutionEndpoints().MapInvitationEndpoints().MapUserEndpoints();
+        return v1.MapInstitutionEndpoints().MapInvitationEndpoints().MapUserEndpoints().MapGroupStudentEndpoints();
     }
 }
