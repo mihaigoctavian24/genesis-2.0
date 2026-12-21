@@ -121,6 +121,36 @@ public sealed class SRS_CAL_08_PlanningPhaseTests(PostgresFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task SRS_CAL_08_six_phases_without_dates_are_400_request_malformed_and_nothing_is_saved()
+    {
+        // Every member is required: the dates are never defaulted to 0001-01-01.
+        const string json = """[{"phaseNo":0},{"phaseNo":1},{"phaseNo":2},{"phaseNo":3},{"phaseNo":4},{"phaseNo":5}]""";
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/semesters/{_semesterId}/phases")
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", await ETagAsync());
+
+        using var response = await _data.AsSg().SendAsync(request, Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.BadRequest, "request.malformed", Ct);
+        (await _data.AsSg().GetFromJsonAsync<PlanningPhaseDto[]>($"/api/v1/semesters/{_semesterId}/phases", Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SRS_CAL_08_a_phase_dated_outside_the_calendar_bounds_is_422_naming_its_entry()
+    {
+        var phases = Ordered().ToList();
+        phases[0] = new PlanningPhaseInput(0, DateOnly.MinValue, DateOnly.MinValue);
+        phases[1] = new PlanningPhaseInput(1, DateOnly.MinValue, new DateOnly(2026, 8, 31));
+
+        var response = await PutAsync(phases, await ETagAsync());
+
+        var problem = await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.UnprocessableEntity, "validation.failed", Ct);
+        problem.Errors!.Keys.Should().Contain(["phases[0]", "phases[1]"]);
+    }
+
+    [Fact]
     public async Task SRS_CAL_08_the_phases_stay_editable_after_a_timetable_is_published()
     {
         await _data.PublishTimetableVersionAsync(_semesterId);
@@ -146,6 +176,21 @@ public sealed class SRS_CAL_08_PlanningPhaseTests(PostgresFixture fixture) : IAs
         view.CurrentPhase(new DateOnly(2026, 6, 1)).Should().Be(0);
         view.CurrentPhase(new DateOnly(2026, 11, 3)).Should().Be(5);
         view.CurrentPhase(new DateOnly(2026, 5, 31)).Should().BeNull(because: "before phase 0");
+    }
+
+    [Fact]
+    public async Task SRS_CAL_08_CurrentPhase_answers_the_highest_phase_on_a_day_where_windows_overlap()
+    {
+        var phases = Ordered();
+        phases[3] = new PlanningPhaseInput(3, new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 27));
+        (await PutAsync(phases, await ETagAsync())).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var unitOfWork = _data.Factory.Services.GetRequiredService<IUnitOfWork>();
+        var caller = new FixedCaller(_data.Actor, "general_secretariat");
+        var view = (await new SemesterCalendar(unitOfWork, caller, new CalendarAccess(caller)).GetAsync(_semesterId, Ct))!;
+
+        view.CurrentPhase(new DateOnly(2026, 9, 12)).Should().Be(3, because: "phase 3 has opened while phase 2 is still running");
+        view.CurrentPhase(new DateOnly(2026, 9, 9)).Should().Be(2);
     }
 
     [Fact]

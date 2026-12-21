@@ -29,6 +29,15 @@ public sealed class FailClosedAuthorizationTests
             throw new InvalidOperationException("database down");
     }
 
+    private sealed class CancelledReader : IRoleReader
+    {
+        public Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new InvalidOperationException("the request was expected to be aborted");
+        }
+    }
+
     private static ServiceProvider Build(IRoleReader? reader = null)
     {
         var builder = WebApplication.CreateBuilder();
@@ -44,11 +53,15 @@ public sealed class FailClosedAuthorizationTests
     private static ClaimsPrincipal Principal(string? sub = null) =>
         new(new ClaimsIdentity(sub is null ? [] : [new Claim("sub", sub)], "test"));
 
-    private static async Task<bool> AllowedAsync(ServiceProvider provider, ClaimsPrincipal user)
+    // The policy runs inside a request: the caller context reads the request's principal, as in the API.
+    private static async Task<bool> AllowedAsync(ServiceProvider provider, ClaimsPrincipal user, HttpContext? request = null)
     {
         await using var scope = provider.CreateAsyncScope();
+        var http = request ?? new DefaultHttpContext();
+        http.User = user;
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = http;
         var service = scope.ServiceProvider.GetRequiredService<IAuthorizationService>();
-        return (await service.AuthorizeAsync(user, Policies.CalendarWrite)).Succeeded;
+        return (await service.AuthorizeAsync(user, http, Policies.CalendarWrite)).Succeeded;
     }
 
     [Fact]
@@ -76,6 +89,44 @@ public sealed class FailClosedAuthorizationTests
         using var provider = Build(new ThrowingReader());
 
         (await AllowedAsync(provider, Principal(Subject.ToString()))).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ALookupCancelledByAnAbortedRequestDeniesWithoutAnException()
+    {
+        using var provider = Build(new CancelledReader());
+        using var aborted = new CancellationTokenSource();
+        await aborted.CancelAsync();
+        var request = new DefaultHttpContext { RequestAborted = aborted.Token };
+
+        (await AllowedAsync(provider, Principal(Subject.ToString()), request)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ThePolicyAndTheRlsContextShareOneRoleLookupPerRequest()
+    {
+        var reader = new FakeReader("admin");
+        using var provider = Build(reader);
+        await using var scope = provider.CreateAsyncScope();
+        var http = new DefaultHttpContext { User = Principal(Subject.ToString()) };
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = http;
+
+        (await scope.ServiceProvider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(http.User, http, Policies.CalendarWrite)).Succeeded.Should().BeTrue();
+        var rls = await scope.ServiceProvider.GetRequiredService<ICallerContext>().GetRlsContextAsync(CancellationToken.None);
+
+        rls.Roles.Should().Equal("admin");
+        reader.Calls.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task APrincipalOtherThanTheRequestsCallerIsDenied()
+    {
+        using var provider = Build(new FakeReader("admin"));
+        await using var scope = provider.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { User = Principal(Subject.ToString()) };
+
+        var other = Principal(Guid.Parse("22222222-2222-4222-8222-222222222222").ToString());
+        (await scope.ServiceProvider.GetRequiredService<IAuthorizationService>().AuthorizeAsync(other, Policies.CalendarWrite)).Succeeded.Should().BeFalse();
     }
 
     [Theory]

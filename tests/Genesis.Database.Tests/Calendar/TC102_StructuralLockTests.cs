@@ -1,7 +1,10 @@
 using System.Net;
+using Genesis.Api.Modules.Calendar.Application;
 using Genesis.Contracts.Calendar;
 using Genesis.Database.Tests.Calendar.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Genesis.Database.Tests.Calendar;
 
@@ -113,11 +116,15 @@ public sealed class TC102_StructuralLockTests(PostgresFixture fixture) : IAsyncL
     }
 }
 
-/// <summary>A structural write that cannot get the semester lock within the lock timeout answers 409 <c>calendar.semester_busy</c> (D-26, Pitfall 7).</summary>
+/// <summary>
+/// A structural write that cannot get the semester lock within the lock timeout answers 409 <c>calendar.semester_busy</c>
+/// (D-26, Pitfall 7); the date-driven lifecycle skips that semester and still advances the others.
+/// </summary>
 public sealed class TC102_StructuralLockTimeoutTests(PostgresFixture fixture) : IAsyncLifetime
 {
     private CalendarTestData _data = null!;
     private SemesterDto _semester = null!;
+    private SemesterDto _second = null!;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -126,10 +133,41 @@ public sealed class TC102_StructuralLockTimeoutTests(PostgresFixture fixture) : 
         _data = await CalendarTestData.CreateAsync(fixture, nameof(TC102_StructuralLockTimeoutTests), lockTimeout: "00:00:00.200");
         var year = SRS_CAL_02_SemesterCreationTests.Year202627();
         var created = await CalendarApiCalls.CreateYearAsync(_data.AsSg(), "2026-2027", year.StartDate, year.EndDate, year.Semesters, Ct);
-        _semester = (await _data.AsSg().GetFromJsonAsync<SemesterDto[]>($"/api/v1/semesters?academicYear={created.Id}", Ct))![0];
+        var semesters = (await _data.AsSg().GetFromJsonAsync<SemesterDto[]>($"/api/v1/semesters?academicYear={created.Id}", Ct))!;
+        _semester = semesters[0];
+        _second = semesters[1];
     }
 
     public async ValueTask DisposeAsync() => await _data.DisposeAsync();
+
+    [Fact]
+    public async Task TC_102_a_a_busy_semester_does_not_stop_the_lifecycle_from_advancing_the_others()
+    {
+        foreach (var semester in new[] { _semester, _second })
+        {
+            var etag = await CalendarApiCalls.SemesterETagAsync(_data.AsSg(), semester.Id, Ct);
+            using var opened = await CalendarApiCalls.PatchSemesterAsync(_data.AsSg(), semester.Id, new { status = "planning" }, etag, Ct);
+            opened.StatusCode.Should().Be(HttpStatusCode.OK, because: await opened.Content.ReadAsStringAsync(Ct));
+        }
+
+        // Both semesters are due. The lifecycle visits them in id order, so the one held elsewhere is the lower id: the loop
+        // meets it first and must carry on past it.
+        var busy = _semester.Id.CompareTo(_second.Id) < 0 ? _semester : _second;
+        var free = busy == _semester ? _second : _semester;
+        SemesterAdvanceRun run;
+        await using (var holder = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator))
+        {
+            await holder.LockAsync(busy.Id);
+            await using var scope = _data.Factory.Services.CreateAsyncScope();
+            run = await scope.ServiceProvider.GetRequiredService<SemesterLifecycle>()
+                .AdvanceDueSemesters(new FakeTimeProvider(new DateTimeOffset(2027, 3, 1, 12, 0, 0, TimeSpan.Zero)), Ct);
+        }
+
+        run.Advanced.Should().Be(1);
+        run.Busy.Should().Equal(busy.Id);
+        (await StatusAsync(busy)).Should().Be("planning", because: "the busy semester is left for the next run");
+        (await StatusAsync(free)).Should().Be("teaching");
+    }
 
     [Fact]
     public async Task TC_102_c_put_weeks_with_the_lock_held_elsewhere_is_409_semester_busy()
@@ -157,4 +195,7 @@ public sealed class TC102_StructuralLockTimeoutTests(PostgresFixture fixture) : 
 
         await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.Conflict, "calendar.semester_busy", Ct);
     }
+
+    private async Task<string> StatusAsync(SemesterDto semester) =>
+        (await _data.AsSg().GetFromJsonAsync<SemesterDto>($"/api/v1/semesters/{semester.Id}", Ct))!.Status;
 }

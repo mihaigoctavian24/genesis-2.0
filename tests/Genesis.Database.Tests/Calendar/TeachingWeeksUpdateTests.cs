@@ -51,6 +51,27 @@ public sealed class TeachingWeeksUpdateTests(PostgresFixture fixture) : IAsyncLi
     }
 
     [Fact]
+    public async Task Dropping_a_week_that_holds_a_calendar_exception_is_422_naming_it_until_the_exception_is_deleted()
+    {
+        var mondays = await MondaysAsync(_fourteen);
+        var inLastWeek = mondays[^1].AddDays(1);
+        using var created = await _data.AsSg().PostAsJsonAsync(
+            $"/api/v1/semesters/{_fourteen.Id}/exceptions", new CalendarExceptionCreate(inLastWeek, "no_teaching"), Ct);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, because: await created.Content.ReadAsStringAsync(Ct));
+        var exception = (await created.Content.ReadFromJsonAsync<CalendarExceptionDto>(Ct))!;
+
+        var refused = await PutAsync(_fourteen, mondays.Take(13));
+
+        var problem = await CalendarApiCalls.ExpectProblemAsync(refused, HttpStatusCode.UnprocessableEntity, "calendar.week_outside_semester", Ct);
+        problem.Errors!["exceptions"].Should().ContainSingle().Which.Should().Contain(inLastWeek.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))
+            .And.Contain(exception.Id.ToString());
+        (await WeekCountAsync(_fourteen)).Should().Be(14);
+
+        (await _data.AsSg().DeleteAsync($"/api/v1/semesters/{_fourteen.Id}/exceptions/{exception.Id}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PutAsync(_fourteen, mondays.Take(13))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Seven_weeks_remove_M2_and_a_later_growth_adds_it_back()
     {
         var mondays = await MondaysAsync(_fourteen);

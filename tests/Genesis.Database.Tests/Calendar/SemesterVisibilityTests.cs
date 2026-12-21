@@ -104,13 +104,13 @@ public sealed class SemesterVisibilityTests(PostgresFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task D_27_the_detail_carries_an_etag_equal_to_the_row_xmin()
+    public async Task D_27_the_detail_carries_an_etag_of_the_semester_id_and_its_row_xmin()
     {
         var response = await _data.AsSg().GetAsync($"/api/v1/semesters/{_setup.Id}", Ct);
 
         await using var s = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator);
         var xmin = await s.ScalarAsync<string>("SELECT xmin::text FROM semester WHERE id = $1", _setup.Id);
-        response.Headers.ETag!.Tag.Should().Be($"\"{xmin}\"");
+        response.Headers.ETag!.Tag.Should().Be($"\"{_setup.Id:N}.{xmin}\"");
         response.Headers.ETag.IsWeak.Should().BeFalse();
     }
 

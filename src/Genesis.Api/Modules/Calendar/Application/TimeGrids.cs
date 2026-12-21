@@ -95,7 +95,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
                 return NotFound();
             }
 
-            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(grid.Version)) is { } refused)
+            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(grid.Id, grid.Version)) is { } refused)
             {
                 return CalendarResult<TimeGridView>.Failed(refused);
             }
@@ -141,10 +141,15 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
         }
         catch (DbUpdateConcurrencyException)
         {
-            return CalendarResult<TimeGridView>.Failed(
+            // Another request changed the row between the load and the save. Its committed version is visible to a new
+            // statement (read committed), so the 412 carries the current tag like every other refused precondition.
+            db.ChangeTracker.Clear();
+            var current = await db.TimeGrids.AsNoTracking().Where(g => g.Id == id).Select(g => (uint?)g.Version).FirstOrDefaultAsync(ct);
+            return CalendarResult<TimeGridView>.Failed(new CalendarFailure(
                 StatusCodes.Status412PreconditionFailed,
                 ErrorCodes.PreconditionFailed,
-                "The resource changed since it was read; fetch it again and retry.");
+                "The resource changed since it was read; fetch it again and retry.",
+                CurrentETag: current is { } version ? ConcurrencyHeaders.ForRow(id, version) : null));
         }
         catch (Exception exception) when (exception is not OperationCanceledException && CalendarErrors.Translate<TimeGridView>(exception) is { } failure)
         {
@@ -158,7 +163,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
         return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts);
     }
 
-    private static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Version));
+    private static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Id, grid.Version));
 
     private static bool SameWindows(IReadOnlyDictionary<string, DayWindowDto> left, IReadOnlyDictionary<string, DayWindowDto> right) =>
         left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var other) && other == pair.Value);

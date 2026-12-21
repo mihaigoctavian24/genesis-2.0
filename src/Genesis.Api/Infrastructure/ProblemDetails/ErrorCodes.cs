@@ -55,6 +55,9 @@ public static class ErrorCodes
     /// <summary>The delivery period is still referenced and cannot be removed or reshaped; used with 409.</summary>
     public const string CalendarDeliveryPeriodInUse = "calendar.delivery_period.in_use";
 
+    /// <summary>A calendar row cannot be removed or changed because rows of other modules still reference it; used with 409.</summary>
+    public const string CalendarStillReferenced = "calendar.still_referenced";
+
     /// <summary>The academic-year label is already taken; used with 409.</summary>
     public const string CalendarAcademicYearLabelTaken = "calendar.academic_year.label_taken";
 

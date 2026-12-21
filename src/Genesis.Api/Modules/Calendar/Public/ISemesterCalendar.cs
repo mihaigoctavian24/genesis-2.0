@@ -39,6 +39,9 @@ public abstract class SemesterCalendarView
     /// <summary>The weeks in which the ISO weekday (1 = Monday) is a holiday or a no-teaching day, university-wide or for the faculty.</summary>
     public abstract WeekMask HolidayMask(int isoDay, Guid? facultyId);
 
-    /// <summary>The number of the planning phase whose window contains the date, or null when none does.</summary>
+    /// <summary>
+    /// The number of the planning phase whose window contains the date, or null when none does. Windows may overlap; on an
+    /// overlap day the highest such phase is answered, the latest one that has started.
+    /// </summary>
     public abstract int? CurrentPhase(DateOnly date);
 }
