@@ -29,8 +29,20 @@ api_host=$(grep -E '^API_HOST=' .env.staging | head -1 | cut -d= -f2-)
 STABLE_SECONDS=${STABLE_SECONDS:-45}
 TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-180}
 
+# The database connections live in the VM-only .env.db, which Compose reads only to interpolate the compose file:
+# each service gets its own role's connection and never the other's. The file is optional (no database yet).
+db_env=()
+if [ -f .env.db ]; then
+  db_env=(--env-file .env.db)
+fi
+# Older VMs kept the connections in .env.staging, whose keys reach both containers. They still work, with a warning.
+if grep -qE '^[[:space:]]*(API|WORKER)_DB_CONNECTION=[^[:space:]]' .env.staging; then
+  echo "WARNING: .env.staging sets API_DB_CONNECTION or WORKER_DB_CONNECTION, so api and worker each receive" \
+    "both credentials; move them to .env.db (deploy/staging/README.md, section 3)" >&2
+fi
+
 compose_with() {
-  docker compose -f compose.staging.yml --env-file .env.staging --env-file "$1" "${@:2}"
+  docker compose -f compose.staging.yml --env-file .env.staging ${db_env[@]+"${db_env[@]}"} --env-file "$1" "${@:2}"
 }
 
 # One line per expected service: "<service> <state> <health> <restarts>", exited containers included.

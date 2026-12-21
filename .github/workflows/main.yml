@@ -324,8 +324,8 @@ jobs:
       - name: Sync deploy bundle
         run: |
           set -euo pipefail
-          # No --delete: the VM keeps its own .env.staging and .env.images.
-          rsync -az --exclude '.env.staging' --exclude '.env.images' \
+          # No --delete: the VM keeps its own .env.staging, .env.db and .env.images.
+          rsync -az --exclude '.env.staging' --exclude '.env.db' --exclude '.env.images' \
             -e "ssh -F $SSH_CONFIG" deploy/ "staging:/opt/genesis/deploy/"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

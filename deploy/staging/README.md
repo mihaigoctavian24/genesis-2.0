@@ -30,12 +30,13 @@ Cheia privată nu se lipește în conversații și nu se pune în depozit: se d�
 
 ## 3. Configurarea de pe VM
 
-Dosarul `deploy/` din depozit ajunge la `/opt/genesis/deploy` prin job-ul de deploy (rsync). Fișierul `.env.staging` există doar pe VM:
+Dosarul `deploy/` din depozit ajunge la `/opt/genesis/deploy` prin job-ul de deploy (rsync). Fișierele `.env.staging` și `.env.db` există doar pe VM:
 
 ```bash
 cd /opt/genesis/deploy/compose
 cp .env.staging.example .env.staging
-chmod 600 .env.staging
+cp .env.db.example .env.db
+chmod 600 .env.staging .env.db
 openssl rand -hex 32   # valoarea pentru REDIS_PASSWORD
 ```
 
@@ -45,6 +46,10 @@ Completează în `.env.staging`:
 - `Auth__Issuer` și `Auth__JwksUrl`, din adresele de Auth ale proiectului Supabase (adresa URL de Auth și adresa JWKS din consola proiectului); `Auth__Audience` rămâne `authenticated`;
 - `Cors__AllowedOrigins__0`: originea de producție de pe Vercel, fără caractere de înlocuire;
 - `REDIS_PASSWORD`.
+
+Completează în `.env.db`, după pregătirea bazei de date (§4.2), `API_DB_CONNECTION` (rolul `genesis_api`) și `WORKER_DB_CONNECTION` (rolul `genesis_worker`), după șabloanele din fișier. Cât timp sunt goale, serviciile rulează fără bază de date.
+
+Cele două fișiere sunt separate intenționat. Fiecare cheie din `.env.staging` ajunge în ambele containere, `api` și `worker`. `.env.db` e folosit doar la interpolarea fișierului Compose (`deploy.sh` îl dă cu `--env-file`), deci API-ul primește doar conexiunea `genesis_api`, iar worker-ul doar pe cea `genesis_worker`. Conexiunile nu se pun niciodată în `.env.staging`; dacă le găsește acolo (un VM pregătit înainte de această separare), `deploy.sh` le folosește în continuare, dar afișează un avertisment până când sunt mutate în `.env.db`.
 
 Cheia secretă Supabase nu se pune niciodată pe VM.
 
@@ -66,9 +71,9 @@ Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semn
 
 Schema aplicației (`genesis`) stă în baza de date PostgreSQL a proiectului Supabase și se administrează doar cu `genesis-migrator`, niciodată cu `supabase db push`. Schema `genesis` nu se adaugă la schemele expuse ale Supabase.
 
-- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging-admin` (§4.3). El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediilor GitHub (§4.3) și în fișierul de mediu al VM-ului (mod 600). După pregătire, `STAGING_DB_ADMIN_CONNECTION` se șterge din `staging-admin` și se adaugă din nou doar pentru o nouă rulare a `bootstrap` (de exemplu, la rotația parolelor).
+- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging-admin` (§4.3). El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediilor GitHub (§4.3) și în `.env.db` de pe VM (mod 600, §3). După pregătire, `STAGING_DB_ADMIN_CONNECTION` se șterge din `staging-admin` și se adaugă din nou doar pentru o nouă rulare a `bootstrap` (de exemplu, la rotația parolelor).
 - `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM.
-- Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.staging` sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
+- Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.db` (§3) sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
 - `init` se rulează doar cu un fișier al operatorului, păstrat în afara depozitului; `deploy/init/example.json` conține doar date fictive.
 - Varianta B, dacă migrarea trebuie rulată de pe VM: `MIGRATOR_DIGEST=sha256:<digest> MIGRATOR_DB_CONNECTION='<șir de conexiune>' docker compose -f compose.staging.yml --env-file .env.staging --profile migrate run --rm migrator`. Profilul `migrate` nu pornește la `up`, iar credențialul se dă doar pe linia de comandă.
 
