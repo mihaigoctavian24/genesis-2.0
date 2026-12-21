@@ -3,7 +3,7 @@
     "collect": {
       "startServerCommand": "npm run start:standalone -- 3000",
       "startServerReadyPattern": "Ready",
-      "url": ["http://localhost:3000/ro/~offline", "http://localhost:3000/en/~offline"],
+      "url": ["http://localhost:3000/ro/login", "http://localhost:3000/en/login"],
       "numberOfRuns": 3
     },
     "assert": {
