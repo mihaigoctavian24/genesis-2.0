@@ -21,6 +21,14 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    # Majors that the lint toolchain cannot install yet (npm ERESOLVE on peer ranges): typescript-eslint 8
+    # accepts TypeScript < 6.1 and eslint-plugin-react 7 accepts ESLint < 10. TypeScript 7 already runs through
+    # the `typescript-7` alias (typecheck:tsgo). Lift an entry when its blocking peer range widens.
+    ignore:
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

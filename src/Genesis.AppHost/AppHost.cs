@@ -20,7 +20,11 @@ var api = builder.AddDotnetProject("api", "../Genesis.Api/Genesis.Api.csproj")
     .WithEnvironment("Auth__Audience", authAudience)
     .WithEnvironment("Cors__AllowedOrigins__0", web.GetEndpoint("http"));
 
+// No fixed port: Aspire assigns one on loopback, so two local topologies never collide, and the dashboard
+// reports the worker Healthy from its readiness endpoint.
 builder.AddDotnetProject("worker", "../Genesis.Worker/Genesis.Worker.csproj")
+    .WithHttpEndpoint()
+    .WithHttpHealthCheck("/health/ready")
     .WithReference(database)
     .WithReference(redis)
     .WaitFor(database)

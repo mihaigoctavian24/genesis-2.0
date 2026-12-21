@@ -187,6 +187,62 @@ jobs:
           name: sbom-main-${{ github.sha }}
           path: sbom/
 
+  # The SBOM is also the licence inventory (SRS-LEG-07), so it must outlive the artifact retention: each one
+  # becomes a signed CycloneDX attestation bound to the image digest, stored in the GitHub attestations API and
+  # pushed to GHCR next to the image. The npm tree is never installed in this job.
+  sbom-attest:
+    name: sbom-attest
+    needs: [images, sbom]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sbom-main-${{ github.sha }}
+          path: sbom
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attest SBOM (api)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/mihaigoctavian24/genesis-api
+          subject-digest: ${{ needs.images.outputs.api_digest }}
+          sbom-path: sbom/dotnet.cdx.json
+          push-to-registry: true
+          # The artifact-metadata storage record is an organisation feature; the attestation is what persists.
+          create-storage-record: false
+
+      - name: Attest SBOM (worker)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/mihaigoctavian24/genesis-worker
+          subject-digest: ${{ needs.images.outputs.worker_digest }}
+          sbom-path: sbom/dotnet.cdx.json
+          push-to-registry: true
+          # The artifact-metadata storage record is an organisation feature; the attestation is what persists.
+          create-storage-record: false
+
+      - name: Attest SBOM (web)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/mihaigoctavian24/genesis-web
+          subject-digest: ${{ needs.images.outputs.web_digest }}
+          sbom-path: sbom/web.cdx.json
+          push-to-registry: true
+          # The artifact-metadata storage record is an organisation feature; the attestation is what persists.
+          create-storage-record: false
+
   deploy-staging:
     name: deploy-staging
     concurrency:
