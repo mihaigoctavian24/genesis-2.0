@@ -198,18 +198,34 @@ do_check() {
 do_restore() {
   [ -f "$restore_file" ] || die "backup file not found: $restore_file" 2
   jq -e 'type == "object" and has("site_url")' "$restore_file" > /dev/null || die "$restore_file is not a saved auth config" 2
-  # Only the keys this script manages; a secret the API masked or returned as null cannot be sent back.
+  # Only the keys this script manages. A secret the API masked or returned as null cannot be sent back, except the SMTP
+  # password when custom SMTP was off: then everything about it is sent back as null, which switches custom SMTP off.
+  # The API refuses the SMTP keys and rate_limit_email_sent together with other settings in one call when SMTP is
+  # off, so they go in a second PATCH. The API also refuses mail templates and subjects unless custom SMTP is part of the
+  # same request, so with SMTP off in the backup they are not sent back: the built-in mailer does not use them.
   managed_keys | jq -R . | jq -s . > "$work/managed.json"
   jq -c --slurpfile m "$work/managed.json" '
-    with_entries(select(.key as $k | $m[0] | index($k)))
+    def smtp_key: test("^smtp_(host|port|user|pass|admin_email|sender_name)$|^rate_limit_email_sent$");
+    . as $b
+    | with_entries(select(.key as $k | $m[0] | index($k)))
     | with_entries(select(((.key | test("pass$|secrets$")) and (.value == null or .value == "")) | not))
-  ' "$restore_file" > "$work/body.json"
-  local status
-  status="$(http_patch "$work/body.json")" || die "the Management API could not be reached"
-  if [ "$status" != "200" ]; then
-    die "restore PATCH answered $status: $(jq -r '.message // empty' "$work/patch-response.json" 2>/dev/null)"
-  fi
-  echo "restored $(jq 'length' "$work/body.json") managed keys from $restore_file"
+    | { main: with_entries(select(.key | smtp_key | not)
+                             | select(($b.smtp_host != null) or (.key | test("^mailer_(templates|subjects)_") | not))),
+        smtp: (with_entries(select(.key | smtp_key))
+               | if $b.smtp_host == null
+                 then del(.rate_limit_email_sent) | . + {smtp_pass: null}
+                 else . end) }
+  ' "$restore_file" > "$work/restore-parts.json"
+  jq -c .main "$work/restore-parts.json" > "$work/body.json"
+  jq -c .smtp "$work/restore-parts.json" > "$work/body-smtp.json"
+  local part status
+  for part in body body-smtp; do
+    status="$(http_patch "$work/$part.json")" || die "the Management API could not be reached"
+    if [ "$status" != "200" ]; then
+      die "restore PATCH answered $status: $(jq -r '.message // empty' "$work/patch-response.json" 2>/dev/null)"
+    fi
+  done
+  echo "restored $(($(jq 'length' "$work/body.json") + $(jq 'length' "$work/body-smtp.json"))) managed keys from $restore_file"
 }
 
 do_apply() {

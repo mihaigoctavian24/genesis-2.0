@@ -158,15 +158,22 @@ for secret in "$token" "$smtp_key" "$hook_secret"; do
 done
 [[ "$out" == *"smtp_pass: <redacted>"* ]] || fail "--dry-run does not mark the SMTP password as redacted"
 
-# 7. --restore sends back only managed keys from the backup, never a null secret.
+# 7. --restore sends back only managed keys from the backup, never a null secret; with custom SMTP off in the backup the
+# SMTP keys go in a second PATCH as nulls and mail templates are not sent.
 reset_log
 run --restore "$backup" > /dev/null
-patch="$(ls "$tmp/log"/body-PATCH-*.json)"
-jq -e '.site_url == "http://localhost:3000" and .password_min_length == 6 and .mailer_otp_length == 8' "$patch" > /dev/null \
+[ "$(wc -l < "$tmp/log/requests.log" | tr -d ' ')" = 2 ] || fail "--restore should make two PATCH requests"
+patches=("$tmp/log"/body-PATCH-*.json)
+main="${patches[0]}"
+smtp="${patches[1]}"
+jq -e '.site_url == "http://localhost:3000" and .password_min_length == 6 and .mailer_otp_length == 8' "$main" > /dev/null \
   || fail "--restore did not send the saved values"
-jq -e 'has("external_google_enabled") or has("password_hibp_enabled") or has("smtp_pass") or has("hook_before_user_created_secrets") | not' "$patch" > /dev/null \
+jq -e 'has("external_google_enabled") or has("password_hibp_enabled") or has("smtp_pass") or has("hook_before_user_created_secrets") | not' "$main" > /dev/null \
   || fail "--restore sent a key that is not managed or a null secret"
-[ "$(wc -l < "$tmp/log/requests.log" | tr -d ' ')" = 1 ] || fail "--restore made more than one request"
+jq -e 'keys | map(select(startswith("mailer_templates_") or startswith("smtp_"))) | length == 0' "$main" > /dev/null \
+  || fail "--restore sent SMTP or template keys in the main PATCH"
+jq -e '.smtp_host == null and .smtp_pass == null and (has("rate_limit_email_sent") | not)' "$smtp" > /dev/null \
+  || fail "--restore did not switch custom SMTP off in its second PATCH"
 
 # 8. --check passes on a good config and fails on mailer_autoconfirm true.
 good="$tmp/good.json"
