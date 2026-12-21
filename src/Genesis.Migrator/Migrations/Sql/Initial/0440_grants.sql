@@ -3,6 +3,9 @@
 -- grants it (a default grant would hand UPDATE/DELETE on audit_event to every new table's reader as well).
 -- Nothing is granted to anon, authenticated or service_role.
 
+-- PUBLIC holds EXECUTE on every new function by default; only the application roles get it, explicitly, below.
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA genesis FROM PUBLIC;
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA genesis TO genesis_api;
 REVOKE UPDATE, DELETE ON genesis.audit_event FROM genesis_api;
 REVOKE UPDATE ON genesis.generation_snapshot FROM genesis_api;

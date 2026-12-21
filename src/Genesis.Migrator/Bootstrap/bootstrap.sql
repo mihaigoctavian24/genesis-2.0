@@ -41,8 +41,9 @@ ALTER DEFAULT PRIVILEGES FOR ROLE genesis_migrator IN SCHEMA hangfire
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO genesis_api, genesis_worker;
 ALTER DEFAULT PRIVILEGES FOR ROLE genesis_migrator IN SCHEMA hangfire
   GRANT USAGE, SELECT ON SEQUENCES TO genesis_api, genesis_worker;
-ALTER DEFAULT PRIVILEGES FOR ROLE genesis_migrator IN SCHEMA genesis
-  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+-- Not limited to one schema: a schema-scoped REVOKE only subtracts from schema-scoped grants and leaves PUBLIC's
+-- built-in EXECUTE on new functions in place.
+ALTER DEFAULT PRIVILEGES FOR ROLE genesis_migrator REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- Supabase API roles never get access to the application schemas (kept explicit; only when the roles exist).
 DO $$
