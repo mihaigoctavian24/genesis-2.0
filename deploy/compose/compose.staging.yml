@@ -20,6 +20,8 @@ services:
     image: ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST:?API_DIGEST is required}
     environment:
       ConnectionStrings__redis: redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      # Optional: while empty the API runs without a database, so a VM that predates the database keeps working.
+      ConnectionStrings__genesis: ${API_DB_CONNECTION:-}
 
   worker:
     <<: *app
@@ -27,6 +29,27 @@ services:
     stop_grace_period: 120s
     environment:
       ConnectionStrings__redis: redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      ConnectionStrings__genesis: ${WORKER_DB_CONNECTION:-}
+
+  # Variant B only: `docker compose --profile migrate run --rm migrator`. Staging normally migrates from GitHub
+  # Actions, so the migrator credential never lives on this host. The service reads no env file and sets its
+  # own hardening, so it inherits neither the Redis dependency nor the restart policy of the anchor. Compose
+  # interpolates every service even when its profile is off, so a missing MIGRATOR_DIGEST falls back to an
+  # all-zero digest that no registry can pull, and a missing connection makes the migrator exit 2 with its usage.
+  migrator:
+    profiles: ["migrate"]
+    image: ghcr.io/mihaigoctavian24/genesis-migrator@${MIGRATOR_DIGEST:-sha256:0000000000000000000000000000000000000000000000000000000000000000}
+    restart: "no"
+    command: ["migrate"]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      GENESIS_DB_CONNECTION: ${MIGRATOR_DB_CONNECTION:-}
 
   redis:
     image: redis:8@sha256:f0f308ce3b9a22a57e11df9e8d7fdfc48daf4351c3ca3d2c017a2fb0e9df071a
