@@ -400,7 +400,7 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
         var timetable = Guid.CreateVersion7();
         var version = Guid.CreateVersion7();
         await using var s = await Owner();
-        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Three', '#778899')", faculty, "F" + faculty.ToString("N")[^6..]);
+        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Three', '#778899')", faculty, "F" + faculty.ToString("N")[^6..].ToUpperInvariant());
         await s.ExecAsync("INSERT INTO timetable (id, faculty_id, semester_id) VALUES ($1, $2, $3)", timetable, faculty, Sc.OpenSemester);
         await s.ExecAsync("UPDATE timetable SET published_version_id = $2 WHERE id = $1", timetable, version);
         await s.ExecAsync(
@@ -415,7 +415,7 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
         var faculty = Guid.CreateVersion7();
         var timetable = Guid.CreateVersion7();
         await using var s = await Owner();
-        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Four', '#778899')", faculty, "F" + faculty.ToString("N")[^6..]);
+        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Four', '#778899')", faculty, "F" + faculty.ToString("N")[^6..].ToUpperInvariant());
         await s.ExecAsync("INSERT INTO timetable (id, faculty_id, semester_id) VALUES ($1, $2, $3)", timetable, faculty, Sc.OpenSemester);
         await s.ExecAsync("UPDATE timetable SET published_version_id = $2 WHERE id = $1", timetable, Guid.CreateVersion7());
         await SqlHelpers.ExpectSqlStateAsync(() => s.CommitAsync(), "23503", "timetable_published_version_fk");

@@ -23,6 +23,15 @@ internal sealed record InitConfig(
     public static InitConfig Parse(string json) =>
         JsonSerializer.Deserialize<InitConfig>(json, Options)
         ?? throw new JsonException("The file is empty.");
+
+    /// <summary>
+    /// The configuration with faculty short codes in their stored form (upper case, invariant culture), so the
+    /// validator's duplicate check, the database key and the idempotency of a re-run all compare the same text.
+    /// </summary>
+    public InitConfig Normalized() =>
+        Faculties is null
+            ? this
+            : this with { Faculties = [.. Faculties.Select(f => f?.ShortCode is null ? f! : f with { ShortCode = f.ShortCode.ToUpperInvariant() })] };
 }
 
 internal sealed record InstitutionConfig(

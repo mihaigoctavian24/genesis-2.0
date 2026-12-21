@@ -147,6 +147,54 @@ public sealed class InitScriptTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Short_codes_are_stored_in_upper_case_so_a_re_run_in_lower_case_creates_no_second_faculty()
+    {
+        await using var database = await fixture.CloneAsync(nameof(Short_codes_are_stored_in_upper_case_so_a_re_run_in_lower_case_creates_no_second_faculty));
+        var lower = WriteVariant(json => json.Replace("\"shortCode\": \"FI\"", "\"shortCode\": \"fi\"", StringComparison.Ordinal));
+        try
+        {
+            (await InitAsync(database, lower)).Exit.Should().Be(0);
+            (await InitAsync(database, ConfigPath("example.json"))).Exit.Should().Be(0);
+            var (exit, output) = await InitAsync(database, lower);
+            exit.Should().Be(0, because: output);
+        }
+        finally
+        {
+            File.Delete(lower);
+        }
+
+        (await ScalarAsync<string>(database, "SELECT string_agg(short_code, ',' ORDER BY short_code) FROM genesis.faculty")).Should().Be("FD,FI");
+        await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+            database, "INSERT INTO genesis.faculty (id, short_code, name, color) VALUES (gen_random_uuid(), 'fx', 'Lower', '#000000')"));
+    }
+
+    [Fact]
+    public async Task A_re_run_reports_the_fields_it_leaves_unchanged()
+    {
+        await using var database = await fixture.CloneAsync(nameof(A_re_run_reports_the_fields_it_leaves_unchanged));
+        (await InitAsync(database, ConfigPath("example.json"))).Exit.Should().Be(0);
+        var before = await SnapshotAsync(database);
+
+        var changed = WriteVariant(json => json
+            .Replace("\"shortName\": \"UEX\"", "\"shortName\": \"UEX2\"", StringComparison.Ordinal)
+            .Replace("Facultatea de Drept", "Facultatea de Științe Juridice", StringComparison.Ordinal));
+        try
+        {
+            var (exit, output) = await InitAsync(database, changed);
+            exit.Should().Be(0, because: output);
+            output.Should().Contain("institution.shortName differs").And.Contain("faculty FD exists with a different name")
+                .And.Contain("2 differences left unchanged");
+        }
+        finally
+        {
+            File.Delete(changed);
+        }
+
+        (await SnapshotAsync(database)).Should().Be(before);
+        (await ScalarAsync<string>(database, "SELECT short_name FROM genesis.institution")).Should().Be("UEX");
+    }
+
+    [Fact]
     public async Task A_missing_file_exits_2()
     {
         await using var database = await fixture.CloneAsync(nameof(A_missing_file_exits_2));

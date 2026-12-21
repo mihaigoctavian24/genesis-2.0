@@ -8,7 +8,8 @@ internal static partial class InitValidator
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")]
     private static partial Regex DomainPattern();
 
-    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,16}$")]
+    // Same shape as faculty_short_code_ck and department_code_ck; codes are normalised to upper case before validation.
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]{0,15}$")]
     private static partial Regex FacultyCodePattern();
 
     [GeneratedRegex(@"^#[0-9A-Fa-f]{6}$")]
@@ -58,13 +59,13 @@ internal static partial class InitValidator
             errors.Add("faculties must not be empty.");
         }
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < config.Faculties.Count; i++)
         {
             var faculty = config.Faculties[i];
             if (!FacultyCodePattern().IsMatch(faculty.ShortCode ?? string.Empty))
             {
-                errors.Add($"faculties[{i}].shortCode must be 1-16 letters, digits, '_' or '-'.");
+                errors.Add($"faculties[{i}].shortCode must be 1-16 letters, digits or '_', starting with a letter (stored in upper case).");
             }
             else if (!seen.Add(faculty.ShortCode!))
             {
