@@ -71,4 +71,41 @@ public sealed class OverrideCoverageTests(ScenarioFixture fixture) : IClassFixtu
         await using var s = await OverrideCoverageScenarios.StageAsync(fixture, OverrideVariant.ExamBookingOverlapsCoveredPair);
         await SqlHelpers.ExpectSqlStateAsync(() => s.CommitAsync(), "23P01", "commitment_override_coverage");
     }
+
+    [Theory]
+    [InlineData("another_series")]
+    [InlineData("to_a_proposal")]
+    public async Task Repointing_a_covered_commitments_source_outside_the_approved_pair_is_refused_at_commit(string move)
+    {
+        // A-WR-03: the coverage check depends on the source, so a change of the source columns alone must run it again.
+        var sc = fixture.Data;
+        Guid covered;
+        Guid occurrenceC;
+        Guid proposal;
+        await using (var setup = await fixture.BeginAsync(DatabaseRoles.Migrator))
+        {
+            await setup.LockAsync(sc.OpenSemester);
+            var group = await sc.NewLeafGroupAsync(setup);
+            var seriesA = await sc.NewSeriesAsync(setup);
+            var seriesB = await sc.NewSeriesAsync(setup);
+            var seriesC = await sc.NewSeriesAsync(setup);
+            var occurrenceA = await sc.NewOccurrenceAsync(setup, seriesA, 3, SqlHelpers.At(11, 10, 0), SqlHelpers.At(11, 11, 20), sc.Room1);
+            var occurrenceB = await sc.NewOccurrenceAsync(setup, seriesB, 3, SqlHelpers.At(11, 10, 30), SqlHelpers.At(11, 11, 50), sc.Room2);
+            occurrenceC = await sc.NewOccurrenceAsync(setup, seriesC, 3, SqlHelpers.At(11, 10, 30), SqlHelpers.At(11, 11, 50), sc.Room2);
+            proposal = await sc.NewProposalAsync(setup, await sc.NewThreadAsync(setup));
+            var overrideId = await sc.NewGroupOverrideAsync(setup, seriesA, seriesB, 1L << 2, group, "approved");
+            await sc.InsertCommitmentAsync(setup, "group", group, SqlHelpers.At(11, 10, 0), SqlHelpers.At(11, 11, 20), occurrence: occurrenceA);
+            covered = await sc.InsertCommitmentAsync(
+                setup, "group", group, SqlHelpers.At(11, 10, 30), SqlHelpers.At(11, 11, 50), status: "held", occurrence: occurrenceB, overrideId: overrideId);
+            await setup.CommitAsync();
+        }
+
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        await s.LockAsync(sc.OpenSemester);
+        var update = move == "another_series"
+            ? s.ExecAsync("UPDATE commitment SET occurrence_id = $2 WHERE id = $1", covered, occurrenceC)
+            : s.ExecAsync("UPDATE commitment SET source_kind = 'proposal', occurrence_id = NULL, proposal_id = $2 WHERE id = $1", covered, proposal);
+        (await update).Should().Be(1);
+        await SqlHelpers.ExpectSqlStateAsync(() => s.CommitAsync(), "23P01", "commitment_override_coverage");
+    }
 }
