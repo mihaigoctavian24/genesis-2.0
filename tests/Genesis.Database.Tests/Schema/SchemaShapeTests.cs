@@ -34,6 +34,10 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
          "conflict_proposal_vote", "conflict_thread_watcher", "constraint_override", "override_approval",
          "scheduling_rule", "commitment"];
 
+    public static TheoryData<string> IdentityNotificationAuditAndExchangeTables() =>
+        ["user_invitation", "notification", "notification_preference", "email_outbox", "action_token",
+         "audit_event", "ics_feed", "push_subscription", "exchange_job", "idempotency_request"];
+
     private async Task<T> ScalarAsync<T>(string sql)
     {
         await using var connection = await _db.OpenAsync(DatabaseRoles.Admin);
@@ -70,6 +74,28 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [MemberData(nameof(ConflictRuleAndCommitmentTables))]
     public Task ConflictRuleAndCommitmentTableExists(string table) => AssertTableExistsAsync(table);
 
+    [Theory]
+    [MemberData(nameof(IdentityNotificationAuditAndExchangeTables))]
+    public Task IdentityNotificationAuditAndExchangeTableExists(string table) => AssertTableExistsAsync(table);
+
+    [Fact]
+    public async Task InvitedByIsNullable() =>
+        Assert.Equal("YES", await ScalarAsync<string>(
+            "SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'genesis' AND table_name = 'user_invitation' AND column_name = 'invited_by'"));
+
+    [Theory]
+    [InlineData("timetable_published_version_fk", true)]
+    [InlineData("generation_run_base_version_fk", false)]
+    [InlineData("generation_run_result_version_fk", true)]
+    [InlineData("conflict_thread_accepted_fk", true)]
+    [InlineData("booking_thread_fk", false)]
+    [InlineData("app_user_invitation_fk", false)]
+    [InlineData("conflict_item_commitment_fk", false)]
+    [InlineData("reconciliation_item_series_fk", false)]
+    public async Task CycleConstraintExists(string name, bool deferred) =>
+        Assert.True(await ScalarAsync<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '{name}' AND contype = 'f' AND condeferrable = {deferred} AND condeferred = {deferred})"));
+
     [Fact]
     public async Task CommitmentHasTheExclusionConstraint() =>
         Assert.True(await ScalarAsync<bool>(
@@ -83,7 +109,7 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task GenesisSchemaHasExactlyTheExpectedTables()
     {
-        Assert.Equal(52L, await ScalarAsync<long>(
+        Assert.Equal(62L, await ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
