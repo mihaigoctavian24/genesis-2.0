@@ -4,7 +4,7 @@ namespace Genesis.Scheduling.Tests.Display;
 
 public sealed partial class DisplayVectorFileTests
 {
-    [GeneratedRegex("^0x[0-9A-F]+$")]
+    [GeneratedRegex("^0x(?:0|[1-9A-F][0-9A-F]*)$")]
     private static partial Regex CanonicalHex();
 
     [Fact]
@@ -29,6 +29,22 @@ public sealed partial class DisplayVectorFileTests
             vector.MaskText.Should().Be(vector.Mask.ToHex(), vector.Id);
             vector.PeriodMaskText.Should().Be(vector.PeriodMask.ToHex(), vector.Id);
         }
+    }
+
+    [Theory]
+    [InlineData("0x00FF")]
+    [InlineData("0x00")]
+    [InlineData("0x03FFF")]
+    [InlineData("0x3fff")]
+    [InlineData("3FFF")]
+    [InlineData("0x")]
+    [InlineData("0x8000000000000000")]
+    [InlineData("0x+1")]
+    public void The_loader_refuses_non_canonical_hex_like_the_web_mirror(string text)
+    {
+        var parse = () => DisplayVectors.ParseMask(text);
+
+        parse.Should().Throw<FormatException>();
     }
 
     [Fact]

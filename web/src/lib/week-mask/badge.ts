@@ -1,4 +1,4 @@
-import { ALL_WEEKS, oddWeeks, evenWeeks, popcount, weeksOf } from "./week-mask";
+import { ALL_WEEKS, assertWeekMask, oddWeeks, evenWeeks, popcount, weeksOf } from "./week-mask";
 
 export type BadgeKind = "weekly" | "biweekly" | "single" | "custom";
 
@@ -14,7 +14,8 @@ export interface RecurrenceBadge {
 
 /**
  * Derives the badge of a series mask within its delivery period. A single week is checked first;
- * an empty mask or a mask outside the period is custom.
+ * an empty mask or a mask outside the period is custom. Both masks must be legal (0..2^63-1) and
+ * `meetingsPerWeek` an integer, as in .NET; anything else throws.
  */
 export function deriveBadge(
   mask: bigint,
@@ -22,6 +23,11 @@ export function deriveBadge(
   periodCode: string | null,
   meetingsPerWeek: number,
 ): RecurrenceBadge {
+  assertWeekMask(mask);
+  assertWeekMask(periodMask);
+  if (!Number.isInteger(meetingsPerWeek)) {
+    throw new TypeError(`meetingsPerWeek must be an integer: ${meetingsPerWeek}`);
+  }
   const count = popcount(mask);
   if (count === 1) {
     return {

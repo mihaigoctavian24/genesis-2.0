@@ -40,8 +40,22 @@ internal static class DisplayVectors
 
     public static DisplayVector ById(string id) => All.Single(v => v.Id == id);
 
-    public static WeekMask ParseMask(string text) =>
-        new(ulong.Parse(text[2..], NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+    /// <summary>
+    /// Reads a canonical mask (the exact output of <see cref="WeekMask.ToHex"/>: "0x", upper case, no leading zeros),
+    /// refusing anything else exactly like <c>maskFromHex</c> in the web mirror.
+    /// </summary>
+    public static WeekMask ParseMask(string text)
+    {
+        if (!text.StartsWith("0x", StringComparison.Ordinal)
+            || !ulong.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var bits)
+            || bits > WeekMask.AllWeeks
+            || new WeekMask(bits).ToHex() != text)
+        {
+            throw new FormatException($"Non-canonical week mask hex: {text}");
+        }
+
+        return new WeekMask(bits);
+    }
 
     private static ImmutableArray<DisplayVector> Load()
     {

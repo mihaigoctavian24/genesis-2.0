@@ -1,4 +1,4 @@
-import { MAX_WEEKS } from "./week-mask";
+import { MAX_WEEKS, assertWeekMask } from "./week-mask";
 
 /** One active or inactive cell per semester week and the module boundary. */
 export interface WeekStrip {
@@ -10,6 +10,7 @@ const FIRST_MODULE_WEEKS = 7;
 
 /** Derives the strip of `mask` over `weekCount` weeks (1..63); the separator follows week 7 for M1 and M2 only. */
 export function deriveStrip(mask: bigint, weekCount: number, periodCode: string | null): WeekStrip {
+  assertWeekMask(mask);
   if (!Number.isInteger(weekCount) || weekCount < 1 || weekCount > MAX_WEEKS) {
     throw new RangeError(`weekCount out of range 1..${MAX_WEEKS}: ${weekCount}`);
   }
