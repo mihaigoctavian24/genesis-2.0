@@ -21,11 +21,20 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
                     occurrence_id, booking_id, proposal_id, semester_id, faculty_id, title, override_id, expires_at)
         """;
 
+    // Both are scoped to the ledger's semester: rows of another semester are left alone instead of aborting the transaction
+    // on its semester lock. A hold past its expiry is not confirmed, even before the expiry job has swept it.
     private const string ConfirmSql =
-        "UPDATE genesis.commitment SET status = 'confirmed', expires_at = NULL WHERE source_kind = $1 AND source_id = $2 AND status = 'held'";
+        """
+        UPDATE genesis.commitment SET status = 'confirmed', expires_at = NULL
+         WHERE source_kind = $1 AND source_id = $2 AND semester_id = $3 AND status = 'held'
+           AND (expires_at IS NULL OR expires_at > now())
+        """;
 
     private const string CancelSql =
-        "UPDATE genesis.commitment SET status = 'cancelled', cancelled_at = now() WHERE source_kind = $1 AND source_id = $2 AND status <> 'cancelled'";
+        """
+        UPDATE genesis.commitment SET status = 'cancelled', cancelled_at = now()
+         WHERE source_kind = $1 AND source_id = $2 AND semester_id = $3 AND status <> 'cancelled'
+        """;
 
     // Rows under a force-majeure override are active too: the deferred coverage trigger refuses at commit any overlap
     // with them that is not the approved pair, so the re-check reports them and lets the caller tell them apart.
@@ -80,10 +89,10 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
     }
 
     public Task<int> ConfirmHeldAsync(string sourceKind, Guid sourceId, CancellationToken ct = default) =>
-        RunAsync(ConfirmSql, [sourceKind, sourceId], ct);
+        RunAsync(ConfirmSql, [sourceKind, sourceId, semesterId], ct);
 
     public Task<int> CancelBySourceAsync(string sourceKind, Guid sourceId, CancellationToken ct = default) =>
-        RunAsync(CancelSql, [sourceKind, sourceId], ct);
+        RunAsync(CancelSql, [sourceKind, sourceId, semesterId], ct);
 
     public async Task<IReadOnlyList<CommitmentOverlap>> FindOverlapsAsync(IReadOnlyList<CommitmentDraft> probes, CancellationToken ct = default)
     {
