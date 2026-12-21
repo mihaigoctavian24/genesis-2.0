@@ -42,6 +42,12 @@ function isProblem(value: unknown): value is GenesisProblem {
   return typeof candidate.code === "string" && typeof candidate.traceId === "string";
 }
 
+/*
+ * Week masks. Responses carry `weekMask` (an int64 JSON number, lossy above 2^53 in JavaScript) next to
+ * `weeks: number[]`. Never read `weekMask`: build the mask with `maskFromWeeks(dto.weeks)` from `@/lib/week-mask`.
+ * Requests send `weeks`; the server computes the mask.
+ */
+
 export type AccessTokenSource = () => string | null | Promise<string | null>;
 
 export interface ApiClientOptions {
