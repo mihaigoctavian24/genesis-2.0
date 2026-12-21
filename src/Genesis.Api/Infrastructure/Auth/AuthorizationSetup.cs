@@ -33,6 +33,7 @@ public static class AuthorizationSetup
         services.Replace(ServiceDescriptor.Singleton<IAuthorizationMiddlewareResultHandler, MfaAwareResultHandler>());
         services.AddScoped<IAuthorizationHandler, RoleRequirementHandler>();
 
+        services.TryAddScoped<IFacultyScopeAuthorizer, FacultyScopeAuthorizer>();
         services.TryAddScoped<HttpRlsContextProvider>();
         services.TryAddScoped<ICallerContext>(sp => sp.GetRequiredService<HttpRlsContextProvider>());
         services.TryAddScoped<IRlsContextProvider>(sp => sp.GetRequiredService<HttpRlsContextProvider>());

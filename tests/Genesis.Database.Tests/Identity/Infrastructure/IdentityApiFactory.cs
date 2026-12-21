@@ -124,7 +124,10 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
         public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
         {
             next(app);
-            app.UseEndpoints(endpoints => endpoints.MapGet(
+            app.UseEndpoints(endpoints =>
+            {
+                TestOnlyVersionEndpoint.Map(endpoints);
+                endpoints.MapGet(
                 "/api/v1/__test/rls",
                 async (ICallerContext caller, IRlsContextProvider rls, IUnitOfWork unitOfWork, CancellationToken ct) =>
                 {
@@ -143,7 +146,8 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
                         reader.GetString(0),
                         reader.GetString(1),
                         reader.GetString(2)));
-                }).RequireAuthorization());
+                }).RequireAuthorization();
+            });
         };
     }
 }
