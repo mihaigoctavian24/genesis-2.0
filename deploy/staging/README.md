@@ -61,7 +61,9 @@ Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semn
 
 ## 4.1 Ce face `deploy.sh`
 
-- scrie digesturile noi în `.env.images.new` și pornește serviciile cu ele;
+- scrie digesturile noi în `.env.images.new`;
+- refuză deployul, fără să atingă serviciile care rulează, dacă `api` sau `worker` ar primi o conexiune la bază (din `.env.db` sau, pe un VM vechi, din `.env.staging`) fără ca `STAGING_DB_ENABLED` să fie `true`: codul nou nu pornește pe o schemă nemigrată. Job-ul `deploy-staging` îi transmite valoarea variabilei de depozit; la o rulare manuală pe VM se dă explicit (`STAGING_DB_ENABLED=true bash deploy.sh <API_DIGEST> <WORKER_DIGEST>`);
+- pornește serviciile cu digesturile noi;
 - reîncarcă întotdeauna Caddy (dosarul `deploy/caddy` e montat întreg, deci o modificare a `Caddyfile` ajunge în container);
 - așteaptă ca toate serviciile, inclusiv cele oprite, să fie `running` (și `healthy` unde au verificare: Redis) fără nicio repornire timp de 45 s;
 - verifică `/health/ready` prin Caddy și că worker-ul a scris un heartbeat după pornire;
@@ -72,7 +74,7 @@ Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semn
 Schema aplicației (`genesis`) stă în baza de date PostgreSQL a proiectului Supabase și se administrează doar cu `genesis-migrator`, niciodată cu `supabase db push`. Schema `genesis` nu se adaugă la schemele expuse ale Supabase.
 
 - Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging-admin` (§4.3). El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediilor GitHub (§4.3) și în `.env.db` de pe VM (mod 600, §3). După pregătire, `STAGING_DB_ADMIN_CONNECTION` se șterge din `staging-admin` și se adaugă din nou doar pentru o nouă rulare a `bootstrap` (de exemplu, la rotația parolelor).
-- `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM.
+- `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM. Cât timp variabila nu este `true`, `deploy.sh` refuză un deploy în care serviciile ar avea conexiuni la bază (§4.1).
 - Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.db` (§3) sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
 - `init` se rulează doar cu un fișier al operatorului, păstrat în afara depozitului; `deploy/init/example.json` conține doar date fictive.
 - Varianta B, dacă migrarea trebuie rulată de pe VM: comenzile de mai jos rulează `migrate` și apoi `verify`, ca fluxul din GitHub Actions. Compose interpolează toate serviciile, nu doar pe cel rulat, deci primește și `.env.images` (digesturile `api` și `worker` ale ultimului deploy). Profilul `migrate` nu pornește la `up`. Credențialul se citește de la tastatură, fără ecou, deci nu ajunge în istoricul shell-ului, nici într-un fișier, și se șterge din sesiune la final.

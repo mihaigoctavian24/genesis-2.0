@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Runs on the staging VM as the deploy user. Usage: deploy.sh <API_DIGEST> <WORKER_DIGEST>
+# Runs on the staging VM as the deploy user. Usage: [STAGING_DB_ENABLED=true] deploy.sh <API_DIGEST> <WORKER_DIGEST>
+# STAGING_DB_ENABLED says whether migrations ran for this deploy (the CI job passes the repository variable). Without
+# it, a deploy whose api or worker would connect to the database is refused: new code must not meet an unmigrated
+# schema.
 # The GHCR login is done by the CI job right before this script and undone right after it;
 # this script stores no registry credential.
 #
@@ -118,6 +121,30 @@ deploy_with() {
 }
 
 printf 'API_DIGEST=%s\nWORKER_DIGEST=%s\n' "$api_digest" "$worker_digest" > .env.images.new
+
+# Exit 0 when api or worker resolves a non-empty database connection, 1 when neither does, 2 when the compose file
+# cannot be resolved. The resolved configuration holds secrets, so it is only searched, never printed.
+db_connections_set() {
+  local resolved
+  resolved=$(compose_with "$1" config --format json api worker) || return 2
+  grep -qE '"ConnectionStrings__genesis": *"[^"]' <<<"$resolved"
+}
+
+if [ "${STAGING_DB_ENABLED:-}" != "true" ]; then
+  db_status=0
+  db_connections_set .env.images.new || db_status=$?
+  if [ "$db_status" -ne 1 ]; then
+    if [ "$db_status" -eq 0 ]; then
+      echo "api or worker has a database connection (.env.db or .env.staging), but STAGING_DB_ENABLED is not" \
+        "true, so no migration ran for this deploy; refusing to deploy. Set the repository variable (or export" \
+        "STAGING_DB_ENABLED=true for a manual run) or empty the connections." >&2
+    else
+      echo "could not resolve compose.staging.yml to check the database connections" >&2
+    fi
+    rm -f .env.images.new
+    exit 1
+  fi
+fi
 
 if deploy_with .env.images.new; then
   mv .env.images.new .env.images

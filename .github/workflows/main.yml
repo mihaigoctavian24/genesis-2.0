@@ -381,13 +381,16 @@ jobs:
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | ssh -F "$SSH_CONFIG" staging "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
 
+      # deploy.sh refuses to point api or worker at the database unless the migrate step above was enabled.
       - name: Deploy by digest
         env:
           API_DIGEST: ${{ needs.images.outputs.api_digest }}
           WORKER_DIGEST: ${{ needs.images.outputs.worker_digest }}
+          DB_ENABLED: ${{ vars.STAGING_DB_ENABLED == 'true' }}
         run: |
           set -euo pipefail
-          ssh -F "$SSH_CONFIG" staging "bash /opt/genesis/deploy/staging/deploy.sh '${API_DIGEST}' '${WORKER_DIGEST}'"
+          ssh -F "$SSH_CONFIG" staging \
+            "STAGING_DB_ENABLED='${DB_ENABLED}' bash /opt/genesis/deploy/staging/deploy.sh '${API_DIGEST}' '${WORKER_DIGEST}'"
 
       - name: Smoke tests
         env:
