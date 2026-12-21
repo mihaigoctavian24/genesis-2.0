@@ -80,6 +80,45 @@ describe("domain of a mask (mirror of the .NET WeekMask constructor)", () => {
   });
 });
 
+describe("domain of the parity helpers, badge and strip (mirror of .NET)", () => {
+  it.each([[-1], [64], [1.5], [Number.NaN], [Number.POSITIVE_INFINITY]])(
+    "oddWeeks and evenWeeks refuse a week count of %s",
+    (n) => {
+      expect(() => oddWeeks(n)).toThrow(RangeError);
+      expect(() => evenWeeks(n)).toThrow(RangeError);
+    },
+  );
+
+  it("builds parity masks for every count 0..63 within the legal weeks", () => {
+    expect(oddWeeks(0)).toBe(0n);
+    expect(evenWeeks(0)).toBe(0n);
+    expect(oddWeeks(63) | evenWeeks(63)).toBe(ALL_WEEKS);
+    expect(oddWeeks(63) & evenWeeks(63)).toBe(0n);
+    for (let n = 0; n <= 63; n++) {
+      expect(weeksOf(oddWeeks(n))).toEqual(
+        Array.from({ length: n }, (_, i) => i + 1).filter((w) => w % 2 === 1),
+      );
+    }
+  });
+
+  it.each([[1n << 63n], [(1n << 63n) | 3n], [-1n]])("deriveBadge refuses the mask %s", (mask) => {
+    expect(() => deriveBadge(mask, ALL_WEEKS, null, 1)).toThrow(RangeError);
+    expect(() => deriveBadge(0x3fffn, mask, null, 1)).toThrow(RangeError);
+  });
+
+  it("deriveBadge refuses a non-integer meetings per week", () => {
+    expect(() => deriveBadge(0x3fffn, 0x3fffn, null, 1.5)).toThrow(TypeError);
+  });
+
+  it.each([[1n << 63n], [-1n]])("deriveStrip refuses the mask %s", (mask) => {
+    expect(() => deriveStrip(mask, 14, null)).toThrow(RangeError);
+  });
+
+  it.each([[0], [64], [1.5]])("deriveStrip refuses a week count of %s", (n) => {
+    expect(() => deriveStrip(0n, n, null)).toThrow(RangeError);
+  });
+});
+
 describe("badge and strip", () => {
   it("derives a biweekly odd badge", () => {
     expect(deriveBadge(0x1555n, 0x3fffn, null, 1)).toEqual({
