@@ -6,8 +6,24 @@ export const ALL_WEEKS = (1n << 63n) - 1n;
 
 const CANONICAL_HEX = /^0x[0-9A-F]+$/;
 
+/**
+ * Refuses any value that is not a legal week mask, like the .NET `WeekMask` constructor: the value must be a
+ * `bigint` in 0..2^63-1 (bit 63 never set, never negative). Throws TypeError or RangeError otherwise.
+ */
+export function assertWeekMask(mask: bigint): void {
+  if (typeof mask !== "bigint") {
+    throw new TypeError(`Week mask must be a bigint: ${String(mask)}`);
+  }
+  if (mask < 0n || mask > ALL_WEEKS) {
+    throw new RangeError(`Week mask outside 0..2^63-1: ${mask}`);
+  }
+}
+
 /** Parses a canonical mask: `0x` followed by upper-case hex digits, no bit 63. Throws RangeError otherwise. */
 export function maskFromHex(hex: string): bigint {
+  if (typeof hex !== "string") {
+    throw new TypeError(`Week mask hex must be a string: ${String(hex)}`);
+  }
   if (!CANONICAL_HEX.test(hex)) {
     throw new RangeError(`Non-canonical week mask hex: ${hex}`);
   }
@@ -30,19 +46,25 @@ export function maskFromWeeks(weeks: readonly number[]): bigint {
   return mask;
 }
 
-/** Number of weeks set in the mask. */
+/** Number of weeks set in the mask. Throws for an illegal mask (negative or using bit 63). */
 export function popcount(mask: bigint): number {
+  assertWeekMask(mask);
   let count = 0;
-  let rest = mask;
-  while (rest !== 0n) {
-    rest &= rest - 1n;
+  for (let rest = mask; rest !== 0n; rest &= rest - 1n) {
     count++;
   }
   return count;
 }
 
-/** The week numbers set in the mask, ascending. */
+/** Complement within the 63 legal weeks (mirror of .NET `WeekMask.Not`); never use the bare `~` on a mask. */
+export function not(mask: bigint): bigint {
+  assertWeekMask(mask);
+  return ~mask & ALL_WEEKS;
+}
+
+/** The week numbers set in the mask, ascending. Throws for an illegal mask. */
 export function weeksOf(mask: bigint): number[] {
+  assertWeekMask(mask);
   const weeks: number[] = [];
   for (let week = 1; week <= MAX_WEEKS; week++) {
     if (((mask >> BigInt(week - 1)) & 1n) === 1n) {
@@ -52,8 +74,9 @@ export function weeksOf(mask: bigint): number[] {
   return weeks;
 }
 
-/** Canonical hex text: upper case, `0x` prefix, no padding. */
+/** Canonical hex text: upper case, `0x` prefix, no padding. Throws for an illegal mask. */
 export function toHex(mask: bigint): string {
+  assertWeekMask(mask);
   return `0x${mask.toString(16).toUpperCase()}`;
 }
 

@@ -3,9 +3,11 @@ import { deriveBadge } from "./badge";
 import { deriveStrip } from "./strip";
 import {
   ALL_WEEKS,
+  assertWeekMask,
   evenWeeks,
   maskFromHex,
   maskFromWeeks,
+  not,
   oddWeeks,
   popcount,
   toHex,
@@ -38,6 +40,43 @@ describe("week mask helpers", () => {
     expect(popcount(ALL_WEEKS)).toBe(63);
     expect(oddWeeks(14)).toBe(0x1555n);
     expect(evenWeeks(14)).toBe(0x2aaan);
+  });
+});
+
+describe("domain of a mask (mirror of the .NET WeekMask constructor)", () => {
+  const illegal = [-1n, -16384n, ~0x3fffn, 1n << 63n, (1n << 63n) | 3n, 1n << 64n];
+
+  it.each(illegal.map((m) => [m]))("popcount refuses %s instead of looping", (mask) => {
+    expect(() => popcount(mask)).toThrow(RangeError);
+  });
+
+  it.each(illegal.map((m) => [m]))("weeksOf, toHex, not and assertWeekMask refuse %s", (mask) => {
+    expect(() => weeksOf(mask)).toThrow(RangeError);
+    expect(() => toHex(mask)).toThrow(RangeError);
+    expect(() => not(mask)).toThrow(RangeError);
+    expect(() => assertWeekMask(mask)).toThrow(RangeError);
+  });
+
+  it("refuses a mask that is not a bigint", () => {
+    for (const bad of [5, "0x5", null, undefined]) {
+      expect(() => popcount(bad as unknown as bigint)).toThrow(TypeError);
+      expect(() => toHex(bad as unknown as bigint)).toThrow(TypeError);
+    }
+    expect(() => maskFromHex(5 as unknown as string)).toThrow(TypeError);
+  });
+
+  it("accepts the bounds 0 and 2^63-1", () => {
+    expect(popcount(0n)).toBe(0);
+    expect(toHex(ALL_WEEKS)).toBe("0x7FFFFFFFFFFFFFFF");
+    expect(weeksOf(ALL_WEEKS)).toHaveLength(63);
+  });
+
+  it("complements within the 63 legal weeks", () => {
+    expect(not(0x3fffn)).toBe(ALL_WEEKS & ~0x3fffn);
+    expect(popcount(not(0x3fffn))).toBe(49);
+    expect(not(0n)).toBe(ALL_WEEKS);
+    expect(not(ALL_WEEKS)).toBe(0n);
+    expect(not(not(0x1555n))).toBe(0x1555n);
   });
 });
 
