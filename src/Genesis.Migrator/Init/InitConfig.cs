@@ -2,7 +2,10 @@ using System.Text.Json;
 
 namespace Genesis.Migrator.Init;
 
-/// <summary>Installation file read by <c>genesis-migrator init</c>. Unknown properties are rejected.</summary>
+/// <summary>
+/// Installation file read by <c>genesis-migrator init</c>. Unknown properties are rejected, and so are a missing
+/// required property and an explicit <c>null</c> for a non-nullable one; optional properties have defaults.
+/// </summary>
 internal sealed record InitConfig(
     InstitutionConfig Institution,
     IReadOnlyList<FacultyConfig> Faculties,
@@ -14,6 +17,7 @@ internal sealed record InitConfig(
     {
         UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
         RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -37,12 +41,12 @@ internal sealed record InitConfig(
 internal sealed record InstitutionConfig(
     string Name,
     string ShortName,
-    string? LogoUrl,
     string TimeZone,
     string DefaultLanguage,
     IReadOnlyList<string> AllowedEmailDomains,
-    IReadOnlyList<string> StudentEmailDomains);
+    IReadOnlyList<string> StudentEmailDomains,
+    string? LogoUrl = null);
 
-internal sealed record FacultyConfig(string ShortCode, string Name, string? NameEn, string Color);
+internal sealed record FacultyConfig(string ShortCode, string Name, string Color, string? NameEn = null);
 
 internal sealed record AccountConfig(string Email, string DisplayName);

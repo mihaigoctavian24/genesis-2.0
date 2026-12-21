@@ -62,7 +62,13 @@ internal static partial class InitValidator
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < config.Faculties.Count; i++)
         {
-            var faculty = config.Faculties[i];
+            // JSON null elements are not covered by the nullable annotations of the element type.
+            if (config.Faculties[i] is not { } faculty)
+            {
+                errors.Add($"faculties[{i}] must be an object, not null.");
+                continue;
+            }
+
             if (!FacultyCodePattern().IsMatch(faculty.ShortCode ?? string.Empty))
             {
                 errors.Add($"faculties[{i}].shortCode must be 1-16 letters, digits or '_', starting with a letter (stored in upper case).");

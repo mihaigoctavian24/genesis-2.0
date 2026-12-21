@@ -194,6 +194,54 @@ public sealed class InitScriptTests(PostgresFixture fixture)
         (await ScalarAsync<string>(database, "SELECT short_name FROM genesis.institution")).Should().Be("UEX");
     }
 
+    [Theory]
+    [InlineData("\"firstAdmin\": { \"email\": \"admin@universitate.example\", \"displayName\": \"Administrator Exemplu\" },", "")]
+    [InlineData("\"timeZone\": \"Europe/Bucharest\",", "")]
+    [InlineData("\"faculties\": [", "\"faculties\": [null, ")]
+    [InlineData("\"studentEmailDomains\": [\"stud.universitate.example\"]", "\"studentEmailDomains\": [null]")]
+    public async Task A_structurally_incomplete_file_exits_2_with_a_message_instead_of_crashing(string original, string replacement)
+    {
+        // A-WR-11: a missing required property or a null element used to surface as a NullReferenceException.
+        await using var database = await fixture.CloneAsync(nameof(A_structurally_incomplete_file_exits_2_with_a_message_instead_of_crashing));
+        var before = await SnapshotAsync(database);
+        var file = WriteVariant(json =>
+        {
+            json.Should().Contain(original);
+            return json.Replace(original, replacement, StringComparison.Ordinal);
+        });
+        try
+        {
+            var (exit, output) = await InitAsync(database, file);
+            exit.Should().Be(2, because: output);
+            output.Should().Contain("init: the file is not valid");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        (await SnapshotAsync(database)).Should().Be(before);
+    }
+
+    [Fact]
+    public async Task The_optional_logo_and_english_names_may_be_omitted()
+    {
+        await using var database = await fixture.CloneAsync(nameof(The_optional_logo_and_english_names_may_be_omitted));
+        var file = WriteVariant(json => System.Text.RegularExpressions.Regex.Replace(
+            json.Replace("\"logoUrl\": null,", string.Empty, StringComparison.Ordinal), "\"nameEn\": \"[^\"]*\", ", string.Empty));
+        try
+        {
+            var (exit, output) = await InitAsync(database, file);
+            exit.Should().Be(0, because: output);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        (await ScalarAsync<long>(database, "SELECT count(*) FROM genesis.faculty WHERE name_en IS NULL")).Should().Be(2);
+    }
+
     [Fact]
     public async Task A_missing_file_exits_2()
     {
