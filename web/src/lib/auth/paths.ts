@@ -15,3 +15,12 @@ export function isPublicPath(pathname: string): boolean {
       pathname === `/${locale}/~offline`,
   );
 }
+
+/** The path to open after signing in: a path of this site only, never another origin or a protocol-relative URL. */
+export function safeNext(next: string | undefined, locale: string): string {
+  const fallback = `/${locale}`;
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
+    return fallback;
+  }
+  return next;
+}

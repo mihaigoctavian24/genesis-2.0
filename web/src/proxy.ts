@@ -2,7 +2,8 @@ import createMiddleware from "next-intl/middleware";
 import { NextResponse, type NextRequest } from "next/server";
 import { routing } from "@/i18n/routing";
 import { buildCspReportOnly, CSP_HEADER, originOf } from "@/lib/security/csp";
-import { createProxySupabase, isPublicPath, localeOfPath } from "@/lib/supabase/proxy";
+import { isPublicPath, localeOfPath } from "@/lib/auth/paths";
+import { createProxySupabase } from "@/lib/supabase/proxy";
 
 const handleI18n = createMiddleware(routing);
 

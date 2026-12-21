@@ -14,6 +14,8 @@ export const staleTime = {
 
 export function meQuery() {
   return queryOptions({
+    // 401 and 403 answers are decisions, not glitches: the screen reacts to them at once.
+    retry: false,
     queryKey: ["me"],
     queryFn: async () => {
       const { data, error, response } = await api.GET("/api/v1/me");
@@ -28,9 +30,10 @@ export function meQuery() {
 }
 
 /** The institution's public record (names, logo, e-mail domains); anonymous, so the sign-in page can use it. */
-export function institutionQuery() {
+export function institutionQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return queryOptions({
     queryKey: ["institution"],
+    enabled,
     queryFn: async () => {
       const { data, error, response } = await publicApi.GET("/api/v1/institution");
       if (!response.ok || data === undefined) {
