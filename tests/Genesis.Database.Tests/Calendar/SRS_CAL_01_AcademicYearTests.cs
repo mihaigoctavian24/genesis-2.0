@@ -77,12 +77,23 @@ public sealed class SRS_CAL_01_AcademicYearTests(PostgresFixture fixture) : IAsy
     [Fact]
     public async Task SRS_CAL_01_every_authenticated_user_lists_the_years_newest_first()
     {
-        await CalendarApiCalls.CreateYearAsync(_data.AsSg(), "2031-2032", new DateOnly(2031, 10, 1), new DateOnly(2032, 9, 30), ct: Ct);
-        await CalendarApiCalls.CreateYearAsync(_data.AsSg(), "2032-2033", new DateOnly(2032, 10, 1), new DateOnly(2033, 9, 30), ct: Ct);
+        var first = await CalendarApiCalls.CreateYearAsync(_data.AsSg(), "2031-2032", new DateOnly(2031, 10, 1), new DateOnly(2032, 9, 30), ct: Ct);
+        var second = await CalendarApiCalls.CreateYearAsync(_data.AsSg(), "2032-2033", new DateOnly(2032, 10, 1), new DateOnly(2033, 9, 30), ct: Ct);
+        await OpenForPlanningAsync(first, new DateOnly(2031, 10, 6), new DateOnly(2032, 1, 25));
+        await OpenForPlanningAsync(second, new DateOnly(2032, 10, 4), new DateOnly(2033, 1, 23));
 
         var years = await _data.AsUserWithoutRoles().GetFromJsonAsync<AcademicYearDto[]>("/api/v1/academic-years", Ct);
 
         years!.Select(y => y.Label).Should().ContainInOrder("2032-2033", "2031-2032");
+    }
+
+    // A year is listed for everyone once one of its semesters has left setup (D-24).
+    private async Task OpenForPlanningAsync(AcademicYearDto year, DateOnly start, DateOnly end)
+    {
+        var semester = await CalendarApiCalls.CreateSemesterAsync(_data.AsSg(), new SemesterCreate(year.Id, 1, start, end, []), Ct);
+        await using var s = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator);
+        await s.ExecAsync("UPDATE semester SET status = 'planning' WHERE id = $1", semester.Id);
+        await s.CommitAsync();
     }
 
     [Theory]

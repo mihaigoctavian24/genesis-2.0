@@ -1,15 +1,20 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace Genesis.Api.Infrastructure.Persistence;
 
-internal sealed class UnitOfWorkScope(
+internal sealed partial class UnitOfWorkScope(
     NpgsqlConnection connection,
     NpgsqlTransaction transaction,
     RlsContext context,
     Guid? ledgerSemesterId,
-    IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories) : IUnitOfWorkScope
+    IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories,
+    ILogger? logger = null) : IUnitOfWorkScope
 {
+    private readonly List<Func<CancellationToken, ValueTask>> _afterCommit = [];
+    private readonly ILogger _logger = logger ?? NullLogger.Instance;
+
     private readonly IUnitOfWorkInterceptorFactory[] _interceptorFactories = [.. interceptorFactories];
 
     public NpgsqlConnection Connection { get; } = connection;
@@ -46,10 +51,35 @@ internal sealed class UnitOfWorkScope(
         }
 
         await Transaction.CommitAsync(ct);
+
+        var actions = _afterCommit.ToArray();
+        _afterCommit.Clear();
+        foreach (var action in actions)
+        {
+            try
+            {
+                await action(ct);
+            }
+            catch (Exception exception)
+            {
+                LogAfterCommitFailed(_logger, exception.GetType().Name);
+            }
+        }
     }
+
+    public void AfterCommit(Func<CancellationToken, ValueTask> action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        _afterCommit.Add(action);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A post-commit action failed ({ExceptionType}); the commit stands")]
+    private static partial void LogAfterCommitFailed(ILogger logger, string exceptionType);
 
     public async ValueTask DisposeAsync()
     {
+        _afterCommit.Clear();
+
         // Disposing an uncommitted transaction rolls it back; a committed one is already finished.
         await Transaction.DisposeAsync();
         await Connection.DisposeAsync();

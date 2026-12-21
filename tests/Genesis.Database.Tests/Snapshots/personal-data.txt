@@ -1,0 +1,15 @@
+# Declared personal-data columns of schema genesis (SRS-LEG-01, N-06; P12 section 10.3).
+# One table.column per line, sorted, with a reason after '#'. A column recognised as personal by name that is not
+# listed here fails SRS_LEG_01_PersonalDataInventoryTests.
+app_user.display_name # name of the person, from the institutional identity provider
+app_user.email # institutional e-mail address, the sign-in identifier (ADR-0017)
+booking.title # free text typed by the booker; the interface warns against personal data
+commitment.title # free text copied from the booking or the course; the interface warns against personal data
+conflict_thread.title # free text typed by the thread opener; the interface warns against personal data
+pending_student_membership.email # e-mail of a student who has no account yet, kept only until first sign-in (ADR-0017 section 4)
+push_subscription.endpoint # identifies a device of the user, deleted when the user unsubscribes
+teacher.academic_title # academic title shown on the timetable
+teacher.email # institutional e-mail address of the teacher
+teacher.full_name # name of the teacher; the group timetable shows the short form only (P12 section 10.3)
+teacher_unavailability.reason # optional, neutral categories only; visible to the faculty and general secretariat (P12 section 10.3)
+user_invitation.email # e-mail of the invited person, until the invitation is accepted or expires

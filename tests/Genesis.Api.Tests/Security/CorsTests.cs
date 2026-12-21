@@ -37,6 +37,36 @@ public sealed class CorsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheSignalRNegotiateHeadersAreAllowedForTheConfiguredOrigin()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/hubs/genesis/negotiate");
+        request.Headers.Add("Origin", "https://web.test");
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "x-signalr-user-agent, authorization");
+
+        var response = await _factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle().Which.Should().Be("https://web.test");
+        response.Headers.GetValues("Access-Control-Allow-Headers").Single()
+            .Split(',', StringSplitOptions.TrimEntries)
+            .Should().Contain(["X-SignalR-User-Agent", "Authorization"]);
+    }
+
+    [Fact]
+    public async Task TheSignalRNegotiateHeadersAreNotAllowedForAnUnknownOrigin()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/hubs/genesis/negotiate");
+        request.Headers.Add("Origin", "https://evil.test");
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "x-signalr-user-agent");
+
+        var response = await _factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+    }
+
+    [Fact]
     public async Task CorrelationIdIsExposedToBrowsers()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/health/live");

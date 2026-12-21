@@ -1,0 +1,63 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { registerVerifier } from "@/lib/auth/mfa-bus";
+import { meQuery } from "@/lib/query/resources";
+import { AuthDialog } from "./AuthDialog";
+
+// The step carries the Supabase client, so it loads when the dialog first opens.
+const SecondFactorStep = lazy(() =>
+  import("./SecondFactorStep").then((module) => ({ default: module.SecondFactorStep })),
+);
+
+/*
+ * Verification dialog (design status: proposal, pending validation, D-28). An action that needs the second factor
+ * and gets `403 auth.mfa_required` opens it through the MFA bus; the API client retries the action once the code
+ * is verified.
+ */
+export function MfaDialog() {
+  const t = useTranslations("Auth");
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const resolver = useRef<((verified: boolean) => void) | undefined>(undefined);
+
+  useEffect(
+    () =>
+      registerVerifier(
+        () =>
+          new Promise<boolean>((resolve) => {
+            resolver.current = resolve;
+            setOpen(true);
+          }),
+      ),
+    [],
+  );
+
+  function finish(verified: boolean) {
+    if (verified) {
+      // The session is now at the second assurance level: the cached account must be read again.
+      void queryClient.invalidateQueries({ queryKey: meQuery().queryKey });
+    }
+    resolver.current?.(verified);
+    resolver.current = undefined;
+    setOpen(false);
+  }
+
+  if (!open) {
+    return null;
+  }
+  return (
+    <AuthDialog
+      title={t("second.dialogTitle")}
+      closeLabel={t("dialog.close")}
+      onClose={() => finish(false)}
+    >
+      <p className="text-sm text-c-text-2">{t("second.dialogHint")}</p>
+      <Suspense fallback={null}>
+        <SecondFactorStep onDone={() => finish(true)} onCancel={() => finish(false)} />
+      </Suspense>
+    </AuthDialog>
+  );
+}

@@ -5,4 +5,22 @@ public static class Policies
 {
     /// <summary>Writes to the academic calendar: general secretariat or administrator.</summary>
     public const string CalendarWrite = "calendar.write";
+
+    /// <summary>Identity administration: administrator.</summary>
+    public const string IdentityAdmin = "identity.admin";
+
+    /// <summary>Managing accounts and role grants: administrator or general secretariat.</summary>
+    public const string UsersManage = "users.manage";
+
+    /// <summary>Inviting users: administrator, general secretariat or faculty secretariat (the faculty scope is checked in the service).</summary>
+    public const string UsersInvite = "users.invite";
+
+    /// <summary>Writing the institution record: administrator.</summary>
+    public const string InstitutionWrite = "institution.write";
+
+    /// <summary>Reading the students of a group: administrator, general secretariat, faculty secretariat or dean office (scope checked in the service).</summary>
+    public const string GroupStudentsRead = "group-students.read";
+
+    /// <summary>Changing the students of a group: administrator, general secretariat or faculty secretariat (scope checked in the service).</summary>
+    public const string GroupStudentsWrite = "group-students.write";
 }

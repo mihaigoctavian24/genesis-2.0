@@ -11,24 +11,24 @@ WHERE n.nspname = 'genesis'
   AND (NOT c.relrowsecurity OR c.relforcerowsecurity)
 ORDER BY c.relname COLLATE "C";
 
--- invariant: table_count_is_62
-SELECT count(*) AS actual, 62 AS expected
+-- invariant: table_count_is_63
+SELECT count(*) AS actual, 63 AS expected
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
-HAVING count(*) <> 62;
+HAVING count(*) <> 63;
 
--- invariant: policy_count_is_84
-SELECT count(*) AS actual, 84 AS expected
+-- invariant: policy_count_is_85
+SELECT count(*) AS actual, 85 AS expected
 FROM pg_policies
 WHERE schemaname = 'genesis'
-HAVING count(*) <> 84;
+HAVING count(*) <> 85;
 
--- invariant: api_all_policy_count_is_55
-SELECT count(*) AS actual, 55 AS expected
+-- invariant: api_all_policy_count_is_56
+SELECT count(*) AS actual, 56 AS expected
 FROM pg_policies
 WHERE schemaname = 'genesis' AND policyname = 'api_all'
-HAVING count(*) <> 55;
+HAVING count(*) <> 56;
 
 -- invariant: application_objects_owned_by_migrator
 SELECT kind, name, owner FROM (

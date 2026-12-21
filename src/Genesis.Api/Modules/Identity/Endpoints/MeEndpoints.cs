@@ -1,25 +1,36 @@
-using System.Security.Claims;
+using Genesis.Api.Modules.Identity.Application;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Identity;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 
 namespace Genesis.Api.Modules.Identity.Endpoints;
 
 public static class MeEndpoints
 {
+    internal const string Tag = "Identity";
+
     public static RouteGroupBuilder MapIdentityEndpoints(this RouteGroupBuilder v1)
     {
-        // The bearer handler already guarantees a UUID sub; a principal from any other scheme without one is refused.
-        v1.MapGet("/me", Results<Ok<MeDto>, UnauthorizedHttpResult> (ClaimsPrincipal user) =>
-                Guid.TryParse(user.FindFirstValue("sub"), out var id)
-                    ? TypedResults.Ok(new MeDto(id))
-                    : TypedResults.Unauthorized())
+        v1.MapGet("/me", async ([FromServices] MeService me, CancellationToken ct) =>
+                (await me.GetAsync(ct)).ToHttpResult(dto => TypedResults.Ok(dto)))
             .WithName("getMe")
             .Produces<MeDto>(StatusCodes.Status200OK)
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
-            .WithTags("Identity")
-            .WithSummary("Returns the authenticated caller.");
+            .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .WithTags(Tag)
+            .WithSummary("Returns the authenticated caller, creating the account on the first sign-in when the institution's rules allow it.");
 
-        return v1;
+        v1.MapPatch("/me", async ([FromBody] MeUpdate request, [FromServices] MeService me, CancellationToken ct) =>
+                (await me.UpdateAsync(request, ct)).ToHttpResult(dto => TypedResults.Ok(dto)))
+            .WithName("updateMe")
+            .Produces<MeDto>(StatusCodes.Status200OK)
+            .Produces<GenesisProblem>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
+            .WithTags(Tag)
+            .WithSummary("Changes the caller's language or display name.");
+
+        return v1.MapInstitutionEndpoints().MapInvitationEndpoints().MapUserEndpoints().MapGroupStudentEndpoints();
     }
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using Genesis.Api.Infrastructure.Auth;
-using Genesis.Contracts.Identity;
 using Genesis.Database.Tests.Calendar.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,18 +35,18 @@ public sealed class CalendarApiFactoryTests(PostgresFixture fixture) : IAsyncLif
     {
         var user = Guid.CreateVersion7();
 
-        var response = await _data.Client(user, roles: null).GetAsync("/api/v1/me", Ct);
+        var response = await _data.Client(user, roles: null).GetAsync("/api/v1/__test/caller", Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<MeDto>(Ct))!.Id.Should().Be(user);
+        (await response.Content.ReadFromJsonAsync<CalendarApiFactory.CallerProbe>(Ct))!.UserId.Should().Be(user);
     }
 
     [Fact]
-    public async Task D_30_the_host_resolves_the_header_role_reader_and_the_fake_clock()
+    public async Task D_30_the_host_resolves_the_header_snapshot_reader_and_the_fake_clock()
     {
         using var scope = _data.Factory.Services.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<IRoleReader>().Should().BeOfType<HeaderRoleReader>();
+        scope.ServiceProvider.GetRequiredService<ICallerSnapshotReader>().Should().BeOfType<HeaderSnapshotReader>();
         scope.ServiceProvider.GetRequiredService<TimeProvider>().Should().BeSameAs(_data.Factory.Clock);
     }
 
@@ -118,7 +117,7 @@ public sealed class CalendarApiFactoryTests(PostgresFixture fixture) : IAsyncLif
     }
 
     [Fact]
-    public async Task D_30_production_keeps_the_fail_closed_reader_in_src()
+    public async Task D_30_production_has_no_test_reader_in_src()
     {
         var root = AppContext.BaseDirectory;
         while (root is not null && !Directory.Exists(Path.Combine(root, "src", "Genesis.Api")))
@@ -130,7 +129,7 @@ public sealed class CalendarApiFactoryTests(PostgresFixture fixture) : IAsyncLif
         var hits = Directory.EnumerateFiles(Path.Combine(root!, "src"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Where(f => File.ReadAllText(f).Contains("TestAuthHandler", StringComparison.Ordinal)
-                        || File.ReadAllText(f).Contains("HeaderRoleReader", StringComparison.Ordinal));
+                        || File.ReadAllText(f).Contains("HeaderSnapshotReader", StringComparison.Ordinal));
         hits.Should().BeEmpty();
         await Task.CompletedTask;
     }

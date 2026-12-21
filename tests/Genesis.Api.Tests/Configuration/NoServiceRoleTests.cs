@@ -16,7 +16,13 @@ public sealed partial class NoServiceRoleTests
     /// Files where D-19 allows the secret key by name (CI or migration tooling only). Values are still never allowed.
     /// Paths are relative to the repository root, with forward slashes.
     /// </summary>
-    private static readonly HashSet<string> SecretKeyNameAllowList = new(StringComparer.Ordinal);
+    private static readonly HashSet<string> SecretKeyNameAllowList = new(StringComparer.Ordinal)
+    {
+        // Local-only tooling: the staging test-user script reads the key from the private .env.local (it refuses CI) and
+        // its test uses a generated stand-in value.
+        "scripts/staging/seed-test-users.sh",
+        "scripts/tests/seed-test-users.test.sh",
+    };
 
     [GeneratedRegex(@"service_role|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE", RegexOptions.IgnoreCase)]
     private static partial Regex ForbiddenName();

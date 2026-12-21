@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Identity.Persistence;
 
-/// <summary>The Identity module's tables: institution, app_user and role_assignment.</summary>
+/// <summary>The Identity module's tables: institution, app_user, role_assignment, invitations and student memberships.</summary>
 internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> options) : DbContext(options)
 {
     public DbSet<Institution> Institutions => Set<Institution>();
@@ -12,6 +12,24 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     public DbSet<AppUser> AppUsers => Set<AppUser>();
 
     public DbSet<RoleAssignment> RoleAssignments => Set<RoleAssignment>();
+
+    public DbSet<UserInvitation> UserInvitations => Set<UserInvitation>();
+
+    public DbSet<StudentMembership> StudentMemberships => Set<StudentMembership>();
+
+    public DbSet<PendingStudentMembership> PendingStudentMemberships => Set<PendingStudentMembership>();
+
+    /// <summary>Read-only: student groups with their faculty, until the academic module offers this as a port.</summary>
+    public DbSet<StudentGroupRef> StudentGroups => Set<StudentGroupRef>();
+
+    /// <summary>Read-only: faculties, to validate the scope of a role grant.</summary>
+    public DbSet<FacultyRef> Faculties => Set<FacultyRef>();
+
+    /// <summary>Read-only: programs with their faculty, to validate the scope of a role grant.</summary>
+    public DbSet<ProgramRef> Programs => Set<ProgramRef>();
+
+    /// <summary>Read-only: the teacher records that are linked to a user, until the availability module offers this as a port.</summary>
+    public DbSet<TeacherRef> TeacherRefs => Set<TeacherRef>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -55,6 +73,72 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             entity.Property(x => x.ProgramId);
             entity.Property(x => x.GrantedBy);
             MapAudit(entity);
+        });
+
+        modelBuilder.Entity<UserInvitation>(entity =>
+        {
+            entity.ToTable("user_invitation", ModelConventions.Schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Email).IsRequired();
+            entity.Property(x => x.Grants).HasColumnType("jsonb").IsRequired();
+            entity.Property(x => x.InvitedBy);
+            entity.Property(x => x.Status).IsRequired().HasDefaultValue("pending");
+            entity.Property(x => x.ExpiresAt);
+            entity.Property(x => x.AcceptedUserId);
+            entity.Property(x => x.AcceptedAt);
+            entity.Property(x => x.RevokedBy);
+            entity.Property(x => x.RevokedAt);
+            entity.Property(x => x.EmailOutboxId);
+            MapAudit(entity);
+        });
+
+        modelBuilder.Entity<StudentMembership>(entity =>
+        {
+            entity.ToTable("student_membership", ModelConventions.Schema);
+            entity.HasKey(x => new { x.UserId, x.StudentGroupId });
+            entity.Property(x => x.CreatedAt).ValueGeneratedOnAdd().HasDefaultValueSql("now()");
+            entity.Property(x => x.UpdatedAt).ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
+            entity.Property(x => x.CreatedBy);
+        });
+
+        modelBuilder.Entity<PendingStudentMembership>(entity =>
+        {
+            entity.ToTable("pending_student_membership", ModelConventions.Schema);
+            entity.HasKey(x => new { x.Email, x.StudentGroupId });
+            entity.Property(x => x.Email).IsRequired();
+            entity.Property(x => x.CreatedBy);
+            entity.Property(x => x.CreatedAt).ValueGeneratedOnAdd().HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<StudentGroupRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT g.id, p.faculty_id FROM genesis.student_group g JOIN genesis.program p ON p.id = g.program_id");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.FacultyId).HasColumnName("faculty_id");
+        });
+
+        modelBuilder.Entity<FacultyRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT f.id FROM genesis.faculty f");
+            entity.Property(x => x.Id).HasColumnName("id");
+        });
+
+        modelBuilder.Entity<ProgramRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT p.id, p.faculty_id FROM genesis.program p");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.FacultyId).HasColumnName("faculty_id");
+        });
+
+        modelBuilder.Entity<TeacherRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT t.id, t.user_id FROM genesis.teacher t WHERE t.user_id IS NOT NULL");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
         });
 
         ModelConventions.Apply(modelBuilder);

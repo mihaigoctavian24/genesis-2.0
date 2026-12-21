@@ -19,6 +19,9 @@ internal sealed class RoleRequirement(params string[] roles) : IAuthorizationReq
 internal sealed partial class RoleRequirementHandler(ICallerContext caller, ILogger<RoleRequirementHandler> logger)
     : AuthorizationHandler<RoleRequirement>
 {
+    /// <summary>The failure reason carried to <see cref="MfaAwareResultHandler"/>.</summary>
+    public const string MfaRequiredReason = "mfa_required";
+
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, RoleRequirement requirement)
     {
         if (!Guid.TryParse(context.User.FindFirstValue("sub"), out var userId))
@@ -36,6 +39,14 @@ internal sealed partial class RoleRequirementHandler(ICallerContext caller, ILog
                 context.Succeed(requirement);
                 return;
             }
+
+            // Not satisfied by the effective roles: when the account holds an elevated role that a second-factor session would
+            // have counted, say so, so the client can ask for the second factor instead of showing a plain refusal.
+            if (caller.UserId == userId && await HoldsElevatedRoleAsync(requirement, cancellation))
+            {
+                context.Fail(new AuthorizationFailureReason(this, MfaRequiredReason));
+                return;
+            }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -50,6 +61,19 @@ internal sealed partial class RoleRequirementHandler(ICallerContext caller, ILog
         }
 
         context.Fail();
+    }
+
+    private async Task<bool> HoldsElevatedRoleAsync(RoleRequirement requirement, CancellationToken ct)
+    {
+        foreach (var role in requirement.Roles)
+        {
+            if (AppRoles.ElevatedByMfa.Contains(role, StringComparer.Ordinal) && await caller.HasRawRoleAsync(role, ct))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Role lookup failed ({ExceptionType}); access denied.")]

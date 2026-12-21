@@ -109,7 +109,7 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task GenesisSchemaHasExactlyTheExpectedTables()
     {
-        Assert.Equal(62L, await ScalarAsync<long>(
+        Assert.Equal(63L, await ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
@@ -214,7 +214,7 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task EveryTableHasRowLevelSecurityAndNoneIsForced()
     {
-        Assert.Equal(62L, await ScalarAsync<long>(
+        Assert.Equal(63L, await ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p') AND c.relrowsecurity
@@ -229,8 +229,8 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task PolicyCountsMatchTheDesign()
     {
-        Assert.Equal(84L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
-        Assert.Equal(55L, await ScalarAsync<long>(
+        Assert.Equal(85L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
+        Assert.Equal(56L, await ScalarAsync<long>(
             "SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis' AND policyname = 'api_all'"));
     }
 

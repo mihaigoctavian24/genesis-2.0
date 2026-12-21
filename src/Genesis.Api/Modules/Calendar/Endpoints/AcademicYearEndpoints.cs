@@ -15,7 +15,7 @@ internal static class AcademicYearEndpoints
                 (await years.ListAsync(ct)).ToHttpResult(list => TypedResults.Ok(list)))
             .WithName("listAcademicYears")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the academic years, newest first.")
+            .WithSummary("Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators.")
             .Produces<AcademicYearDto[]>(StatusCodes.Status200OK)
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json");
 

@@ -1,0 +1,54 @@
+{
+  "urls": {
+    "site_url": "{{WEB_URL}}",
+    "uri_allow_list": "{{WEB_URL}}/**,{{WWW_URL}}/**,https://genesis-2-0-chi.vercel.app/**"
+  },
+  "core": {
+    "disable_signup": false,
+    "external_email_enabled": true,
+    "external_phone_enabled": false,
+    "external_anonymous_users_enabled": false,
+    "security_manual_linking_enabled": false,
+    "mailer_autoconfirm": false,
+    "mailer_allow_unverified_email_sign_ins": false,
+    "mailer_secure_email_change_enabled": true,
+    "sms_autoconfirm": false,
+    "password_min_length": 12,
+    "password_required_characters": "abcdefghijklmnopqrstuvwxyz:ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789",
+    "mailer_otp_length": 6,
+    "mailer_otp_exp": 600,
+    "smtp_max_frequency": 60,
+    "jwt_exp": 3600,
+    "refresh_token_rotation_enabled": true,
+    "security_refresh_token_reuse_interval": 10,
+    "mfa_totp_enroll_enabled": true,
+    "mfa_totp_verify_enabled": true,
+    "mfa_max_enrolled_factors": 10
+  },
+  "limits": {
+    "rate_limit_otp": 30,
+    "rate_limit_verify": 30,
+    "rate_limit_token_refresh": 150
+  },
+  "subjects": {
+    "mailer_subjects_confirmation": "Cod de confirmare GENESIS",
+    "mailer_subjects_magic_link": "Cod de autentificare GENESIS",
+    "mailer_subjects_recovery": "Resetare parolă GENESIS"
+  },
+  "templates": {
+    "mailer_templates_confirmation_content": "confirmation.html",
+    "mailer_templates_magic_link_content": "magic_link.html",
+    "mailer_templates_recovery_content": "recovery.html"
+  },
+  "smtp": {
+    "smtp_host": "smtp.resend.com",
+    "smtp_port": "465",
+    "smtp_user": "resend",
+    "smtp_sender_name": "GENESIS",
+    "rate_limit_email_sent": 30
+  },
+  "hook": {
+    "hook_before_user_created_enabled": true,
+    "hook_before_user_created_uri": "{{API_URL}}/api/v1/auth/hooks/before-user-created"
+  }
+}

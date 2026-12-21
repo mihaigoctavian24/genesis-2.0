@@ -7,6 +7,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    server: { deps: { inline: ["next-intl"] } },
     include: ["src/**/*.test.{ts,tsx}"],
   },
 });

@@ -40,6 +40,15 @@ var authIssuer = builder.AddParameter("auth-issuer");
 var authJwksUrl = builder.AddParameter("auth-jwks-url");
 var authAudience = builder.AddParameter("auth-audience");
 
+// Shared with the local Supabase stack, which runs outside Aspire: scripts/local/setup-auth-secrets.sh writes the same
+// value to supabase/.env and to this user secret.
+var authHookSecret = builder.AddParameter("auth-hook-secret", secret: true);
+
+// Public values of the local Supabase stack, handed to the web application. The publishable key comes from the user
+// secrets (the same script stores it); a Supabase secret key is never given to the API or to the web application.
+var supabaseUrl = builder.AddParameter("supabase-url");
+var supabasePublishableKey = builder.AddParameter("supabase-publishable-key");
+
 var web = builder.AddNextJsApp("web", "../../web");
 
 var api = builder.AddDotnetProject("api", "../Genesis.Api/Genesis.Api.csproj")
@@ -50,7 +59,15 @@ var api = builder.AddDotnetProject("api", "../Genesis.Api/Genesis.Api.csproj")
     .WithEnvironment("Auth__Issuer", authIssuer)
     .WithEnvironment("Auth__JwksUrl", authJwksUrl)
     .WithEnvironment("Auth__Audience", authAudience)
-    .WithEnvironment("Cors__AllowedOrigins__0", web.GetEndpoint("http"));
+    .WithEnvironment("Auth__HookSecret", authHookSecret)
+    .WithEnvironment("Cors__AllowedOrigins__0", web.GetEndpoint("http"))
+    // The Supabase stack runs in containers and calls the sign-up hook on this fixed port; an unproxied endpoint keeps
+    // the listener on 5080 itself instead of behind an Aspire proxy.
+    .WithEndpoint("http", endpoint =>
+    {
+        endpoint.Port = 5080;
+        endpoint.IsProxied = false;
+    });
 
 // No fixed port: Aspire assigns one on loopback, so two local topologies never collide, and the dashboard
 // reports the worker Healthy from its readiness endpoint.
@@ -63,7 +80,9 @@ builder.AddDotnetProject("worker", "../Genesis.Worker/Genesis.Worker.csproj")
     .WaitFor(redis);
 
 web.WithReference(api)
-    .WithEnvironment("NEXT_PUBLIC_API_BASE_URL", api.GetEndpoint("http"));
+    .WithEnvironment("NEXT_PUBLIC_API_BASE_URL", api.GetEndpoint("http"))
+    .WithEnvironment("NEXT_PUBLIC_SUPABASE_URL", supabaseUrl)
+    .WithEnvironment("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey);
 
 builder.Build().Run();
 

@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Audit.Application;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -16,6 +17,7 @@ public static class AuditModule
     public static IServiceCollection AddAuditModule(this IServiceCollection services)
     {
         services.TryAddSingleton<IAuditWriter, AuditWriter>();
+        services.TryAddSingleton<IAccessAuditSink, AccessAuditSink>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IUnitOfWorkInterceptorFactory, AuditInterceptorFactory>());
         return services;
     }

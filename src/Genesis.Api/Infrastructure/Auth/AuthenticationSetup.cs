@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Security.Claims;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Infrastructure.Realtime;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -106,25 +107,36 @@ public static class AuthenticationSetup
 
             options.Events = new JwtBearerEvents
             {
-                OnMessageReceived = RefreshKeysForUnknownKid,
+                OnMessageReceived = ReadHubTokenAndRefreshKeys,
                 OnTokenValidated = ValidateTokenShape,
                 OnChallenge = WriteUnauthenticatedProblem,
             };
         }
 
-        // A token signed with a rotated key must be accepted on its first request, so unknown kids are
-        // resolved here (a rate-limited, awaited reload) instead of by the bearer handler's deferred refresh.
-        private static async Task RefreshKeysForUnknownKid(MessageReceivedContext context)
+        // A browser cannot set a header on a WebSocket, so the hub (and only the hub) takes the token from the query string.
+        // The token read here, from either place, is the one whose key id is resolved before validation: a token signed with
+        // a rotated key must be accepted on its first request, so unknown kids are resolved by a rate-limited, awaited
+        // reload instead of by the bearer handler's deferred refresh.
+        private static async Task ReadHubTokenAndRefreshKeys(MessageReceivedContext context)
         {
+            if (context.Request.Path.StartsWithSegments(RealtimeSetup.HubPath, StringComparison.OrdinalIgnoreCase))
+            {
+                var fromQuery = context.Request.Query["access_token"].ToString();
+                if (!string.IsNullOrEmpty(fromQuery))
+                {
+                    context.Token = fromQuery;
+                }
+            }
+
             var header = context.Request.Headers.Authorization.ToString();
-            if (context.Options.ConfigurationManager is not JwksConfigurationManager manager
-                || !header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+            var raw = context.Token
+                ?? (header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? header["Bearer ".Length..].Trim() : null);
+            if (context.Options.ConfigurationManager is not JwksConfigurationManager manager || string.IsNullOrEmpty(raw))
             {
                 return;
             }
 
             var handler = new JsonWebTokenHandler();
-            var raw = header["Bearer ".Length..].Trim();
             string? kid;
             try
             {

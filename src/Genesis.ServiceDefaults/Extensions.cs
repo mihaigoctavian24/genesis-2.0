@@ -7,6 +7,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Serilog;
+using Serilog.Events;
 using Serilog.Formatting.Compact;
 using Serilog.Sinks.OpenTelemetry;
 
@@ -55,12 +56,12 @@ public static class ServiceDefaultsExtensions
         {
             Predicate = registration => registration.Tags.Contains(LiveTag),
             ResponseWriter = WriteStatusOnly,
-        }).AllowAnonymous();
+        }).WithName("healthLive").AllowAnonymous();
 
         app.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             ResponseWriter = WriteStatusOnly,
-        }).AllowAnonymous();
+        }).WithName("healthReady").AllowAnonymous();
 
         return app;
     }
@@ -70,6 +71,27 @@ public static class ServiceDefaultsExtensions
         context.Response.ContentType = "text/plain";
         context.Response.Headers.CacheControl = "no-store";
         return context.Response.WriteAsync(report.Status.ToString());
+    }
+
+    /// <summary>
+    /// Keeps the framework's "request starting" log record, which carries the whole query string, out of the logs. The
+    /// real-time hub takes its access token from the query string, so the line would hold a bearer token. This applies
+    /// whatever the logging configuration says.
+    /// </summary>
+    public static LoggerConfiguration WithoutRequestQueryStrings(this LoggerConfiguration logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        return logger.MinimumLevel.Override("Microsoft.AspNetCore.Hosting.Diagnostics", LogEventLevel.Warning);
+    }
+
+    // The instrumentation redacts query values by default; for the hub the query is not recorded at all, also when that
+    // default is switched off.
+    private static void DropHubQueryString(System.Diagnostics.Activity activity, HttpRequest request)
+    {
+        if (request.Path.StartsWithSegments("/hubs", StringComparison.OrdinalIgnoreCase))
+        {
+            activity.SetTag("url.query", null);
+        }
     }
 
     private static string? OtlpEndpoint<TBuilder>(this TBuilder builder)
@@ -90,6 +112,7 @@ public static class ServiceDefaultsExtensions
         {
             logger
                 .ReadFrom.Configuration(builder.Configuration)
+                .WithoutRequestQueryStrings()
                 .Enrich.FromLogContext();
 
             // The console stays on even with a collector: `docker logs` keeps working and nothing is lost while it is down.
@@ -122,7 +145,7 @@ public static class ServiceDefaultsExtensions
 
         telemetry.WithTracing(tracing => tracing
             .AddSource("Genesis.*")
-            .AddAspNetCoreInstrumentation()
+            .AddAspNetCoreInstrumentation(options => options.EnrichWithHttpRequest = DropHubQueryString)
             .AddHttpClientInstrumentation());
 
         telemetry.WithMetrics(metrics => metrics

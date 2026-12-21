@@ -1,5 +1,6 @@
 using System.Net;
 using Genesis.Api.Tests.Infrastructure;
+using Genesis.TestSupport;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Genesis.Api.Tests.Auth;
@@ -24,7 +25,7 @@ public sealed class OidcProviderSwapTests : IDisposable
     {
         var token = _second.CreateToken(algorithm: SecurityAlgorithms.RsaSha256);
 
-        var response = await _factory.Client(token).GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await _factory.Client(token).GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
@@ -34,7 +35,7 @@ public sealed class OidcProviderSwapTests : IDisposable
     {
         var token = _first.CreateToken(algorithm: SecurityAlgorithms.RsaSha256);
 
-        var response = await _factory.Client(token).GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await _factory.Client(token).GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }

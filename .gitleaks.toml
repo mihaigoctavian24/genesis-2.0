@@ -27,3 +27,45 @@ paths = [
   '''^(src|tests)/[^/]+/(bin|obj)/''',
   '''^\.tools/''',
 ]
+
+# The signing secret of the published Standard Webhooks specification test vector: public by design, used to prove the
+# verifier against the reference implementation.
+[[allowlists]]
+description = "Standard Webhooks specification test vector"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^tests/Genesis\.Api\.Tests/Security/StandardWebhookVerifierTests\.cs$''',
+]
+regexes = [
+  '''VectorSecret\s*=\s*"whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"''',
+]
+
+# The local authentication suite signs fictional accounts up with fixed test passwords and checks its authenticator-code
+# generator against the RFC 6238 seed (the ASCII text 12345678901234567890 in Base32). None of them protects anything.
+[[allowlists]]
+description = "Fictional test passwords and the RFC 6238 test seed of the local authentication suite"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^tests/Genesis\.Auth\.Tests/(TotpTests|TC100_TotpFlowTests)\.cs$''',
+  '''^tests/Genesis\.Auth\.Tests/Infrastructure/AuthStackFixture\.cs$''',
+]
+regexes = [
+  '''RfcSecret\s*=\s*"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"''',
+  '''(NewPassword|Password)\s*=\s*"Parola-[a-z-]+-2027[AB]"''',
+]
+
+# The component tests of the sign-in screen use a fictional password and a made-up authenticator key in scripted
+# Supabase answers. Neither protects anything.
+[[allowlists]]
+description = "Fictional password and authenticator key in the sign-in component tests"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^web/src/components/auth/(SecondFactorStep|SignUpForm)\.test\.tsx$''',
+]
+regexes = [
+  '''secret:\s*"ABCDEF234567"''',
+  '''password:\s*"Parola-de-test-2027A"''',
+]

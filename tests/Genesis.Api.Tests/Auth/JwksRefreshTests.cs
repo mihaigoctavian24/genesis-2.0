@@ -14,7 +14,7 @@ namespace Genesis.Api.Tests.Auth;
 [Trait("TC", "TC-72")]
 public sealed class JwksRefreshTests : IDisposable
 {
-    private const string MePath = "/api/v1/me";
+    private const string MePath = "/api/v1/__test/whoami";
 
     private readonly FakeTimeProvider _time = new(DateTimeOffset.UtcNow);
     private readonly FakeClockFactory _factory;

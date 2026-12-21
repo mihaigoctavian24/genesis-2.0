@@ -14,6 +14,8 @@
     <Project Path="tests/Genesis.ArchitectureTests.Fixtures/Genesis.ArchitectureTests.Fixtures.csproj" />
     <Project Path="tests/Genesis.ArchitectureTests/Genesis.ArchitectureTests.csproj" />
     <Project Path="tests/Genesis.Api.Tests/Genesis.Api.Tests.csproj" />
+    <Project Path="tests/Genesis.Auth.Tests/Genesis.Auth.Tests.csproj" />
     <Project Path="tests/Genesis.Scheduling.Tests/Genesis.Scheduling.Tests.csproj" />
+    <Project Path="tests/Genesis.TestSupport/Genesis.TestSupport.csproj" />
   </Folder>
 </Solution>

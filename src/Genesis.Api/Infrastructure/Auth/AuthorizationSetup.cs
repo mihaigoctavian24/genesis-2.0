@@ -7,7 +7,7 @@ namespace Genesis.Api.Infrastructure.Auth;
 public static class AuthorizationSetup
 {
     /// <summary>
-    /// Registers the role reader (fail closed unless a reader was registered earlier), the named policies and the
+    /// Registers the caller snapshot reader (fail closed unless a reader was registered earlier), the named policies and the
     /// request-scoped caller context. Called unconditionally, also during build-time OpenAPI generation.
     /// </summary>
     public static WebApplicationBuilder AddGenesisAuthorization(this WebApplicationBuilder builder)
@@ -15,20 +15,32 @@ public static class AuthorizationSetup
         var services = builder.Services;
 
         services.AddHttpContextAccessor();
-        services.TryAddScoped<IRoleReader, FailClosedRoleReader>();
+        services.TryAddScoped<ICallerSnapshotReader, FailClosedSnapshotReader>();
 
-        // One policy for every calendar write, so the identity module changes a single place.
-        services.AddAuthorizationBuilder().AddPolicy(
-            Policies.CalendarWrite,
-            policy => policy
-                .RequireAuthenticatedUser()
-                .AddRequirements(new RoleRequirement(AppRoles.GeneralSecretariat, AppRoles.Admin)));
+        // One policy per kind of privileged action, so the identity module changes a single place.
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.CalendarWrite, RolePolicy(AppRoles.GeneralSecretariat, AppRoles.Admin))
+            .AddPolicy(Policies.IdentityAdmin, RolePolicy(AppRoles.Admin))
+            .AddPolicy(Policies.UsersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
+            .AddPolicy(Policies.UsersInvite, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.InstitutionWrite, RolePolicy(AppRoles.Admin))
+            .AddPolicy(
+                Policies.GroupStudentsRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
+            .AddPolicy(
+                Policies.GroupStudentsWrite,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat));
+        services.Replace(ServiceDescriptor.Singleton<IAuthorizationMiddlewareResultHandler, MfaAwareResultHandler>());
         services.AddScoped<IAuthorizationHandler, RoleRequirementHandler>();
 
+        services.TryAddScoped<IFacultyScopeAuthorizer, FacultyScopeAuthorizer>();
         services.TryAddScoped<HttpRlsContextProvider>();
         services.TryAddScoped<ICallerContext>(sp => sp.GetRequiredService<HttpRlsContextProvider>());
         services.TryAddScoped<IRlsContextProvider>(sp => sp.GetRequiredService<HttpRlsContextProvider>());
 
         return builder;
     }
+
+    private static Action<AuthorizationPolicyBuilder> RolePolicy(params string[] roles) =>
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new RoleRequirement(roles));
 }

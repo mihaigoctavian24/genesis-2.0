@@ -5,7 +5,7 @@ namespace Genesis.Database.Tests.Schema;
 
 /// <summary>
 /// Group A of the design's validation table: data and constraint behaviour (CHECK, foreign keys, exclusion, guards,
-/// run bookkeeping), re-run against the complete 62-table schema with direct SQL.
+/// run bookkeeping), re-run against the complete 63-table schema with direct SQL.
 /// </summary>
 public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<ScenarioFixture>
 {

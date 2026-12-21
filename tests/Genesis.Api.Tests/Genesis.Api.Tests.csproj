@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Genesis.Api\Genesis.Api.csproj" />
+    <ProjectReference Include="..\Genesis.TestSupport\Genesis.TestSupport.csproj" />
   </ItemGroup>
 
 </Project>

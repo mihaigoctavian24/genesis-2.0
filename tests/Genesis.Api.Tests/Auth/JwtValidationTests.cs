@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Genesis.Api.Tests.Infrastructure;
+using Genesis.TestSupport;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Genesis.Api.Tests.Auth;
@@ -8,7 +9,7 @@ namespace Genesis.Api.Tests.Auth;
 [Trait("TC", "TC-72")]
 public sealed class JwtValidationTests : IDisposable
 {
-    private const string MePath = "/api/v1/me";
+    private const string MePath = "/api/v1/__test/whoami";
 
     private readonly GenesisApiFactory _factory = new();
 

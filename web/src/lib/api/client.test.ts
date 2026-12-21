@@ -1,4 +1,5 @@
-import { describe, expect, expectTypeOf, it } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { registerVerifier } from "@/lib/auth/mfa-bus";
 import { maskFromWeeks } from "@/lib/week-mask";
 import { ApiError, createApiClient, type DeliveryPeriodDto, type GenesisProblem } from "./client";
 
@@ -116,5 +117,173 @@ describe("week masks from the contract", () => {
 
     expectTypeOf(period.weeks).toEqualTypeOf<number[]>();
     expect(maskFromWeeks(period.weeks)).toBe(7n);
+  });
+});
+
+describe("session recovery", () => {
+  const problem = (code: string, status: number) =>
+    jsonResponse({ status, title: code, code, traceId: "t" }, status, "application/problem+json");
+
+  /** Answers from a script, one entry per request, and records the requests. */
+  function scripted(...answers: (() => Response)[]) {
+    let index = 0;
+    return fakeFetch(() => {
+      const answer = answers[Math.min(index, answers.length - 1)];
+      index += 1;
+      return answer!();
+    });
+  }
+
+  let unregister: (() => void) | undefined;
+  afterEach(() => unregister?.());
+
+  it("refreshes once on a 401 and retries with the new token", async () => {
+    const { fetch, requests } = scripted(
+      () => problem("auth.unauthenticated", 401),
+      () => jsonResponse({ id: meId }, 200),
+    );
+    const refresh = vi.fn(() => Promise.resolve("fresh"));
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => "old",
+      refresh,
+      onUnauthenticated,
+      fetch,
+    });
+
+    const { data } = await client.GET("/api/v1/me");
+
+    expect(data?.id).toBe(meId);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.headers.get("Authorization")).toBe("Bearer old");
+    expect(requests[1]?.headers.get("Authorization")).toBe("Bearer fresh");
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it("retries at most once and then navigates to sign-in on a second 401", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.unauthenticated", 401));
+    const refresh = vi.fn(() => Promise.resolve("fresh"));
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => "old",
+      refresh,
+      onUnauthenticated,
+      fetch,
+    });
+
+    const { error, response } = await client.GET("/api/v1/me");
+
+    expect(requests).toHaveLength(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(401);
+    expect(ApiError.from(response, error).problem.code).toBe("auth.unauthenticated");
+  });
+
+  it("goes to sign-in without a retry when the session cannot be renewed", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.unauthenticated", 401));
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => "old",
+      refresh: () => Promise.resolve(null),
+      onUnauthenticated,
+      fetch,
+    });
+
+    await client.GET("/api/v1/me");
+
+    expect(requests).toHaveLength(1);
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not try to refresh a request that carried no token", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.unauthenticated", 401));
+    const refresh = vi.fn(() => Promise.resolve("fresh"));
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => null,
+      refresh,
+      onUnauthenticated: vi.fn(),
+      fetch,
+    });
+
+    await client.GET("/api/v1/me");
+
+    expect(refresh).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+  });
+
+  it("re-sends a request body intact on retry", async () => {
+    const { fetch, requests } = scripted(
+      () => problem("auth.unauthenticated", 401),
+      () => jsonResponse({}, 200),
+    );
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => "old",
+      refresh: () => Promise.resolve("fresh"),
+      fetch,
+    });
+
+    await client.PUT("/api/v1/institution", {
+      body: {
+        name: "N",
+        shortName: "S",
+        logoUrl: null,
+        allowedEmailDomains: ["ura.example"],
+        studentEmailDomains: [],
+      },
+    });
+
+    expect(requests).toHaveLength(2);
+    const bodies = await Promise.all(requests.map((r) => r.text()));
+    expect(bodies[1]).toBe(bodies[0]);
+    expect(bodies[1]).toContain("ura.example");
+  });
+
+  it("asks the MFA bus on 403 auth.mfa_required and retries once when verified", async () => {
+    const { fetch, requests } = scripted(
+      () => problem("auth.mfa_required", 403),
+      () => jsonResponse({ id: meId }, 200),
+    );
+    let token = "aal1";
+    unregister = registerVerifier(() => {
+      token = "aal2";
+      return Promise.resolve(true);
+    });
+    const client = createApiClient({ baseUrl, getAccessToken: () => token, fetch });
+
+    const { data } = await client.GET("/api/v1/me");
+
+    expect(data?.id).toBe(meId);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.headers.get("Authorization")).toBe("Bearer aal2");
+  });
+
+  it("surfaces auth.mfa_required when the verification is refused", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.mfa_required", 403));
+    unregister = registerVerifier(() => Promise.resolve(false));
+    const client = createApiClient({ baseUrl, getAccessToken: () => "aal1", fetch });
+
+    const { error, response } = await client.GET("/api/v1/me");
+
+    expect(requests).toHaveLength(1);
+    expect(ApiError.from(response, error).problem.code).toBe("auth.mfa_required");
+  });
+
+  it("does not ask for a verification on another 403", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.forbidden", 403));
+    const verifier = vi.fn(() => Promise.resolve(true));
+    unregister = registerVerifier(verifier);
+    const client = createApiClient({ baseUrl, getAccessToken: () => "aal1", fetch });
+
+    await client.GET("/api/v1/me");
+
+    expect(verifier).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
   });
 });

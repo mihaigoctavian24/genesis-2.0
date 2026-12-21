@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsAspireHost>true</IsAspireHost>
+    <!-- Local parameters (database role passwords, the sign-up hook secret) live in the user secrets of this machine. -->
+    <UserSecretsId>genesis-apphost-local</UserSecretsId>
     <!--
       No lock file for this project: it restores the OS-specific Aspire dashboard and orchestration
       packages (RID-suffixed, e.g. osx-arm64 vs linux-x64), so a lock file generated on one OS breaks

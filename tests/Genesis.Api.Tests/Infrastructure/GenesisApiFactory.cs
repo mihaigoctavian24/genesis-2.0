@@ -1,11 +1,16 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Headers;
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.TestSupport;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Serilog;
@@ -71,13 +76,20 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
                 .Configure(options => options.BackchannelHttpHandler = Jwks);
             services.AddOpenTelemetry().WithTracing(tracing => tracing.AddProcessor(new SimpleActivityExportProcessor(new ConcurrentActivityExporter(Activities))));
             // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
-            services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
+            services.AddSerilog((_, logger) => logger.WithoutRequestQueryStrings().Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
             if (IncludeTestEndpoints)
             {
                 services.AddSingleton<IStartupFilter, TestEndpointsStartupFilter>();
             }
 
             ConfigureTestServices(services);
+        });
+
+        // After the host's own registrations: there is no database here, so callers are active accounts with the token's e-mail.
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICallerSnapshotReader>();
+            services.AddScoped<ICallerSnapshotReader, TokenEchoSnapshotReader>();
         });
     }
 

@@ -96,6 +96,15 @@ jobs:
       - name: Immutability gate regression test
         run: bash scripts/tests/check-migrations-immutable.test.sh
 
+      - name: Local auth secrets script test
+        run: bash scripts/tests/setup-auth-secrets.test.sh
+
+      - name: Hosted auth configuration script test
+        run: bash scripts/tests/configure-auth.test.sh
+
+      - name: Staging test users script test
+        run: bash scripts/tests/seed-test-users.test.sh
+
   dotnet-test:
     name: dotnet-test
     needs: static
@@ -191,8 +200,14 @@ jobs:
       - name: Vitest
         run: npm test
 
+      # The proxy builds a Supabase session client for every request, so the build needs the public settings
+      # (placeholders here: a request without session cookies never reaches Supabase).
       - name: Build
         run: npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:5080
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
 
       # Both smokes run against the standalone server, the one the image ships, not `next start`.
       - name: PWA and CSP smoke

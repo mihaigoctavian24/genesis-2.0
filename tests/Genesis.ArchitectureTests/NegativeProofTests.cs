@@ -152,4 +152,13 @@ public class NegativeProofTests
         var hits = AuditedWriteRule.CheckBulk(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"), ["RoleAssignments"]);
         hits.Should().ContainSingle().Which.Should().Contain("BypassesTheAuditTrail.cs");
     }
+
+    [Fact]
+    public void NestedUnitOfWorkRuleReportsAPlantedPortThatOpensItsOwnUnitOfWork()
+    {
+        var hits = NestedUnitOfWorkRule.Check(FixturesAssembly, FixtureModules + ".Availability.Application", new HashSet<string>(StringComparer.Ordinal));
+        hits.Should().ContainSingle().Which.Should().StartWith("OpensItsOwnUnitOfWork: depends on IUnitOfWork");
+        NestedUnitOfWorkRule.Check(FixturesAssembly, FixtureModules + ".Availability.Application", new HashSet<string>(StringComparer.Ordinal) { "OpensItsOwnUnitOfWork" })
+            .Should().BeEmpty("an exemption silences exactly the type it names");
+    }
 }

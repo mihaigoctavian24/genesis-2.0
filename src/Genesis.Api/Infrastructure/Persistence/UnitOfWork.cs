@@ -9,7 +9,8 @@ namespace Genesis.Api.Infrastructure.Persistence;
 internal sealed class UnitOfWork(
     NpgsqlDataSource dataSource,
     IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories,
-    IOptions<PersistenceOptions>? options = null) : IUnitOfWork, ILedgerUnitOfWork
+    IOptions<PersistenceOptions>? options = null,
+    ILogger<UnitOfWork>? logger = null) : IUnitOfWork, ILedgerUnitOfWork
 {
     // Transaction-scoped (is_local = true): the settings vanish at commit or rollback, so a pooled connection never carries a context over.
     private const string SetContextSql =
@@ -64,7 +65,7 @@ internal sealed class UnitOfWork(
                 batch.BatchCommands.Add(contextCommand);
 
                 await batch.ExecuteNonQueryAsync(ct);
-                return new UnitOfWorkScope(connection, transaction, context, ledgerSemesterId, interceptorFactories);
+                return new UnitOfWorkScope(connection, transaction, context, ledgerSemesterId, interceptorFactories, logger);
             }
             catch
             {

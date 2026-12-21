@@ -2,7 +2,7 @@
 
 Acest ghid descrie cum se pregătește mașina virtuală pe care rulează API-ul, worker-ul, Redis și Caddy în staging. Interfața web rulează separat, pe Vercel (planul Hobby, integrare Git pe acest depozit, directorul rădăcină `web`).
 
-În Faza 1 nu există domeniu propriu: API-ul este expus la `<ip-cu-cratime>.sslip.io` (de exemplu `203-0-113-10.sslip.io`), iar Caddy obține singur certificatul Let's Encrypt.
+Stagingul are domeniu propriu: interfața web e la `https://genesis-schedule.app`, iar API-ul la `https://api.genesis-schedule.app` (înregistrare DNS de tip A spre adresa VM-ului; `API_HOST` = `api.genesis-schedule.app`), iar Caddy obține singur certificatul Let's Encrypt.
 
 ## 1. Mașina virtuală
 
@@ -44,7 +44,7 @@ Completează în `.env.staging`:
 
 - `API_HOST` și `ACME_EMAIL` (adresa de e-mail a contului Let's Encrypt);
 - `Auth__Issuer` și `Auth__JwksUrl`, din adresele de Auth ale proiectului Supabase (adresa URL de Auth și adresa JWKS din consola proiectului); `Auth__Audience` rămâne `authenticated`;
-- `Cors__AllowedOrigins__0`: originea de producție de pe Vercel, fără caractere de înlocuire;
+- `Cors__AllowedOrigins__0`: `https://genesis-schedule.app` (originea de producție), fără caractere de înlocuire; `Cors__AllowedOrigins__1`: vechiul alias Vercel, origine secundară;
 - `REDIS_PASSWORD`.
 
 Completează în `.env.db`, după pregătirea bazei de date (§4.2), `API_DB_CONNECTION` (rolul `genesis_api`) și `WORKER_DB_CONNECTION` (rolul `genesis_worker`), după șabloanele din fișier. Cât timp sunt goale, serviciile rulează fără bază de date.
@@ -52,6 +52,8 @@ Completează în `.env.db`, după pregătirea bazei de date (§4.2), `API_DB_CON
 Cele două fișiere sunt separate intenționat. Fiecare cheie din `.env.staging` ajunge în ambele containere, `api` și `worker`. `.env.db` e folosit doar la interpolarea fișierului Compose (`deploy.sh` îl dă cu `--env-file`), deci API-ul primește doar conexiunea `genesis_api`, iar worker-ul doar pe cea `genesis_worker`. Conexiunile nu se pun niciodată în `.env.staging`; dacă le găsește acolo (un VM pregătit înainte de această separare), `deploy.sh` le folosește în continuare, dar afișează un avertisment până când sunt mutate în `.env.db`.
 
 Cheia secretă Supabase nu se pune niciodată pe VM.
+
+Un al treilea fișier, `.env.auth` (șablon: `.env.auth.example`), conține secretul hook-ului `before-user-created` al Supabase Auth. Nu se completează de mână: jobul `deploy-staging` îl scrie din secretul GitHub `STAGING_AUTH_HOOK_SECRET` (mediul `staging`), prin stdin SSH, cu mod 600, și rsync nu îl atinge. `deploy.sh` îl dă lui Compose doar pentru interpolare, deci secretul ajunge numai în containerul `api`, ca `Auth__HookSecret`. Fără fișier, API-ul pornește, iar hook-ul răspunde 503.
 
 ## 4. Imaginile din GHCR
 
@@ -105,7 +107,7 @@ Ambele job-uri care ating baza de date folosesc același grup de concurență, `
 | `STAGING_SSH_USER` | `deploy` |
 | calea cheii private de deploy | pe calculatorul tău (de exemplu `~/.ssh/genesis-staging-deploy`); o încarcă agentul ca secret |
 | `STAGING_SSH_KNOWN_HOSTS` | ieșirea `ssh-keyscan -t ed25519 <IP>` |
-| `API_HOST` | `<ip-cu-cratime>.sslip.io` |
+| `API_HOST` | `api.genesis-schedule.app` |
 | `ACME_EMAIL` | adresa de e-mail pentru Let's Encrypt |
 
 Deployul se activează setând variabila de depozit `STAGING_ENABLED` la `true`; până atunci job-ul este sărit și rularea rămâne verde.

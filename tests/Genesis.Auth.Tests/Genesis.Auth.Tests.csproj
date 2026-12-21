@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="AwesomeAssertions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+  </ItemGroup>
+
+  <!-- The migrated PostgreSQL template and its roles are the database tests' own; they are compiled in rather than copied. -->
+  <ItemGroup>
+    <Compile Include="..\Genesis.Database.Tests\Infrastructure\PostgresFixture.cs" Link="Infrastructure\Database\PostgresFixture.cs" />
+    <Compile Include="..\Genesis.Database.Tests\Infrastructure\TestDatabase.cs" Link="Infrastructure\Database\TestDatabase.cs" />
+    <Compile Include="..\Genesis.Database.Tests\Infrastructure\DatabaseRoles.cs" Link="Infrastructure\Database\DatabaseRoles.cs" />
+    <None Include="..\..\deploy\init\development.json" Link="deploy\init\development.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Genesis.Api\Genesis.Api.csproj" />
+    <ProjectReference Include="..\..\src\Genesis.Migrator\Genesis.Migrator.csproj" />
+    <ProjectReference Include="..\Genesis.TestSupport\Genesis.TestSupport.csproj" />
+  </ItemGroup>
+
+</Project>

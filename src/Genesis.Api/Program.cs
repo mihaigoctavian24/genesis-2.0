@@ -3,11 +3,16 @@ using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Infrastructure.RateLimiting;
+using Genesis.Api.Infrastructure.Realtime;
+using Genesis.Api.Infrastructure.Redis;
 using Genesis.Api.Modules.Audit.Public;
+using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Api.Modules.Calendar.Endpoints;
 using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Identity.Endpoints;
+using Genesis.Api.Modules.Identity.Public;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -19,27 +24,38 @@ if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
 builder.IgnoreInboundTraceContext();
 builder.Services.AddGenesisProblemDetails();
 builder.Services.AddGenesisJson();
+builder.AddGenesisForwardedHeaders();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
 builder.AddGenesisAuthorization();
+builder.AddGenesisRateLimiting();
+builder.Services.AddOptions<AuthHookOptions>().BindConfiguration(AuthOptions.SectionName);
+builder.Services.AddSingleton<StandardWebhookVerifier>();
+builder.AddGenesisRedis();
+builder.AddGenesisRealtime();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
     builder.Services.AddAuditModule();
+    builder.Services.AddAvailabilityModule();
     builder.Services.AddBookingsModule();
     builder.Services.AddCalendarModule();
+    builder.Services.AddIdentityModule();
 }
 
 builder.Services.AddGenesisOpenApi();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseCorrelationId();
 app.UseApiResponseHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 app.UseAuthentication();
+app.UseRateLimiter();
+app.UseActiveCallerGate();
 app.UseAuthorization();
 
 if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
@@ -52,7 +68,11 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 }
 
+app.MapAuthHook();
+app.MapGenesisHub();
+
 var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
+v1.RequireRateLimiting(RateLimitSetup.Default);
 v1.MapIdentityEndpoints();
 v1.MapCalendarEndpoints();
 
