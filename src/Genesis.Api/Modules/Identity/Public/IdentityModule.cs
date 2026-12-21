@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Realtime;
 using Genesis.Api.Modules.Identity.Application;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -17,6 +18,7 @@ public static class IdentityModule
     {
         ArgumentNullException.ThrowIfNull(services);
         services.Replace(ServiceDescriptor.Scoped<ICallerSnapshotReader, CallerSnapshotReader>());
+        services.TryAddSingleton<HubConnectionRegistry>();
         services.TryAddSingleton<AccessChangeBus>();
         services.AddHttpContextAccessor();
         services.TryAddScoped<IdentityProvisioning>();

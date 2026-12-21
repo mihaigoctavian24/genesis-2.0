@@ -3,6 +3,7 @@ using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Infrastructure.Realtime;
 using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Infrastructure.Redis;
 using Genesis.Api.Modules.Audit.Public;
@@ -31,6 +32,7 @@ builder.AddGenesisRateLimiting();
 builder.Services.AddOptions<AuthHookOptions>().BindConfiguration(AuthOptions.SectionName);
 builder.Services.AddSingleton<StandardWebhookVerifier>();
 builder.AddGenesisRedis();
+builder.AddGenesisRealtime();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
@@ -67,6 +69,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapAuthHook();
+app.MapGenesisHub();
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
 v1.RequireRateLimiting(RateLimitSetup.Default);

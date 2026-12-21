@@ -1,11 +1,13 @@
 using System.Data.Common;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Infrastructure.Realtime;
 using Genesis.Api.Modules.Identity.Application;
 using Genesis.Database.Tests.Identity.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
@@ -43,6 +45,10 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
         await _database.DisposeAsync();
     }
 
+    // No hub connections and no Redis publisher: only the cache is under test here.
+    private static AccessChangeBus NewBus(ICallerSnapshotCache cache) =>
+        new(cache, new HubConnectionRegistry(), new ServiceCollection().BuildServiceProvider(), NullLogger<AccessChangeBus>.Instance);
+
     private UnitOfWork NewUnitOfWork() => new(_dataSource, [_counter]);
 
     private RedisCallerSnapshotCache NewCache(IConnectionMultiplexer? connection = null) =>
@@ -52,7 +58,7 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
     private CallerSnapshotReader NewReader(ICallerSnapshotCache cache)
     {
         var unitOfWork = NewUnitOfWork();
-        var provisioning = new IdentityProvisioning(unitOfWork, [], new AccessChangeBus(cache), new MembershipAuditor(new DiscardingAccessAuditSink()), TimeProvider.System, NullLogger<IdentityProvisioning>.Instance);
+        var provisioning = new IdentityProvisioning(unitOfWork, [], NewBus(cache), new MembershipAuditor(new DiscardingAccessAuditSink()), TimeProvider.System, NullLogger<IdentityProvisioning>.Instance);
         return new CallerSnapshotReader(unitOfWork, cache, provisioning, new HttpContextAccessor());
     }
 
@@ -133,7 +139,7 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
         await IdentitySeed.RoleAsync(_database, user, AppRoles.Teacher);
         var cache = NewCache();
         var reader = NewReader(cache);
-        var bus = new AccessChangeBus(cache);
+        var bus = NewBus(cache);
         (await reader.ReadAsync(user, Ct)).Roles.Should().ContainSingle();
 
         await using (var scope = await NewUnitOfWork().BeginAsync(RlsContext.Empty with { Kind = "system_job", Channel = "system", ActorKind = "system", ContextRef = user }, Ct))
@@ -157,7 +163,7 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
 
         await using (var scope = await NewUnitOfWork().BeginAsync(RlsContext.Empty with { Kind = "system_job", Channel = "system", ActorKind = "system", ContextRef = user }, Ct))
         {
-            new AccessChangeBus(cache).Invalidate(scope, user);
+            NewBus(cache).Invalidate(scope, user);
         }
 
         (await _multiplexer.GetDatabase().KeyExistsAsync(RedisCallerSnapshotCache.Key(user))).Should().BeTrue();
