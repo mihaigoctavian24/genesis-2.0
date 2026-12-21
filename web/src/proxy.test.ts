@@ -34,7 +34,8 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
 process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test";
 process.env.NEXT_PUBLIC_API_BASE_URL = "https://api.test";
 
-const { proxy } = await import("./proxy");
+const { proxy, config } = await import("./proxy");
+const { unstable_doesMiddlewareMatch } = await import("next/experimental/testing/server");
 
 function request(path: string) {
   return new NextRequest(`http://localhost:3000${path}`);
@@ -99,5 +100,66 @@ describe("proxy", () => {
 
     expect(response.status).toBeGreaterThanOrEqual(300);
     expect(new URL(response.headers.get("location") ?? "").pathname).toMatch(/^\/(ro|en)$/);
+  });
+
+  it("forwards the refreshed cookies to this request's rendering (WR-04)", async () => {
+    state.claims = { sub: "u1" };
+    state.refreshed = true;
+    const stale = new NextRequest("http://localhost:3000/ro/orar", {
+      headers: { cookie: "sb-auth-token=stale" },
+    });
+
+    const response = await proxy(stale);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-request-cookie")).toContain("sb-auth-token=fresh");
+    expect(response.headers.get("x-middleware-request-cookie")).not.toContain("stale");
+  });
+
+  it("sends a signed-in visitor away from sign-in, to a safe next (IN-14)", async () => {
+    state.claims = { sub: "u1" };
+
+    const home = await proxy(request("/ro/login"));
+    const next = await proxy(request("/en/login?next=%2Fen%2Forar"));
+    const evil = await proxy(request("/ro/login?next=%2F%09%2Fevil.example"));
+
+    expect(new URL(home.headers.get("location") ?? "").pathname).toBe("/ro");
+    expect(new URL(next.headers.get("location") ?? "").pathname).toBe("/en/orar");
+    const target = new URL(evil.headers.get("location") ?? "");
+    expect(target.origin).toBe("http://localhost:3000");
+    expect(target.pathname).toBe("/ro");
+    expect(home.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("keeps the second-factor step of sign-in open to a signed-in visitor", async () => {
+    state.claims = { sub: "u1" };
+
+    const response = await proxy(request("/ro/login?step=mfa&next=%2Fro"));
+
+    expect(response.status).toBe(200);
+  });
+});
+
+describe("proxy matcher (IN-13)", () => {
+  const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
+
+  it("runs on pages, including paths with a dot in a segment", () => {
+    for (const url of ["/", "/ro", "/ro/login", "/ro/users/ana.pop", "/ro/orar/v1.2", "/icons-x"]) {
+      expect(matches(url)).toBe(true);
+    }
+  });
+
+  it("skips framework files, the service worker, the CSP endpoint and static files", () => {
+    for (const url of [
+      "/_next/static/chunks/a.js",
+      "/serwist/sw.js",
+      "/csp-report",
+      "/manifest.webmanifest",
+      "/icons/icon-192.png",
+      "/images/login-cover.jpg",
+      "/favicon.ico",
+    ]) {
+      expect(matches(url)).toBe(false);
+    }
   });
 });
