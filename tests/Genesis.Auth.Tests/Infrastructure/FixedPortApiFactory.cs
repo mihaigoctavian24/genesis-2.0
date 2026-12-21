@@ -12,14 +12,20 @@ namespace Genesis.Auth.Tests.Infrastructure;
 /// <summary>
 /// The real API on a real Kestrel listener at <c>127.0.0.1:5080</c>, so the identity provider's container can call its
 /// sign-up hook through <c>host.docker.internal</c>. Access tokens are validated against the local stack's JWKS; the
-/// database is a clone of the migrated template, accessed as <c>genesis_api</c>.
+/// database is a clone of the migrated template, accessed as <c>genesis_api</c>. On Linux, <c>host.docker.internal</c>
+/// is the Docker bridge gateway, not the host's loopback, so a run there sets <see cref="ListenAnyVariable"/> and the
+/// listener binds every address (the CI runner; a desktop engine such as OrbStack or Docker Desktop needs no setting).
 /// </summary>
 public sealed class FixedPortApiFactory(TestDatabase database, string hookSecret) : WebApplicationFactory<Program>
 {
+    /// <summary>Set to <c>1</c> to bind the test API on every address instead of the loopback only.</summary>
+    public const string ListenAnyVariable = "GENESIS_AUTH_TEST_LISTEN_ANY";
+
     /// <summary>Starts the listener and checks that it is bound where the identity provider calls.</summary>
     public void Start()
     {
-        UseKestrel(options => options.Listen(IPAddress.Loopback, LocalSupabase.ApiPort));
+        var address = Environment.GetEnvironmentVariable(ListenAnyVariable) == "1" ? IPAddress.Any : IPAddress.Loopback;
+        UseKestrel(options => options.Listen(address, LocalSupabase.ApiPort));
         StartServer();
         var addresses = Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses ?? [];
         if (!addresses.Any(a => a.Contains($":{LocalSupabase.ApiPort}", StringComparison.Ordinal)))
