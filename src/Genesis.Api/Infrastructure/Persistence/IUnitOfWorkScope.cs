@@ -31,6 +31,13 @@ public interface IUnitOfWorkScope : IAsyncDisposable
     /// </summary>
     void MarkFailed();
 
+    /// <summary>
+    /// Registers an action that runs once after <see cref="CommitAsync"/> has committed, in registration order. Each action is
+    /// isolated: one that throws is logged (exception type only) and neither fails the commit nor stops the next. Actions
+    /// are discarded when the scope is rolled back or disposed without a commit.
+    /// </summary>
+    void AfterCommit(Func<CancellationToken, ValueTask> action);
+
     /// <summary>Commits; throws <see cref="InvalidOperationException"/> when the scope was marked failed.</summary>
     Task CommitAsync(CancellationToken ct = default);
 }

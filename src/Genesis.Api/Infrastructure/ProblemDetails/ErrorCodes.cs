@@ -13,6 +13,21 @@ public static class ErrorCodes
 
     public const string RateLimitExceeded = "rate_limit.exceeded";
 
+    /// <summary>The caller holds an elevated role and the session has no second factor; used with 403.</summary>
+    public const string AuthMfaRequired = "auth.mfa_required";
+
+    /// <summary>The account exists at the identity provider but has no application user; used with 403.</summary>
+    public const string IdentityNotProvisioned = "identity.not_provisioned";
+
+    /// <summary>The invited address is outside the institution's allowed e-mail domains; used with 422.</summary>
+    public const string IdentityInvitationDomainNotAllowed = "identity.invitation.domain_not_allowed";
+
+    /// <summary>The role cannot be assigned through this operation; used with 422.</summary>
+    public const string IdentityUserRoleNotAssignable = "identity.user.role_not_assignable";
+
+    /// <summary>The change would leave the system without an active administrator; used with 409.</summary>
+    public const string IdentityUserLastAdmin = "identity.user.last_admin";
+
     public const string Unexpected = "platform.unexpected";
 
     public const string CommitmentOverlap = "commitment.overlap";
