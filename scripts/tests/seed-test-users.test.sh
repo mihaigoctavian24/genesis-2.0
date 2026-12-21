@@ -41,12 +41,13 @@ SHIM
 chmod +x "$tmp/bin/curl"
 
 fail() { echo "FAIL: $*" >&2; exit 1; }
-run() { PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_EXISTING="$tmp/existing" bash "$here/scripts/staging/seed-test-users.sh" --env-local "$tmp/.env.local"; }
+run() { env -u CI PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_EXISTING="$tmp/existing" bash "$here/scripts/staging/seed-test-users.sh" --env-local "$tmp/.env.local"; }
 : > "$tmp/existing"
 
 # 1. CI set: exit 3, no request.
 set +e
-CI=true run > /dev/null 2>&1
+env CI=true PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_EXISTING="$tmp/existing" \
+  bash "$here/scripts/staging/seed-test-users.sh" --env-local "$tmp/.env.local" > /dev/null 2>&1
 code=$?
 set -e
 [ "$code" = 3 ] || fail "CI=true exited $code, expected 3"
