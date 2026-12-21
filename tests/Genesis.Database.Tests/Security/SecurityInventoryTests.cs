@@ -35,6 +35,21 @@ public sealed class SecurityInventoryTests(PostgresFixture fixture)
         output.Should().Contain("verify passed");
     }
 
+    [Fact]
+    public async Task A_password_in_the_connection_argument_draws_a_warning_and_the_environment_variable_does_not()
+    {
+        // A-IN-05: arguments are visible in the process list and the shell history.
+        await using var database = await fixture.CloneAsync(nameof(A_password_in_the_connection_argument_draws_a_warning_and_the_environment_variable_does_not));
+        var (_, fromArgument) = await VerifyAsync(database);
+        fromArgument.Should().Contain("warning: --connection carries a password");
+
+        var log = new StringWriter(CultureInfo.InvariantCulture);
+        var exit = await MigratorApp.RunAsync(
+            ["verify"], new Dictionary<string, string> { ["GENESIS_DB_CONNECTION"] = database.ConnectionString(DatabaseRoles.Migrator) }, log, TestContext.Current.CancellationToken);
+        exit.Should().Be(0, because: log.ToString());
+        log.ToString().Should().NotContain("warning");
+    }
+
     [Theory]
     [InlineData(DatabaseRoles.Migrator, "ALTER TABLE genesis.room DISABLE ROW LEVEL SECURITY", "row_level_security_enabled_and_not_forced", "room")]
     [InlineData(DatabaseRoles.Migrator, "ALTER TABLE genesis.room FORCE ROW LEVEL SECURITY", "row_level_security_enabled_and_not_forced", "room")]

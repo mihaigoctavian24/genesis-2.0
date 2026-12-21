@@ -36,7 +36,8 @@ Reguli verificate înainte de orice scriere (la o eroare comanda se oprește cu 
 ## Rulare
 
 ```bash
-genesis-migrator init --file deploy/init/development.json --connection "<șirul de conexiune genesis_migrator>"
+export GENESIS_DB_CONNECTION="<șirul de conexiune genesis_migrator>"   # din secretul mediului, nu scris de mână
+genesis-migrator init --file deploy/init/development.json
 ```
 
-Șirul de conexiune poate veni și din variabila `GENESIS_DB_CONNECTION`. A doua rulare cu același fișier nu schimbă nimic. Un fișier cu altă identitate a instituției (alt nume sau alte domenii) este refuzat cu codul 1, iar baza de date rămâne neschimbată. Evenimentele de audit ale instalării sunt scrise cu actorul `system`.
+Șirul de conexiune vine din variabila `GENESIS_DB_CONNECTION`. Argumentul `--connection` există doar pentru dezvoltarea locală: un șir cu parolă dat ca argument se vede în lista proceselor și în istoricul shell-ului, iar comanda afișează un avertisment când îl primește. A doua rulare cu același fișier nu schimbă nimic. Un fișier cu altă identitate a instituției (alt nume sau alte domenii) este refuzat cu codul 1, iar baza de date rămâne neschimbată. Evenimentele de audit ale instalării sunt scrise cu actorul `system`.

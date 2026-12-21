@@ -13,7 +13,8 @@ public static class MigratorApp
           migrate     apply pending migrations (genesis_migrator role)
           init        fill the institution, faculties and first invitations from --file (genesis_migrator role)
           verify      check the security invariants of the database (exit 1 on any violation)
-        The connection string can also come from the GENESIS_DB_CONNECTION environment variable.
+        Prefer the GENESIS_DB_CONNECTION environment variable: a --connection argument with a password is visible in
+        the process list and the shell history, so use it only for local development.
         """;
 
     public static Task<int> RunAsync(string[] args, TextWriter? output = null, CancellationToken ct = default) =>
@@ -65,6 +66,12 @@ public static class MigratorApp
             return 2;
         }
 
+        if (connection is not null && CarriesPassword(connection))
+        {
+            output.WriteLine(
+                $"warning: --connection carries a password, visible in the process list and the shell history; prefer {ConnectionVariable}.");
+        }
+
         connection ??= Env(ConnectionVariable);
         if (string.IsNullOrWhiteSpace(connection))
         {
@@ -87,6 +94,19 @@ public static class MigratorApp
             // Only the message: connection strings and passwords never reach the output.
             output.WriteLine($"{verb} failed: {ex.GetType().Name}: {ex.Message}");
             return 1;
+        }
+    }
+
+    private static bool CarriesPassword(string connection)
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(new Npgsql.NpgsqlConnectionStringBuilder(connection).Password);
+        }
+        catch (ArgumentException)
+        {
+            // A malformed string fails later with its own message; whether it holds a password is unknown.
+            return connection.Contains("password", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
