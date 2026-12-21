@@ -96,6 +96,9 @@ jobs:
       - name: Immutability gate regression test
         run: bash scripts/tests/check-migrations-immutable.test.sh
 
+      - name: Local auth secrets script test
+        run: bash scripts/tests/setup-auth-secrets.test.sh
+
   dotnet-test:
     name: dotnet-test
     needs: static
