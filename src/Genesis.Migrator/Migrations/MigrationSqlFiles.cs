@@ -1,0 +1,53 @@
+namespace Genesis.Migrator.Migrations;
+
+/// <summary>
+/// Closed file lists of the migrations that run embedded SQL. A migration runs exactly the files listed for its
+/// resource prefix, in the listed order. An embedded file under the prefix that is not listed, or a listed file that is
+/// missing, stops the migration: adding a file to the directory of a published migration would otherwise change that
+/// migration on fresh databases only, while databases that already recorded it never run the new file.
+/// A published list is immutable like the SQL it names; later changes are new migrations with lists of their own.
+/// </summary>
+public static class MigrationSqlFiles
+{
+    /// <summary>Resource prefix of <c>Migrations/Sql/Initial</c> (migration <c>20261222090000_InitialSchema</c>).</summary>
+    public const string InitialPrefix = "Genesis.Migrator.Migrations.Sql.Initial.";
+
+    /// <summary>The files of <c>20261222090000_InitialSchema</c>, in execution order (ordinal name order, as published).</summary>
+    public static IReadOnlyList<string> Initial { get; } =
+    [
+        "0010_context_functions.sql",
+        "0100_institution_and_faculties.sql",
+        "0110_spaces_reference.sql",
+        "0120_calendar.sql",
+        "0130_academic_structure.sql",
+        "0140_teachers.sql",
+        "0150_identity_core.sql",
+        "0160_engine_profiles.sql",
+        "0200_rooms.sql",
+        "0210_timetables_and_runs.sql",
+        "0220_series_and_placements.sql",
+        "0230_occurrences.sql",
+        "0240_bookings.sql",
+        "0250_conflicts.sql",
+        "0260_rules_and_overrides.sql",
+        "0270_commitment.sql",
+        "0280_identity_notifications_audit_exchange.sql",
+        "0290_cycle_and_deferred_keys.sql",
+        "0300_commitment_semester_lock.sql",
+        "0310_audit_append_only.sql",
+        "0320_semester_archive_guard.sql",
+        "0400_context_table_functions.sql",
+        "0410_enable_rls.sql",
+        "0420_policies.sql",
+        "0430_worker_policies.sql",
+        "0440_grants.sql",
+        "0500_reference_data.sql",
+    ];
+
+    /// <summary>The closed list for each resource prefix.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            [InitialPrefix] = Initial,
+        };
+}
