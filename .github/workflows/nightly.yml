@@ -88,7 +88,8 @@ jobs:
         run: |
           set -euo pipefail
           dotnet test --project tests/Genesis.Auth.Tests -c Release --no-build | tee "$RUNNER_TEMP/auth-tests.log"
-          skipped=$(sed -n 's/^ *skipped: *\([0-9]*\).*/\1/p' "$RUNNER_TEMP/auth-tests.log" | tail -1)
+          # The summary is coloured; the escape codes are removed before it is read.
+          skipped=$(sed -E 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/auth-tests.log" | sed -n 's/^ *skipped: *\([0-9]*\).*/\1/p' | tail -1)
           echo "Local Auth suite: ${skipped:-?} skipped" >> "$GITHUB_STEP_SUMMARY"
           [ "${skipped:-1}" = 0 ] || { echo "::error::the local Auth suite skipped ${skipped:-an unknown number of} tests" >&2; exit 1; }
 
