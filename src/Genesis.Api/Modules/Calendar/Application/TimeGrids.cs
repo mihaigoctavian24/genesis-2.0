@@ -1,0 +1,205 @@
+using System.Globalization;
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
+using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Modules.Calendar.Persistence;
+using Genesis.Contracts.Calendar;
+using Microsoft.EntityFrameworkCore;
+
+namespace Genesis.Api.Modules.Calendar.Application;
+
+/// <summary>A time grid with the entity tag of its row.</summary>
+/// <param name="Grid">The grid in its API form.</param>
+/// <param name="ETag">The row's entity tag.</param>
+internal sealed record TimeGridView(TimeGridDto Grid, string ETag);
+
+/// <summary>
+/// The time grids of the institution (D-16): reading is open to every signed-in user, creating and changing is for the
+/// general secretariat. There is no delete, because programs reference their grid. A grid change is audited; it does not
+/// re-check placements already made on the grid, which the planning and generation phases validate themselves.
+/// </summary>
+internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
+{
+    private const int MaxNameLength = 100;
+
+    /// <summary>Every grid, by name.</summary>
+    public async Task<CalendarResult<IReadOnlyList<TimeGridDto>>> ListAsync(CancellationToken ct)
+    {
+        var context = await caller.GetRlsContextAsync(ct);
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+
+        var rows = await db.TimeGrids.AsNoTracking().OrderBy(g => g.Name).ToListAsync(ct);
+        return CalendarResult<IReadOnlyList<TimeGridDto>>.Success([.. rows.Select(ToDto)]);
+    }
+
+    /// <summary>One grid with its entity tag, or 404.</summary>
+    public async Task<CalendarResult<TimeGridView>> GetAsync(Guid id, CancellationToken ct)
+    {
+        var context = await caller.GetRlsContextAsync(ct);
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+
+        var grid = await db.TimeGrids.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id, ct);
+        return grid is null ? NotFound() : CalendarResult<TimeGridView>.Success(ToView(grid));
+    }
+
+    /// <summary>Creates a grid; a name already taken is 409, an invalid definition 422 with the field errors.</summary>
+    public async Task<CalendarResult<TimeGridView>> CreateAsync(TimeGridCreate? body, CancellationToken ct)
+    {
+        var context = await caller.GetRlsContextAsync(ct);
+
+        var errors = new Dictionary<string, string[]>();
+        var name = ValidName(body?.Name, errors);
+        var valid = body is null
+            ? null
+            : Check(body.TickMinutes, body.DayWindow, body.StartTimes, errors);
+        if (body is null || valid is null || errors.Count > 0)
+        {
+            return Invalid<TimeGridView>(errors, body is null);
+        }
+
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+        try
+        {
+            var grid = new Domain.TimeGrid(name!, (short)valid.TickMinutes, valid.DayWindowJson, valid.StartTimesJson) { CreatedBy = context.UserId };
+            db.TimeGrids.Add(grid);
+            await db.SaveChangesAsync(ct);
+            await scope.CommitAsync(ct);
+            return CalendarResult<TimeGridView>.Success(ToView(grid));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && CalendarErrors.Translate<TimeGridView>(exception) is { } failure)
+        {
+            return failure;
+        }
+    }
+
+    /// <summary>
+    /// Changes the given members of a grid; the result is validated as a whole. Needs the row's entity tag in <c>If-Match</c>
+    /// (428 absent, 412 stale, also when another request changed the row in between).
+    /// </summary>
+    public async Task<CalendarResult<TimeGridView>> PatchAsync(Guid id, TimeGridPatch? patch, HttpRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var context = await caller.GetRlsContextAsync(ct);
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+        try
+        {
+            var grid = await db.TimeGrids.FirstOrDefaultAsync(g => g.Id == id, ct);
+            if (grid is null)
+            {
+                return NotFound();
+            }
+
+            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(grid.Version)) is { } refused)
+            {
+                return CalendarResult<TimeGridView>.Failed(refused);
+            }
+
+            if (patch is null)
+            {
+                return Invalid<TimeGridView>([], missingBody: true);
+            }
+
+            var errors = new Dictionary<string, string[]>();
+            var name = patch.Name is null ? grid.Name : ValidName(patch.Name, errors);
+            var (currentWindow, currentStarts) = TimeGridJson.ToApi(grid.DayWindowJson, grid.StartTimesJson);
+            var valid = Check(
+                patch.TickMinutes ?? grid.TickMinutes,
+                patch.DayWindow ?? currentWindow,
+                patch.StartTimes ?? currentStarts,
+                errors);
+            if (valid is null || errors.Count > 0)
+            {
+                return Invalid<TimeGridView>(errors, missingBody: false);
+            }
+
+            // jsonb normalises whitespace, so the stored text is compared by content: a change that restates the same grid writes nothing.
+            var (newWindow, newStarts) = TimeGridJson.ToApi(valid.DayWindowJson, valid.StartTimesJson);
+            grid.Name = name!;
+            grid.TickMinutes = (short)valid.TickMinutes;
+            if (!SameWindows(currentWindow, newWindow))
+            {
+                grid.DayWindowJson = valid.DayWindowJson;
+            }
+
+            if (!currentStarts.SequenceEqual(newStarts, StringComparer.Ordinal))
+            {
+                grid.StartTimesJson = valid.StartTimesJson;
+            }
+
+            await db.SaveChangesAsync(ct);
+
+            db.ChangeTracker.Clear();
+            var saved = await db.TimeGrids.AsNoTracking().FirstAsync(g => g.Id == id, ct);
+            await scope.CommitAsync(ct);
+            return CalendarResult<TimeGridView>.Success(ToView(saved));
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return CalendarResult<TimeGridView>.Failed(
+                StatusCodes.Status412PreconditionFailed,
+                ErrorCodes.PreconditionFailed,
+                "The resource changed since it was read; fetch it again and retry.");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && CalendarErrors.Translate<TimeGridView>(exception) is { } failure)
+        {
+            return failure;
+        }
+    }
+
+    public static TimeGridDto ToDto(Domain.TimeGrid grid)
+    {
+        var (window, starts) = TimeGridJson.ToApi(grid.DayWindowJson, grid.StartTimesJson);
+        return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts);
+    }
+
+    private static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Version));
+
+    private static bool SameWindows(IReadOnlyDictionary<string, DayWindowDto> left, IReadOnlyDictionary<string, DayWindowDto> right) =>
+        left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var other) && other == pair.Value);
+
+    private static string? ValidName(string? name, Dictionary<string, string[]> errors)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (trimmed.Length is 0 or > MaxNameLength)
+        {
+            errors["name"] = [string.Create(CultureInfo.InvariantCulture, $"A name has 1 to {MaxNameLength} characters.")];
+            return null;
+        }
+
+        return trimmed;
+    }
+
+    private static ValidGrid? Check(int tick, IReadOnlyDictionary<string, DayWindowDto>? windows, IReadOnlyList<string>? starts, Dictionary<string, string[]> errors)
+    {
+        var (grid, gridErrors) = TimeGridJson.Validate(tick, windows, starts);
+        foreach (var (key, messages) in gridErrors)
+        {
+            errors[key] = messages;
+        }
+
+        return grid;
+    }
+
+    private static CalendarResult<T> Invalid<T>(Dictionary<string, string[]> errors, bool missingBody)
+    {
+        if (missingBody)
+        {
+            errors = new Dictionary<string, string[]> { ["body"] = ["A time grid definition is required."] };
+        }
+
+        return CalendarResult<T>.Failed(
+            StatusCodes.Status422UnprocessableEntity,
+            ErrorCodes.ValidationFailed,
+            "The time grid is not valid.",
+            errors);
+    }
+
+    private static CalendarResult<TimeGridView> NotFound() =>
+        CalendarResult<TimeGridView>.Failed(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "The time grid does not exist.");
+}

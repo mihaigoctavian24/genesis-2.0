@@ -16,6 +16,7 @@ public static class CalendarEndpoints
         v1.MapDeliveryPeriodEndpoints();
         v1.MapCalendarExceptionEndpoints();
         v1.MapPlanningPhaseEndpoints();
+        v1.MapTimeGridEndpoints();
         return v1;
     }
 }

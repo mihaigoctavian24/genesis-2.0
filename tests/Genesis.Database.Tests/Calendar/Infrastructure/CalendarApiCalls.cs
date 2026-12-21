@@ -75,6 +75,18 @@ internal static class CalendarApiCalls
     public static Task<HttpResponseMessage> PutPhasesAsync(HttpClient client, Guid semesterId, IEnumerable<PlanningPhaseInput> phases, string? ifMatch, CancellationToken ct) =>
         SendAsync(client, HttpMethod.Put, $"/api/v1/semesters/{semesterId}/phases", phases.ToArray(), ifMatch, ct);
 
+    /// <summary>The entity tag of one time grid.</summary>
+    public static async Task<string> TimeGridETagAsync(HttpClient client, Guid id, CancellationToken ct)
+    {
+        using var response = await client.GetAsync($"/api/v1/time-grids/{id}", ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return response.Headers.ETag!.Tag;
+    }
+
+    /// <summary><c>PATCH /time-grids/{id}</c> with an optional <c>If-Match</c>.</summary>
+    public static Task<HttpResponseMessage> PatchTimeGridAsync(HttpClient client, Guid id, object body, string? ifMatch, CancellationToken ct) =>
+        SendAsync(client, HttpMethod.Patch, $"/api/v1/time-grids/{id}", body, ifMatch, ct);
+
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string uri, object body, string? ifMatch, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, uri) { Content = JsonContent.Create(body, body.GetType()) };
