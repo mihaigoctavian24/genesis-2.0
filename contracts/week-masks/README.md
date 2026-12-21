@@ -41,7 +41,7 @@ Codul semantic nu conține text tradus. Etichetele (`S`/`W`, `I`/`O`, `M2-I`, `�
   1. `popcount(m) = 1` → `single`, verificat primul, inclusiv când `m = D`; `period: null`, `doubled: false`.
   2. `m = 0` sau `m ⊄ D` → `custom`, `weekCount = popcount(m)`, `period: null`, `doubled: false`; intrarea nu aruncă excepție.
   3. `m = D` → `weekly`, inclusiv când `D` are doar săptămâni impare sau doar pare.
-  4. `m = D ∧ impar` (cu `|m| < |D|`) → `biweekly`, paritate `odd`; `m = D ∧ par` → `biweekly`, paritate `even`.
+  4. `m` = perioada intersectată cu săptămânile impare (`m = perioadă ∧ impar`, cu `|m| < |D|`) → `biweekly`, paritate `odd`; `m` = perioada intersectată cu săptămânile pare (`m = perioadă ∧ par`) → `biweekly`, paritate `even`. Masca seriei este deci perioada restrânsă la o paritate, nu perioada întreagă (aceea e regula 3).
   5. orice altceva → `custom`.
   6. `weekly` și `biweekly` poartă `period` (`null` pentru `FULL`) și `doubled = (meeting ≥ 2)`.
 - **Separatorul de module:** apare după săptămâna 7 doar pentru `M1` sau `M2` și doar dacă `weeks > 7`; la 7 săptămâni sau mai puține nu există celulă după separator.

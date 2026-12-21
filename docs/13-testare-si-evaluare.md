@@ -135,11 +135,15 @@ Testele pe proprietăți (*property-based testing*) generează automat mii de in
 | Propunerile micro-solverului | orice propunere marcată fezabilă, aplicată pe stare, nu introduce violări hard noi la evaluarea completă | 200 / 5 000 |
 | Monotonia ocupării externe | adăugarea unei ocupări externe hard nu poate reduce numărul de violări hard ale unei soluții fixe | 500 / 20 000 |
 
+**Ce există deja pentru măști și calendar.** Proprietățile algebrei măștilor, ale suprapunerii și ale conservării ședințelor rulează cu FsCheck (numărul de iterații se citește din `GENESIS_PROPERTY_ITERATIONS`, implicit 1 000; o valoare greșită dă eroare, nu se ignoră); un flux programat de noapte (`nightly.yml`, doar la program sau la cerere, cu drepturi de citire) le rulează cu 50 000. Afișarea măștilor (insigna de recurență și banda de săptămâni) are un fișier comun de 220 de vectori, citit de testele .NET și de cele TypeScript, deci cele două implementări nu pot diverge. Calendarul se verifică pe PostgreSQL real, prin API, pe exemplul din cazul de utilizare de configurare a semestrului (semestrul I: 14 săptămâni, S7 începe pe 9 noiembrie, S12 pe 14 decembrie, S13 pe 11 ianuarie; semestrul II: S10 începe pe 3 mai, cu 3 și 4 mai fără cursuri), cu paritatea săptămânii 8 și masca pară `0x2AAA`; un semestru care ajunge la 23 ianuarie doar cu o vacanță de o săptămână în noiembrie are 16 săptămâni, nu 14. Două teste transversale dovedesc că fiecare scriere de calendar lasă un eveniment de audit cu apelantul și identificatorul de corelare, și că fiecare rută de scriere cere politica `calendar.write`; scoaterea politicii de pe o rută a fost încercată o dată, ca verificare a testului, și testul a picat.
+
 Proprietatea „incremental = complet” este cea mai importantă a proiectului: evaluatorul incremental este cod optimizat, cu stare, iar o eroare în el ar fi invizibilă la rularea normală — motorul ar optimiza un scor greșit.
 
 ### 3.3 Testele de mutație
 
 Acoperirea liniilor arată ce cod a fost executat, nu și dacă testele ar observa o eroare în el. Testele de mutație introduc defecte mici în cod (inversează o comparație, schimbă `&` în `|`, elimină un apel) și verifică dacă cel puțin un test pică pentru fiecare mutant. Se folosesc Stryker.NET pentru biblioteca de planificare și pentru motor, respectiv StrykerJS pentru afișarea măștilor în interfață. Pragul este un scor de mutație de cel puțin 80 % pentru biblioteca de planificare (măști, derivare, evaluator, constrângeri) și 70 % pentru motor. Rularea este incrementală pe cererea de integrare și completă noaptea.
+
+**Stadiu.** Testele de mutație nu sunt încă instalate: pragul de mai sus rămâne ținta, iar măsurarea lui se introduce când există un evaluator de măsurat. Până atunci, verificarea manuală (scoaterea unei condiții și constatarea că un test pică) acoperă politicile de autorizare ale rutelor.
 
 ### 3.4 Testele de contract
 
