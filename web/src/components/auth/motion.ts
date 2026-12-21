@@ -25,11 +25,18 @@ export function canMorph(): boolean {
  */
 export function morph(phase: "open" | "close", update: () => void, cleanup?: () => void): void {
   const root = document.documentElement;
+  if (phase === "close") {
+    delete root.dataset.authMorphed;
+  }
   root.dataset.authMorph = phase;
   const transition = document.startViewTransition(update);
   void transition.finished.finally(() => {
     if (root.dataset.authMorph === phase) {
       delete root.dataset.authMorph;
+      // A window that grew out of its button must not replay its own entrance once the transition is over.
+      if (phase === "open") {
+        root.dataset.authMorphed = "";
+      }
     }
     cleanup?.();
   });
@@ -57,4 +64,9 @@ export function afterAnimations(element: Element | null, done: () => void, limit
   };
   void Promise.allSettled(animations.map((animation) => animation.finished)).then(finish);
   window.setTimeout(finish, limit);
+}
+
+/** Forgets that the window grew out of its button, so a window closed without a transition plays its own exit. */
+export function clearMorphed(): void {
+  delete document.documentElement.dataset.authMorphed;
 }

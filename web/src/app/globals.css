@@ -792,8 +792,12 @@
   transition: height var(--motion-enter) var(--motion-ease-out);
 }
 
-:root[data-auth-morph] [data-auth-dialog] .auth-veil,
-:root[data-auth-morph] [data-auth-dialog] .auth-panel {
+/*
+ * While the window morphs, the veil stays in the page (its backdrop blur only works there) and keeps its own fade;
+ * only the panel hands its motion to the view transition.
+ */
+:root[data-auth-morph] [data-auth-dialog] .auth-panel,
+:root[data-auth-morphed] [data-auth-dialog] .auth-panel {
   animation: none;
 }
 /*
@@ -834,6 +838,9 @@
   object-position: center;
 }
 :root[data-auth-morph="close"]::view-transition-group(auth-window) {
+  /* No card behind the button at the end: the window's picture fades out, the button's fades in. */
+  background-color: transparent;
+  box-shadow: none;
   animation-duration: var(--motion-exit);
   animation-timing-function: var(--motion-ease-in);
 }
@@ -843,11 +850,19 @@
 :root[data-auth-morph="close"]::view-transition-new(auth-window) {
   animation-duration: var(--motion-exit);
 }
-:root[data-auth-morph]::view-transition-group(root) {
-  animation-duration: var(--motion-enter);
+/*
+ * The rest of the page must not cross-fade: a plus-lighter blend of the picture without the veil and the picture
+ * with it flashes. Opening shows the live new page at once (its veil fades in by itself); closing lays the old
+ * picture, veil included, over the new page and fades it out.
+ */
+:root[data-auth-morph]::view-transition-old(root),
+:root[data-auth-morph]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
-:root[data-auth-morph="close"]::view-transition-group(root) {
-  animation-duration: var(--motion-exit);
+:root[data-auth-morph="close"]::view-transition-old(root) {
+  z-index: 1;
+  animation: motion-fade-out var(--motion-exit) var(--motion-ease-in) both;
 }
 
 /* Continuous animations stop under reduced motion (WCAG 2.3.3). */
