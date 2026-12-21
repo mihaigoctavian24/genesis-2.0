@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { deriveBadge, type RecurrenceBadge } from "./badge";
 import { deriveStrip } from "./strip";
-import { maskFromHex } from "./week-mask";
+import { maskFromHex, maskFromWeeks, toHex, weeksOf } from "./week-mask";
 
 interface Vector {
   id: string;
@@ -56,6 +56,9 @@ function loadVectors(): Vector[] {
     new URL("../../../../contracts/week-masks/display-vectors.json", import.meta.url),
   );
   const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+  if (isRecord(parsed) && parsed.version !== 1) {
+    throw new Error(`Unsupported display vectors version: ${String(parsed.version)}`);
+  }
   if (!isRecord(parsed) || !Array.isArray(parsed.vectors) || !parsed.vectors.every(isVector)) {
     throw new Error("display-vectors.json does not match the expected shape");
   }
@@ -72,9 +75,13 @@ describe("shared display vectors", () => {
 
   it.each(vectors.map((v) => [v.id, v] as const))("%s", (_id, v) => {
     const mask = maskFromHex(v.mask);
-    expect(deriveBadge(mask, maskFromHex(v.period.mask), v.period.code, v.meeting)).toEqual(
-      v.badge,
-    );
+    const periodMask = maskFromHex(v.period.mask);
+    // The production path builds masks from weeks[]: it must give the same value, and print back canonically.
+    expect(maskFromWeeks(weeksOf(mask))).toBe(mask);
+    expect(maskFromWeeks(weeksOf(periodMask))).toBe(periodMask);
+    expect(toHex(mask)).toBe(v.mask);
+    expect(toHex(periodMask)).toBe(v.period.mask);
+    expect(deriveBadge(mask, periodMask, v.period.code, v.meeting)).toEqual(v.badge);
     const strip = deriveStrip(mask, v.weeks, v.period.code);
     expect(strip.cells.map(Number)).toEqual(v.strip.cells);
     expect(strip.moduleSeparatorAfter).toBe(v.strip.moduleSeparatorAfter);
