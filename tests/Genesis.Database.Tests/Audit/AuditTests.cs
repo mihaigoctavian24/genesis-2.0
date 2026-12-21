@@ -227,6 +227,30 @@ public sealed class AuditTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task TC77_bulk_and_raw_writes_to_audited_tables_are_refused_before_they_reach_the_server()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_bulk_and_raw_writes_to_audited_tables_are_refused_before_they_reach_the_server));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        var before = await CountAsync(clone, "SELECT count(*) FROM genesis.role_assignment");
+
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
+        {
+            await using var db = scope.CreateDbContext<IdentityDbContext>();
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.RoleAssignments.Where(x => x.UserId == sc.User2).ExecuteDeleteAsync(Ct));
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.AppUsers.Where(x => x.Id == sc.User2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Language, "en"), Ct));
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM genesis.role_assignment", Ct));
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.Database.ExecuteSqlRawAsync("UPDATE \"genesis\".\"institution\" SET name = 'x'", Ct));
+
+            // Reads are untouched, and nothing reached the server, so the scope still commits.
+            (await db.RoleAssignments.CountAsync(Ct)).Should().Be((int)before);
+            await scope.CommitAsync(Ct);
+        }
+
+        (await CountAsync(clone, "SELECT count(*) FROM genesis.role_assignment")).Should().Be(before);
+    }
+
+    [Fact]
     public async Task TC77_system_context()
     {
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_system_context));

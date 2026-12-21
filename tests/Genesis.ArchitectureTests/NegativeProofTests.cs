@@ -115,4 +115,18 @@ public class NegativeProofTests
             FixtureModules + ".Bookings.Domain.Commitment");
         failing.Should().ContainSingle().Which.Should().EndWith("Timetabling.Domain.TouchesCommitmentTable");
     }
+
+    [Fact]
+    public void AuditedWriteRuleReportsPlantedSqlWrite()
+    {
+        var hits = AuditedWriteRule.CheckSql(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"), ["role_assignment"]);
+        hits.Should().ContainSingle().Which.Should().Contain("BypassesTheAuditTrail.cs");
+    }
+
+    [Fact]
+    public void AuditedWriteRuleReportsPlantedBulkDeleteAcrossLines()
+    {
+        var hits = AuditedWriteRule.CheckBulk(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"), ["RoleAssignments"]);
+        hits.Should().ContainSingle().Which.Should().Contain("BypassesTheAuditTrail.cs");
+    }
 }

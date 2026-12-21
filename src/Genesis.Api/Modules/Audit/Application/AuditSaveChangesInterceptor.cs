@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -15,9 +16,10 @@ namespace Genesis.Api.Modules.Audit.Application;
 /// Turns the changes of <see cref="AuditedAttribute"/> entities into audit events on the same connection and
 /// transaction as the change (D-16). One instance serves one unit of work; the events are written after the
 /// entity rows were saved and before the scope commits, so both become durable together or not at all: when an event
-/// cannot be written the scope is marked failed and refuses to commit.
+/// cannot be written the scope is marked failed and refuses to commit. As a command interceptor it refuses writes to
+/// audited tables that do not come from SaveChanges (<see cref="AuditBypassGuard"/>).
 /// </summary>
-internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAuditWriter writer) : SaveChangesInterceptor
+internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAuditWriter writer) : SaveChangesInterceptor, IDbCommandInterceptor
 {
     private static readonly HashSet<string> Skipped = ["Version", "CreatedAt", "UpdatedAt"];
 
@@ -74,6 +76,45 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
         }
 
         return result;
+    }
+
+    public InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    public InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    public InterceptionResult<object> ScalarExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<object> result)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return ValueTask.FromResult(result);
     }
 
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
