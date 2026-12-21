@@ -168,7 +168,11 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
             {
                 invalid[path + ".weeks"] = ["Check at least one week."];
             }
-            else if (weeks.Count > WeekMask.MaxWeeks || weeks.Distinct().Count() != weeks.Count)
+            else if (weeks.Count > WeekMask.MaxWeeks)
+            {
+                invalid[path + ".weeks"] = [string.Create(CultureInfo.InvariantCulture, $"A period has at most {WeekMask.MaxWeeks} weeks; {weeks.Count} given.")];
+            }
+            else if (weeks.Distinct().Count() != weeks.Count)
             {
                 invalid[path + ".weeks"] = ["Weeks must be distinct."];
             }

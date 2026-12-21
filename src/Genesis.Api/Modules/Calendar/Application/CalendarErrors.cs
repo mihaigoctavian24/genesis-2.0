@@ -17,6 +17,11 @@ internal static class CalendarErrors
     private const string OfferingPeriodForeignKey = "course_offering_period_fk";
     private const string PeriodInUseConstraint = "delivery_period_in_use";
 
+    private static readonly HashSet<string> CalendarTables = new(StringComparer.Ordinal)
+    {
+        "academic_year", "semester", "teaching_week", "delivery_period", "calendar_exception", "planning_phase", "time_grid",
+    };
+
     private static readonly string[] CalendarTablePrefixes =
     [
         "academic_year_", "semester_", "teaching_week_", "delivery_period_", "calendar_exception_", "planning_phase_", "time_grid_",
@@ -63,6 +68,11 @@ internal static class CalendarErrors
             CheckViolation when IsCalendarConstraint(constraint) => Invalid<T>("The request violates a rule of the academic calendar."),
             ForeignKeyViolation when constraint == OfferingPeriodForeignKey =>
                 Conflict<T>(ErrorCodes.CalendarDeliveryPeriodInUse, "The delivery period is still used by course offerings."),
+            // The error names the referencing table on both sides of a foreign key. Calendar writes only insert or update
+            // calendar rows, so a referencing table outside the calendar means a calendar row being deleted or re-keyed is
+            // still used elsewhere, not that the request named a missing row.
+            ForeignKeyViolation when postgres.TableName is { } table && !CalendarTables.Contains(table) =>
+                Conflict<T>(ErrorCodes.CalendarStillReferenced, "The calendar data is still referenced by other records and cannot be removed or changed."),
             ForeignKeyViolation => Invalid<T>("The request refers to a row that does not exist."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
                 Conflict<T>(ErrorCodes.CalendarSemesterBusy, "The semester is being changed by another request; try again."),

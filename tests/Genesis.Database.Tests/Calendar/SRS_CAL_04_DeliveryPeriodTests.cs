@@ -235,6 +235,15 @@ public sealed class SRS_CAL_04_DeliveryPeriodTests(PostgresFixture fixture) : IA
     }
 
     [Fact]
+    public async Task More_than_63_weeks_are_422_with_their_own_message()
+    {
+        var response = await PutAsync([new DeliveryPeriodInput("LONG", "Prea lung", [.. Enumerable.Range(1, 64)])]);
+
+        var problem = await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.UnprocessableEntity, "validation.failed", Ct);
+        problem.Errors!["periods[0].weeks"].Should().ContainSingle().Which.Should().Contain("at most 63");
+    }
+
+    [Fact]
     public async Task A_week_sent_as_a_numeric_string_is_400_request_malformed()
     {
         // Strict number handling: integers are JSON numbers only, as the contract types them.

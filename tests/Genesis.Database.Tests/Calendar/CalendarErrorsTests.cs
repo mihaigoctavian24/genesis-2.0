@@ -57,6 +57,18 @@ public sealed class CalendarErrorsTests(PostgresFixture fixture) : IAsyncLifetim
     public void SRS_CAL_02_an_exception_that_is_not_from_the_database_stays_unexpected() =>
         CalendarErrors.Translate<int>(new InvalidOperationException("boom")).Should().BeNull();
 
+    [Theory]
+    [InlineData("semester_year_fk", "semester", 422, "validation.failed")]
+    [InlineData("calendar_exception_faculty_fk", "calendar_exception", 422, "validation.failed")]
+    [InlineData("occurrence_week_fk", "occurrence", 409, "calendar.still_referenced")]
+    public void SRS_CAL_02_a_foreign_key_from_outside_the_calendar_is_409_still_referenced(string constraint, string table, int status, string code)
+    {
+        var failure = CalendarErrors.Translate<int>(Refusal("23503", constraint, table))!.Value.Failure;
+
+        failure.Status.Should().Be(status);
+        failure.Code.Should().Be(code);
+    }
+
     [Fact]
     public void SRS_CAL_02_a_row_version_conflict_is_412_precondition_failed()
     {
@@ -112,6 +124,6 @@ public sealed class CalendarErrorsTests(PostgresFixture fixture) : IAsyncLifetim
         CalendarErrors.Translate<int>(failure!)!.Value.Failure.Code.Should().Be("validation.failed");
     }
 
-    private static PostgresException Refusal(string sqlState, string? constraint) =>
-        new("refused", "ERROR", "ERROR", sqlState, constraintName: constraint);
+    private static PostgresException Refusal(string sqlState, string? constraint, string? table = null) =>
+        new("refused", "ERROR", "ERROR", sqlState, constraintName: constraint, tableName: table);
 }
