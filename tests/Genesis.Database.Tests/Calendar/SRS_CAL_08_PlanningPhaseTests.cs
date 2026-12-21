@@ -179,6 +179,21 @@ public sealed class SRS_CAL_08_PlanningPhaseTests(PostgresFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task SRS_CAL_08_CurrentPhase_answers_the_highest_phase_on_a_day_where_windows_overlap()
+    {
+        var phases = Ordered();
+        phases[3] = new PlanningPhaseInput(3, new DateOnly(2026, 9, 10), new DateOnly(2026, 9, 27));
+        (await PutAsync(phases, await ETagAsync())).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var unitOfWork = _data.Factory.Services.GetRequiredService<IUnitOfWork>();
+        var caller = new FixedCaller(_data.Actor, "general_secretariat");
+        var view = (await new SemesterCalendar(unitOfWork, caller, new CalendarAccess(caller)).GetAsync(_semesterId, Ct))!;
+
+        view.CurrentPhase(new DateOnly(2026, 9, 12)).Should().Be(3, because: "phase 3 has opened while phase 2 is still running");
+        view.CurrentPhase(new DateOnly(2026, 9, 9)).Should().Be(2);
+    }
+
+    [Fact]
     public async Task SRS_CAL_08_a_missing_If_Match_is_428_and_a_stale_one_is_412_with_the_current_tag()
     {
         var missing = await PutAsync(Ordered(), null);

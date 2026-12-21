@@ -80,7 +80,8 @@ internal sealed class SemesterCalendar(IUnitOfWork unitOfWork, ICallerContext ca
 
         public override int? CurrentPhase(DateOnly date)
         {
-            foreach (var phase in _phases)
+            // The phases are ordered by number; on a day where two windows overlap the later phase has already started.
+            foreach (var phase in _phases.Reverse())
             {
                 if (date >= phase.Start && date <= phase.End)
                 {
