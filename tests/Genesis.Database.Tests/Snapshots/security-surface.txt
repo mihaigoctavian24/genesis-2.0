@@ -50,6 +50,8 @@ function-acl|genesis.ctx_writable_proposal()|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_writable_proposal()|genesis_worker|EXECUTE
 function-acl|genesis.delivery_period_in_use(p_period uuid)|genesis_api|EXECUTE
 function-acl|genesis.delivery_period_in_use(p_period uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.room_has_published_occurrences(p_room uuid)|genesis_api|EXECUTE
+function-acl|genesis.room_has_published_occurrences(p_room uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_api|EXECUTE
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_migrator|EXECUTE
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_worker|EXECUTE
@@ -110,6 +112,7 @@ function|genesis.ctx_run_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_user_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_writable_proposal()|owner=genesis_migrator|secdef=false|config=
 function|genesis.delivery_period_in_use(p_period uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.room_has_published_occurrences(p_room uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.semester_has_published_timetable(p_semester uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_academic_year_semesters_within()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
