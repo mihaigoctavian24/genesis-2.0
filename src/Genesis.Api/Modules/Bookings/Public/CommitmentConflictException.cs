@@ -22,6 +22,6 @@ public sealed class CommitmentConflictException : Exception
 
     public string SqlState { get; }
 
-    /// <summary>Whether the whole transaction may be retried (deadlock).</summary>
+    /// <summary>Whether the whole transaction may be retried (deadlock, or the semester lock not granted within the lock timeout).</summary>
     public bool IsRetryable { get; }
 }

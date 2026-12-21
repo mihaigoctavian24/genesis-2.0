@@ -1,11 +1,15 @@
 using System.Data;
 using System.Globalization;
 using System.Text;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Genesis.Api.Infrastructure.Persistence;
 
-internal sealed class UnitOfWork(NpgsqlDataSource dataSource, IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories) : IUnitOfWork
+internal sealed class UnitOfWork(
+    NpgsqlDataSource dataSource,
+    IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories,
+    IOptions<PersistenceOptions>? options = null) : IUnitOfWork
 {
     private const string LockSql = "SELECT pg_advisory_xact_lock(hashtext($1))";
 
@@ -15,6 +19,11 @@ internal sealed class UnitOfWork(NpgsqlDataSource dataSource, IEnumerable<IUnitO
         + "set_config('genesis.roles',$3,true), set_config('genesis.context',$4,true), "
         + "set_config('genesis.proposal_id',$5,true), set_config('genesis.override_id',$6,true), "
         + "set_config('genesis.run_id',$7,true)";
+
+    // Transaction-scoped like the context: bounds every lock wait of the unit of work, the semester lock included.
+    private const string LockTimeoutSql = "SELECT set_config('lock_timeout', $1, true)";
+
+    private readonly string _lockTimeout = LockTimeoutSetting(options?.Value ?? new PersistenceOptions());
 
     public async Task<IUnitOfWorkScope> BeginAsync(RlsContext context, Guid? ledgerSemesterId = null, CancellationToken ct = default)
     {
@@ -27,6 +36,11 @@ internal sealed class UnitOfWork(NpgsqlDataSource dataSource, IEnumerable<IUnitO
             try
             {
                 await using var batch = new NpgsqlBatch(connection, transaction);
+
+                // It touches no data; it only bounds the wait for the semester lock below, so it precedes it.
+                var timeoutCommand = new NpgsqlBatchCommand(LockTimeoutSql);
+                timeoutCommand.Parameters.Add(new NpgsqlParameter { Value = _lockTimeout });
+                batch.BatchCommands.Add(timeoutCommand);
 
                 // The semester lock is the first statement of the transaction (ADR-0014); it is a separate command from the context.
                 if (ledgerSemesterId is { } semesterId)
@@ -60,6 +74,16 @@ internal sealed class UnitOfWork(NpgsqlDataSource dataSource, IEnumerable<IUnitO
             await connection.DisposeAsync();
             throw;
         }
+    }
+
+    private static string LockTimeoutSetting(PersistenceOptions settings)
+    {
+        if (!settings.IsValid())
+        {
+            throw new ArgumentOutOfRangeException(nameof(settings), settings.LockTimeout, "The lock timeout must be between zero and int.MaxValue milliseconds.");
+        }
+
+        return ((long)settings.LockTimeout.TotalMilliseconds).ToString(CultureInfo.InvariantCulture) + "ms";
     }
 
     private static string Text(Guid? value) => value?.ToString("D", CultureInfo.InvariantCulture) ?? string.Empty;

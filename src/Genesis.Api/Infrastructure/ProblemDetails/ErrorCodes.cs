@@ -25,6 +25,9 @@ public static class ErrorCodes
 
     public const string CommitmentForbidden = "commitment.forbidden";
 
+    /// <summary>The semester lock was not granted within the lock timeout; the whole operation may be retried.</summary>
+    public const string CommitmentSemesterBusy = "commitment.semester_busy";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

@@ -5,6 +5,7 @@ using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Bookings.Application;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Database.Tests.Infrastructure;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Genesis.Database.Tests.Registry;
@@ -141,6 +142,32 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
         await first.CommitAsync(Ct);
         await using var second = await blocked.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         second.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Ledger_a_lock_wait_past_the_lock_timeout_is_a_retryable_semester_busy_conflict()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_a_lock_wait_past_the_lock_timeout_is_a_retryable_semester_busy_conflict));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var options = Options.Create(new PersistenceOptions { LockTimeout = TimeSpan.FromMilliseconds(300) });
+        var ledger = new CommitmentLedger(new UnitOfWork(dataSource, [], options));
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+
+        await using var holder = await ledger.BeginAsync(sc.OpenSemester, context, Ct);
+        var started = DateTimeOffset.UtcNow;
+        var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => ledger.BeginAsync(sc.OpenSemester, context, Ct));
+
+        error.Code.Should().Be(ErrorCodes.CommitmentSemesterBusy);
+        error.SqlState.Should().Be("55P03");
+        error.IsRetryable.Should().BeTrue();
+        (DateTimeOffset.UtcNow - started).Should().BeLessThan(TimeSpan.FromSeconds(5), "the wait is bounded by the lock timeout");
+
+        // The holder is unaffected and the waiter's connection went back to the pool.
+        await holder.InsertBatchAsync([Draft(sc, "room", sc.Room1, 14)], Ct);
+        await holder.CommitAsync(Ct);
+        await using var next = await ledger.BeginAsync(sc.OpenSemester, context, Ct);
+        next.Should().NotBeNull();
     }
 
     [Fact]

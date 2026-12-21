@@ -178,4 +178,15 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
 
         await ExecAsync(scope, InsertPlacement, Sc.Version1, Sc.Series1, Sc.F1, Sc.Room1);
     }
+
+    [Fact]
+    public async Task Every_scope_bounds_its_lock_waits_with_a_transaction_scoped_lock_timeout()
+    {
+        await using var dataSource = ApiDataSource();
+        await using var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), ct: TestContext.Current.CancellationToken);
+
+        (await ScalarAsync<string>(scope.Connection, scope.Transaction, "SELECT current_setting('lock_timeout')")).Should().Be("10s");
+        await scope.CommitAsync(TestContext.Current.CancellationToken);
+        (await ScalarAsync<string>(scope.Connection, null, "SELECT current_setting('lock_timeout')")).Should().NotBe("10s", because: "the setting ends with the transaction");
+    }
 }

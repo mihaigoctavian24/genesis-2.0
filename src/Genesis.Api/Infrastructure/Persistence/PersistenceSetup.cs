@@ -23,6 +23,10 @@ public static class PersistenceSetup
         }
 
         builder.Services.AddSingleton(_ => new NpgsqlDataSourceBuilder(connectionString).Build());
+        builder.Services.AddOptions<PersistenceOptions>()
+            .BindConfiguration(PersistenceOptions.SectionName)
+            .Validate(options => options.IsValid(), "Persistence:LockTimeout must be between zero and int.MaxValue milliseconds.")
+            .ValidateOnStart();
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
         builder.Services.AddSingleton<IRlsContextProvider, SystemRlsContextProvider>();
         builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(

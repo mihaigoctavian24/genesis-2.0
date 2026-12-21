@@ -33,12 +33,13 @@ internal static class LedgerErrors
             ExclusionViolation when postgres.ConstraintName == OverrideCoverageConstraint => ErrorCodes.CommitmentOverrideCoverage,
             SemesterLockMissing => ErrorCodes.CommitmentSemesterLockMissing,
             PostgresErrors.DeadlockDetected => ErrorCodes.CommitmentDeadlock,
+            PostgresErrors.LockNotAvailable => ErrorCodes.CommitmentSemesterBusy,
             InsufficientPrivilege => ErrorCodes.CommitmentForbidden,
             _ => null,
         };
 
         return code is null
             ? null
-            : new CommitmentConflictException(code, postgres.SqlState, postgres.ConstraintName, postgres.SqlState == PostgresErrors.DeadlockDetected, exception);
+            : new CommitmentConflictException(code, postgres.SqlState, postgres.ConstraintName, postgres.SqlState is PostgresErrors.DeadlockDetected or PostgresErrors.LockNotAvailable, exception);
     }
 }
