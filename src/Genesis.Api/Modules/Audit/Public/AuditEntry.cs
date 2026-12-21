@@ -9,10 +9,14 @@ namespace Genesis.Api.Modules.Audit.Public;
 /// <param name="FacultyId">The faculty the event belongs to, when it belongs to one.</param>
 /// <param name="Diff">Old and new values of the changed fields, as a JSON object.</param>
 /// <param name="Reason">Free-text reason; recorded in the diff under <c>reason</c> when present.</param>
+/// <param name="SemesterId">
+/// The semester the event belongs to, which keys its retention (P08 §10); when null, the semester of a ledger scope.
+/// </param>
 public sealed record AuditEntry(
     string Action,
     string EntityType,
     Guid? EntityId,
     Guid? FacultyId = null,
     JsonDocument? Diff = null,
-    string? Reason = null);
+    string? Reason = null,
+    Guid? SemesterId = null);

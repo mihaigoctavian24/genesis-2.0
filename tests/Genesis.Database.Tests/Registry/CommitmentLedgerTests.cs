@@ -397,6 +397,7 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
         }
 
         (await RowsAsync(clone, "SELECT 1 FROM commitment WHERE title = 'Ledger test'")).Should().HaveCount(1);
-        (await RowsAsync(clone, "SELECT 1 FROM audit_event WHERE action = 'publish'")).Should().HaveCount(1);
+        var audit = (await RowsAsync(clone, "SELECT semester_id FROM audit_event WHERE action = 'publish'")).Should().ContainSingle().Subject;
+        audit[0].Should().Be(sc.OpenSemester, "an event written in a ledger scope belongs to the ledger's semester");
     }
 }

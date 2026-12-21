@@ -179,10 +179,13 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 continue;
             }
 
-            var faculty = entry.Metadata.FindProperty("FacultyId") is { ClrType: var type } && type == typeof(Guid?)
-                ? entry.Property("FacultyId").CurrentValue as Guid?
-                : null;
-            result.Add(new AuditEntry(action, audited.Category, entityId, faculty, JsonSerializer.SerializeToDocument(diff, JsonOptions)));
+            result.Add(new AuditEntry(
+                action,
+                audited.Category,
+                entityId,
+                GuidOf(entry, "FacultyId"),
+                JsonSerializer.SerializeToDocument(diff, JsonOptions),
+                SemesterId: GuidOf(entry, "SemesterId")));
         }
 
         return result;
@@ -229,6 +232,12 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
 
         return diff;
     }
+
+    // The faculty and the semester an event belongs to, read from the entity when it has such a property.
+    private static Guid? GuidOf(EntityEntry entry, string propertyName) =>
+        entry.Metadata.FindProperty(propertyName) is { ClrType: var type } && (type == typeof(Guid?) || type == typeof(Guid))
+            ? entry.Property(propertyName).CurrentValue as Guid?
+            : null;
 
     // Arrays compare by content, not reference.
     private static bool ValueEquals(object? left, object? right) =>

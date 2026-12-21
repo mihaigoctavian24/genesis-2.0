@@ -294,6 +294,24 @@ public sealed class AuditTests(PostgresFixture fixture)
         audit.Diff!.RootElement.GetProperty("reason").GetString().Should().Be("weekly publication");
     }
 
+    [Fact]
+    public async Task TC77_an_event_carries_its_semester_for_retention()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_an_event_carries_its_semester_for_retention));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
+        {
+            await Writer.WriteAsync(scope, new AuditEntry("archive", "semester", sc.ArchivedSemester, SemesterId: sc.ArchivedSemester), Ct);
+            await Writer.WriteAsync(scope, new AuditEntry("update", "institution", Institution.SingleId), Ct);
+            await scope.CommitAsync(Ct);
+        }
+
+        (await CountAsync(clone, $"SELECT count(*) FROM genesis.audit_event WHERE action = 'archive' AND semester_id = '{sc.ArchivedSemester}'")).Should().Be(1);
+        (await CountAsync(clone, "SELECT count(*) FROM genesis.audit_event WHERE entity = 'institution' AND semester_id IS NULL")).Should().Be(1);
+    }
+
     [Theory]
     [InlineData(DatabaseRoles.Api, "UPDATE genesis.audit_event SET action = 'x'")]
     [InlineData(DatabaseRoles.Api, "DELETE FROM genesis.audit_event")]

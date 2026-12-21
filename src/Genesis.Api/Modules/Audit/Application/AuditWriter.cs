@@ -32,6 +32,7 @@ internal sealed class AuditWriter : IAuditWriter
             Action = entry.Action,
             Diff = WithReason(entry),
             FacultyId = entry.FacultyId,
+            SemesterId = entry.SemesterId ?? scope.LedgerSemesterId,
             CorrelationId = CorrelationIds.Current(),
         };
 

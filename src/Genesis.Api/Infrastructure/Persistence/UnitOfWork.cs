@@ -61,7 +61,7 @@ internal sealed class UnitOfWork(
                 batch.BatchCommands.Add(contextCommand);
 
                 await batch.ExecuteNonQueryAsync(ct);
-                return new UnitOfWorkScope(connection, transaction, context, interceptorFactories);
+                return new UnitOfWorkScope(connection, transaction, context, ledgerSemesterId, interceptorFactories);
             }
             catch
             {

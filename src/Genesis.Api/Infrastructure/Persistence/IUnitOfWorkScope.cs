@@ -15,6 +15,9 @@ public interface IUnitOfWorkScope : IAsyncDisposable
 
     RlsContext Context { get; }
 
+    /// <summary>The semester whose publish lock the scope holds, for a ledger scope; null otherwise.</summary>
+    Guid? LedgerSemesterId { get; }
+
     /// <summary>A context of type <typeparamref name="TContext"/> that runs on this scope's connection and transaction.</summary>
     TContext CreateDbContext<TContext>()
         where TContext : DbContext;
