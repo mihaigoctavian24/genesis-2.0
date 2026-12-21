@@ -1,9 +1,9 @@
+using System.Data.Common;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Identity.Application;
 using Genesis.Database.Tests.Identity.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
-using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

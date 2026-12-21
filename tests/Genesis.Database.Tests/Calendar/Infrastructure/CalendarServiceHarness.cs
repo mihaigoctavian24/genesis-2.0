@@ -14,8 +14,23 @@ internal sealed class FixedCaller(Guid userId, params string[] roles) : ICallerC
 
     public Task<RlsContext> GetRlsContextAsync(CancellationToken ct) => Task.FromResult(new RlsContext(userId, [], roles, "api"));
 
+    public bool IsAal2 => true;
+
+    public string? TokenEmail => null;
+
+    public ValueTask<CallerSnapshot> GetSnapshotAsync(CancellationToken ct) =>
+        ValueTask.FromResult(new CallerSnapshot(userId, CallerState.Active, null, roles.Select(role => new ScopedRole(role, null, null)).ToArray(), [], null));
+
     public Task<bool> IsInAnyRoleAsync(IReadOnlyCollection<string> wanted, CancellationToken ct) =>
         Task.FromResult(roles.Any(role => wanted.Contains(role, StringComparer.Ordinal)));
+
+    public ValueTask<bool> HasRoleAsync(string role, Guid? facultyId, CancellationToken ct) => ValueTask.FromResult(roles.Contains(role, StringComparer.Ordinal));
+
+    public ValueTask<IReadOnlyList<Guid>> FacultyIdsForAsync(string role, CancellationToken ct) => ValueTask.FromResult<IReadOnlyList<Guid>>([]);
+
+    public ValueTask<bool> IsStudentWithoutGroupAsync(CancellationToken ct) => ValueTask.FromResult(false);
+
+    public ValueTask<bool> HasRawRoleAsync(string role, CancellationToken ct) => HasRoleAsync(role, null, ct);
 }
 
 /// <summary>

@@ -68,7 +68,7 @@ public sealed class CalendarTestData : IAsyncDisposable
         client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, user.ToString());
         if (roles is not null)
         {
-            client.DefaultRequestHeaders.Add(HeaderRoleReader.RolesHeader, roles);
+            client.DefaultRequestHeaders.Add(HeaderSnapshotReader.RolesHeader, roles);
         }
 
         _clients.Add(client);

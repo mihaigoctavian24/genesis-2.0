@@ -65,8 +65,8 @@ public sealed class CalendarApiFactory(TestDatabase database, string lockTimeout
                 })
                 .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
 
-            services.RemoveAll<IRoleReader>();
-            services.AddScoped<IRoleReader, HeaderRoleReader>();
+            services.RemoveAll<ICallerSnapshotReader>();
+            services.AddScoped<ICallerSnapshotReader, HeaderSnapshotReader>();
 
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Tests.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -12,33 +13,22 @@ public sealed class FailClosedAuthorizationTests
 {
     private static readonly Guid Subject = Guid.Parse("11111111-1111-4111-8111-111111111111");
 
-    private sealed class FakeReader(params string[] roles) : IRoleReader
+    private sealed class ThrowingReader : ICallerSnapshotReader
     {
-        public int Calls { get; private set; }
-
-        public Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken ct)
-        {
-            Calls++;
-            return Task.FromResult<IReadOnlyList<string>>(roles);
-        }
-    }
-
-    private sealed class ThrowingReader : IRoleReader
-    {
-        public Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken ct) =>
+        public ValueTask<CallerSnapshot> ReadAsync(Guid userId, CancellationToken ct) =>
             throw new InvalidOperationException("database down");
     }
 
-    private sealed class CancelledReader : IRoleReader
+    private sealed class CancelledReader : ICallerSnapshotReader
     {
-        public Task<IReadOnlyList<string>> GetRolesAsync(Guid userId, CancellationToken ct)
+        public ValueTask<CallerSnapshot> ReadAsync(Guid userId, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
             throw new InvalidOperationException("the request was expected to be aborted");
         }
     }
 
-    private static ServiceProvider Build(IRoleReader? reader = null)
+    private static ServiceProvider Build(ICallerSnapshotReader? reader = null)
     {
         var builder = WebApplication.CreateBuilder();
         if (reader is not null)
@@ -50,8 +40,22 @@ public sealed class FailClosedAuthorizationTests
         return builder.Services.BuildServiceProvider(validateScopes: true);
     }
 
-    private static ClaimsPrincipal Principal(string? sub = null) =>
-        new(new ClaimsIdentity(sub is null ? [] : [new Claim("sub", sub)], "test"));
+    // The elevated roles count only in a second-factor session, so the principals of these tests carry aal2 unless told otherwise.
+    private static ClaimsPrincipal Principal(string? sub = null, string? aal = "aal2")
+    {
+        var claims = new List<Claim>();
+        if (sub is not null)
+        {
+            claims.Add(new Claim("sub", sub));
+        }
+
+        if (aal is not null)
+        {
+            claims.Add(new Claim("aal", aal));
+        }
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+    }
 
     // The policy runs inside a request: the caller context reads the request's principal, as in the API.
     private static async Task<bool> AllowedAsync(ServiceProvider provider, ClaimsPrincipal user, HttpContext? request = null)
@@ -78,9 +82,19 @@ public sealed class FailClosedAuthorizationTests
     [InlineData("faculty_secretariat", false)]
     public async Task PolicyFollowsTheRolesFromTheReader(string role, bool expected)
     {
-        using var provider = Build(new FakeReader(role));
+        using var provider = Build(new StaticSnapshotReader(role));
 
         (await AllowedAsync(provider, Principal(Subject.ToString()))).Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("aal1")]
+    [InlineData(null)]
+    public async Task ElevatedRolesDoNotCountWithoutASecondFactor(string? aal)
+    {
+        using var provider = Build(new StaticSnapshotReader("admin", "general_secretariat"));
+
+        (await AllowedAsync(provider, Principal(Subject.ToString(), aal))).Should().BeFalse();
     }
 
     [Fact]
@@ -105,7 +119,7 @@ public sealed class FailClosedAuthorizationTests
     [Fact]
     public async Task ThePolicyAndTheRlsContextShareOneRoleLookupPerRequest()
     {
-        var reader = new FakeReader("admin");
+        var reader = new StaticSnapshotReader("admin");
         using var provider = Build(reader);
         await using var scope = provider.CreateAsyncScope();
         var http = new DefaultHttpContext { User = Principal(Subject.ToString()) };
@@ -121,7 +135,7 @@ public sealed class FailClosedAuthorizationTests
     [Fact]
     public async Task APrincipalOtherThanTheRequestsCallerIsDenied()
     {
-        using var provider = Build(new FakeReader("admin"));
+        using var provider = Build(new StaticSnapshotReader("admin"));
         await using var scope = provider.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext { User = Principal(Subject.ToString()) };
 
@@ -134,7 +148,7 @@ public sealed class FailClosedAuthorizationTests
     [InlineData("not-a-guid")]
     public async Task D30APrincipalWithoutAGuidSubjectIsDenied(string? sub)
     {
-        using var provider = Build(new FakeReader("admin"));
+        using var provider = Build(new StaticSnapshotReader("admin"));
 
         (await AllowedAsync(provider, Principal(sub))).Should().BeFalse();
     }
@@ -142,9 +156,9 @@ public sealed class FailClosedAuthorizationTests
     [Fact]
     public async Task CallerContextBuildsTheRlsContextAndReadsRolesOnce()
     {
-        var reader = new FakeReader("admin");
+        var reader = new StaticSnapshotReader("admin");
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddSingleton<IRoleReader>(reader);
+        builder.Services.AddSingleton<ICallerSnapshotReader>(reader);
         builder.AddGenesisAuthorization();
         builder.Services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor
         {
@@ -197,10 +211,10 @@ public sealed class FailClosedAuthorizationTests
     [Fact]
     public void AuthorizationSetupKeepsAnEarlierReader()
     {
-        var reader = new FakeReader();
+        var reader = new StaticSnapshotReader();
         using var provider = Build(reader);
         using var scope = provider.CreateScope();
 
-        scope.ServiceProvider.GetRequiredService<IRoleReader>().Should().BeSameAs(reader);
+        scope.ServiceProvider.GetRequiredService<ICallerSnapshotReader>().Should().BeSameAs(reader);
     }
 }
