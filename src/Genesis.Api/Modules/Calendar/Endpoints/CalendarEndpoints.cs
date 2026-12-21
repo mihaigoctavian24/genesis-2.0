@@ -15,6 +15,7 @@ public static class CalendarEndpoints
         v1.MapSemesterEndpoints();
         v1.MapDeliveryPeriodEndpoints();
         v1.MapCalendarExceptionEndpoints();
+        v1.MapPlanningPhaseEndpoints();
         return v1;
     }
 }
