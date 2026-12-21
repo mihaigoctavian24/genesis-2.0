@@ -12,7 +12,7 @@ namespace Genesis.Api.Modules.Calendar.Application;
 
 /// <summary>The planning phases of a semester with the entity tag of the collection.</summary>
 /// <param name="Phases">The phases ordered by number; empty until the general secretariat sets them.</param>
-/// <param name="ETag">The collection entity tag over (phase number, row version).</param>
+/// <param name="ETag">The collection entity tag over the semester and (phase number, row version).</param>
 internal sealed record PhasesView(IReadOnlyList<PlanningPhaseDto> Phases, string ETag);
 
 /// <summary>
@@ -68,7 +68,7 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
             }
 
             var existing = await db.PlanningPhases.Where(p => p.SemesterId == id).ToListAsync(ct);
-            if (Preconditions.Check(request, CollectionTag(existing)) is { } refused)
+            if (Preconditions.Check(request, CollectionTag(id, existing)) is { } refused)
             {
                 return CalendarResult<PhasesView>.Failed(refused);
             }
@@ -93,14 +93,14 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
         }
     }
 
-    /// <summary>The entity tag of a set of phases: their numbers and row versions.</summary>
-    public static string CollectionTag(IEnumerable<PlanningPhase> phases) =>
-        ConcurrencyHeaders.ForCollection(phases.Select(p => (p.PhaseNo.ToString(CultureInfo.InvariantCulture), p.Version)));
+    /// <summary>The entity tag of the phases of a semester: the semester, then the phase numbers and row versions.</summary>
+    public static string CollectionTag(Guid semesterId, IEnumerable<PlanningPhase> phases) =>
+        ConcurrencyHeaders.ForCollection(semesterId.ToString("N"), phases.Select(p => (p.PhaseNo.ToString(CultureInfo.InvariantCulture), p.Version)));
 
     public static PlanningPhaseDto ToDto(PlanningPhase phase) => new(phase.PhaseNo, phase.Name, phase.StartsOn, phase.EndsOn);
 
-    // The body is exactly the six phases 0 to 5, each ending no earlier than it starts, and every phase starting and ending
-    // no earlier than the one before it (UC-SG-01, 6a). A phase out of order is named by its number in `phases[n]`.
+    // The body is exactly the six phases 0 to 5, each within the calendar's date bounds and ending no earlier than it
+    // starts, and every phase starting and ending no earlier than the one before it (UC-SG-01, 6a). A phase out of order is named by its number in `phases[n]`.
     private static CalendarResult<PlanningPhaseInput[]> Validate(IReadOnlyList<PlanningPhaseInput>? body)
     {
         if (body is null)
@@ -132,6 +132,12 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
             else if (byNumber[item.PhaseNo] is not null)
             {
                 errors[path + ".phaseNo"] = [string.Create(CultureInfo.InvariantCulture, $"Phase {item.PhaseNo} is given twice.")];
+            }
+            else if (item.StartsOn < SemesterSetup.EarliestDate || item.EndsOn > SemesterSetup.LatestDate)
+            {
+                // A second barrier behind the required JSON members: a defaulted date (0001-01-01) is never stored.
+                errors[path] = [string.Create(CultureInfo.InvariantCulture, $"Phase dates must lie between {SemesterSetup.EarliestDate:yyyy-MM-dd} and {SemesterSetup.LatestDate:yyyy-MM-dd}.")];
+                byNumber[item.PhaseNo] = item;
             }
             else if (item.StartsOn > item.EndsOn)
             {
@@ -190,6 +196,6 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
     private static async Task<PhasesView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
     {
         var rows = await db.PlanningPhases.AsNoTracking().Where(p => p.SemesterId == semesterId).OrderBy(p => p.PhaseNo).ToListAsync(ct);
-        return new PhasesView([.. rows.Select(ToDto)], CollectionTag(rows));
+        return new PhasesView([.. rows.Select(ToDto)], CollectionTag(semesterId, rows));
     }
 }

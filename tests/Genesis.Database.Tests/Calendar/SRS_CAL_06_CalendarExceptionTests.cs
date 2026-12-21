@@ -97,6 +97,29 @@ public sealed class SRS_CAL_06_CalendarExceptionTests(PostgresFixture fixture) :
         why.Should().NotBeEmpty();
     }
 
+    [Theory]
+    [InlineData("""{"kind":"holiday"}""")]
+    [InlineData("""{"day":"2026-12-01"}""")]
+    [InlineData("""{"day":"2026-12-01","kind":null}""")]
+    public async Task A_missing_or_null_required_member_is_400_request_malformed(string json)
+    {
+        using var content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await _data.AsSg().PostAsync($"/api/v1/semesters/{_semester.Id}/exceptions", content, Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.BadRequest, "request.malformed", Ct);
+    }
+
+    [Fact]
+    public async Task The_optional_members_may_be_omitted()
+    {
+        using var content = new StringContent("""{"day":"2026-12-01","kind":"holiday"}""", System.Text.Encoding.UTF8, "application/json");
+
+        using var response = await _data.AsSg().PostAsync($"/api/v1/semesters/{_semester.Id}/exceptions", content, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, because: await response.Content.ReadAsStringAsync(Ct));
+    }
+
     [Fact]
     public async Task An_unknown_faculty_is_422_validation_failed()
     {

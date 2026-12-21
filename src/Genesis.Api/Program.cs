@@ -18,6 +18,7 @@ if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
 
 builder.IgnoreInboundTraceContext();
 builder.Services.AddGenesisProblemDetails();
+builder.Services.AddGenesisJson();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
 builder.AddGenesisAuthorization();

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { ApiError, createApiClient, type GenesisProblem } from "./client";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { maskFromWeeks } from "@/lib/week-mask";
+import { ApiError, createApiClient, type DeliveryPeriodDto, type GenesisProblem } from "./client";
 
 const baseUrl = "https://api.test";
 const meId = "2f6c0a0e-0000-4000-8000-000000000001";
@@ -97,5 +98,23 @@ describe("ApiError.from", () => {
     expect(apiError.status).toBe(503);
     expect(apiError.problem.code).toBe("http.unexpected");
     expect(apiError.message).toBe("HTTP 503");
+  });
+});
+
+describe("week masks from the contract", () => {
+  it("builds the mask from `weeks`, which the generated schema types as plain numbers", () => {
+    const period: DeliveryPeriodDto = {
+      id: "2f6c0a0e-0000-4000-8000-000000000002",
+      code: "INT",
+      label: "Intensiv",
+      firstWeek: 1,
+      lastWeek: 3,
+      weekMask: 7,
+      weeks: [1, 2, 3],
+      isDefault: false,
+    };
+
+    expectTypeOf(period.weeks).toEqualTypeOf<number[]>();
+    expect(maskFromWeeks(period.weeks)).toBe(7n);
   });
 });

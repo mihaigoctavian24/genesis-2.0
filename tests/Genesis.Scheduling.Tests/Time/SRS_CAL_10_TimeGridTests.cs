@@ -89,6 +89,16 @@ public sealed class SRS_CAL_10_TimeGridTests
         Licence().CanStart(1, T(8, 30), -80).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(int.MaxValue - 500)]
+    [InlineData(1441)]
+    public void SRS_CAL_10_a_duration_longer_than_a_day_is_refused_without_overflow(int duration)
+    {
+        Licence().CanStart(1, T(10, 0), duration).Should().BeFalse();
+        Valid(5, Days(new DayWindow(T(0, 0), T(23, 55)), 1)).CanStart(1, T(23, 50), duration).Should().BeFalse();
+    }
+
     private static string[] Errors(int tick, IReadOnlyDictionary<int, DayWindow> windows, params TimeOnly[] starts)
     {
         var result = TimeGrid.Create(tick, windows, starts);
@@ -113,6 +123,15 @@ public sealed class SRS_CAL_10_TimeGridTests
     public void SRS_CAL_10_create_refuses_a_window_whose_start_is_not_before_its_end() =>
         Errors(10, Days(new DayWindow(T(19, 20), T(8, 30)), 1))
             .Should().ContainSingle(error => error.Contains("is not before end", StringComparison.Ordinal));
+
+    [Fact]
+    public void SRS_CAL_10_create_refuses_window_bounds_with_seconds()
+    {
+        Errors(10, Days(new DayWindow(new TimeOnly(8, 0, 30), T(12, 0)), 1))
+            .Should().ContainSingle().Which.Should().StartWith("dayWindow[1]:").And.Contain("whole minutes");
+        Errors(10, Days(new DayWindow(T(8, 0), new TimeOnly(8, 0, 30)), 2))
+            .Should().ContainSingle().Which.Should().StartWith("dayWindow[2]:").And.Contain("whole minutes");
+    }
 
     [Fact]
     public void SRS_CAL_10_create_refuses_a_duplicate_start_time() =>

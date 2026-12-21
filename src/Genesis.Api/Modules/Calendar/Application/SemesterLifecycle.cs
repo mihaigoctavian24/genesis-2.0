@@ -10,25 +10,39 @@ namespace Genesis.Api.Modules.Calendar.Application;
 /// hosted service runs it here, a scheduled job calls it. "Today" is the date in the institution's time zone, so the
 /// switch happens at local midnight whatever the daylight-saving offset is.
 /// </summary>
-internal sealed class SemesterLifecycle(IUnitOfWork unitOfWork, IInstitutionTimeZone institutionTimeZone)
+internal sealed partial class SemesterLifecycle(IUnitOfWork unitOfWork, IInstitutionTimeZone institutionTimeZone, ILogger<SemesterLifecycle> logger)
 {
-    /// <summary>Moves every <c>planning</c> semester whose start date has come to <c>teaching</c>; running it again changes nothing.</summary>
-    /// <returns>The number of semesters advanced.</returns>
-    public async Task<int> AdvanceDueSemesters(TimeProvider timeProvider, CancellationToken ct)
+    /// <summary>
+    /// Moves every <c>planning</c> semester whose start date has come to <c>teaching</c>; running it again changes nothing.
+    /// Each semester runs in its own transaction: one whose lock wait runs past the lock timeout or deadlocks (a
+    /// publication or a calendar write holds it) is logged, reported in <see cref="SemesterAdvanceRun.Busy"/> and left for
+    /// the next run, and the others still advance.
+    /// </summary>
+    /// <returns>The semesters advanced and those skipped because they were busy.</returns>
+    public async Task<SemesterAdvanceRun> AdvanceDueSemesters(TimeProvider timeProvider, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         var (today, due) = await FindDueAsync(timeProvider, ct);
         var advanced = 0;
+        var busy = new List<Guid>();
         foreach (var semesterId in due)
         {
-            if (await AdvanceAsync(semesterId, today, ct))
+            try
             {
-                advanced++;
+                if (await AdvanceAsync(semesterId, today, ct))
+                {
+                    advanced++;
+                }
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException && PostgresErrors.IsRetryable(exception))
+            {
+                busy.Add(semesterId);
+                LogSemesterBusy(semesterId, PostgresErrors.Unwrap(exception)?.SqlState);
             }
         }
 
-        return advanced;
+        return new SemesterAdvanceRun(advanced, busy);
     }
 
     private static RlsContext SystemContext() => new SystemRlsContextProvider().Current;
@@ -66,4 +80,12 @@ internal sealed class SemesterLifecycle(IUnitOfWork unitOfWork, IInstitutionTime
         await scope.CommitAsync(ct);
         return true;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Semester {SemesterId} was busy (SQLSTATE {SqlState}) and did not advance to teaching; the next run retries it.")]
+    private partial void LogSemesterBusy(Guid semesterId, string? sqlState);
 }
+
+/// <summary>The outcome of one run of <see cref="SemesterLifecycle.AdvanceDueSemesters"/>.</summary>
+/// <param name="Advanced">The number of semesters moved to <c>teaching</c>.</param>
+/// <param name="Busy">The due semesters skipped because their lock could not be taken (lock timeout or deadlock); the next run retries them.</param>
+internal sealed record SemesterAdvanceRun(int Advanced, IReadOnlyList<Guid> Busy);

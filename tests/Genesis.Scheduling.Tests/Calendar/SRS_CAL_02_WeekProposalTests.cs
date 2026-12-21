@@ -67,6 +67,60 @@ public sealed class SRS_CAL_02_WeekProposalTests
     }
 
     [Fact]
+    public void SRS_CAL_02_a_saturday_start_begins_with_the_following_week()
+    {
+        var result = WeekProposal.Propose(D(2027, 10, 2), D(2027, 10, 22), []);
+
+        result.Status.Should().Be(WeekProposalStatus.Ok);
+        result.Weeks.Select(week => week.Monday).Should().Equal(D(2027, 10, 4), D(2027, 10, 11), D(2027, 10, 18));
+        result.NoTeachingDays.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SRS_CAL_02_a_sunday_start_keeps_week_one_odd_on_the_first_teaching_monday()
+    {
+        var result = WeekProposal.Propose(D(2028, 10, 1), D(2029, 1, 21), []);
+
+        result.Status.Should().Be(WeekProposalStatus.Ok);
+        MondayOf(result, 1).Should().Be(D(2028, 10, 2), because: "the week of 25 September has no weekday inside the semester");
+        MondayOf(result, 2).Should().Be(D(2028, 10, 9));
+        result.Weeks.Should().HaveCount(16);
+    }
+
+    [Fact]
+    public void SRS_CAL_02_a_saturday_end_keeps_the_last_full_week_and_adds_none()
+    {
+        var result = WeekProposal.Propose(D(2026, 9, 28), D(2026, 10, 17), []);
+
+        result.Weeks.Select(week => week.Monday).Should().Equal(D(2026, 9, 28), D(2026, 10, 5), D(2026, 10, 12));
+    }
+
+    [Fact]
+    public void SRS_CAL_02_a_thursday_start_whose_thursday_and_friday_are_vacation_skips_that_week()
+    {
+        var result = WeekProposal.Propose(D(2026, 10, 1), D(2026, 10, 23), [R(D(2026, 10, 1), D(2026, 10, 2))]);
+
+        result.Status.Should().Be(WeekProposalStatus.Ok);
+        result.Weeks.Select(week => week.Monday).Should().Equal(D(2026, 10, 5), D(2026, 10, 12), D(2026, 10, 19));
+        result.NoTeachingDays.Should().BeEmpty(because: "the vacation days fall in a skipped week");
+    }
+
+    [Fact]
+    public void SRS_CAL_02_vacation_days_before_the_start_do_not_help_skip_a_partial_week()
+    {
+        var result = WeekProposal.Propose(D(2026, 10, 1), D(2026, 10, 9), [R(D(2026, 9, 28), D(2026, 10, 1))]);
+
+        MondayOf(result, 1).Should().Be(D(2026, 9, 28), because: "Friday 2 October is a teaching day inside the semester");
+        result.NoTeachingDays.Should().Equal(D(2026, 10, 1));
+    }
+
+    [Fact]
+    public void SRS_CAL_02_a_weekend_only_semester_is_invalid_input()
+    {
+        WeekProposal.Propose(D(2026, 10, 3), D(2026, 10, 4), []).Status.Should().Be(WeekProposalStatus.InvalidInput);
+    }
+
+    [Fact]
     public void SRS_CAL_02_a_wednesday_to_sunday_vacation_inside_a_kept_week_yields_five_no_teaching_days_including_the_weekend()
     {
         var result = WeekProposal.Propose(D(2026, 9, 28), D(2026, 10, 18), [R(D(2026, 10, 7), D(2026, 10, 11))]);

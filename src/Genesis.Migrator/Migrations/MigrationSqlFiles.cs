@@ -71,6 +71,15 @@ public static class MigrationSqlFiles
         "0020_delivery_period_in_use.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/CalendarReviewHardening</c> (migration <c>20261224090000_CalendarReviewHardening</c>).</summary>
+    public const string CalendarReviewHardeningPrefix = "Genesis.Migrator.Migrations.Sql.CalendarReviewHardening.";
+
+    /// <summary>The files of <c>20261224090000_CalendarReviewHardening</c>, in execution order.</summary>
+    public static IReadOnlyList<string> CalendarReviewHardening { get; } =
+    [
+        "0010_delivery_period_in_use_guard.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -78,5 +87,6 @@ public static class MigrationSqlFiles
             [InitialPrefix] = Initial,
             [ReviewHardeningPrefix] = ReviewHardening,
             [CalendarGuardsPrefix] = CalendarGuards,
+            [CalendarReviewHardeningPrefix] = CalendarReviewHardening,
         };
 }

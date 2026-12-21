@@ -16,4 +16,4 @@ public sealed record CalendarExceptionDto(Guid Id, DateOnly Day, string Kind, Gu
 /// <param name="FacultyId">Faculty scope, or null for the whole university.</param>
 /// <param name="Note">Free note, or null.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record CalendarExceptionCreate(DateOnly Day, string Kind, Guid? FacultyId, string? Note);
+public sealed record CalendarExceptionCreate(DateOnly Day, string Kind, Guid? FacultyId = null, string? Note = null);

@@ -10,7 +10,8 @@ public static class EmbeddedSql
 
     /// <summary>
     /// The embedded SQL texts of a migration, in the order of its closed list in <see cref="MigrationSqlFiles"/>.
-    /// Throws when the prefix has no list, or when the embedded files under the prefix differ from the list.
+    /// Throws when the prefix has no list, when the list names a file twice, or when the embedded files under the
+    /// prefix differ from the list.
     /// </summary>
     public static IReadOnlyList<(string Name, string Text)> Files(string prefix)
     {
@@ -18,6 +19,29 @@ public static class EmbeddedSql
         if (!MigrationSqlFiles.ByPrefix.TryGetValue(prefix, out var listed))
         {
             throw new InvalidOperationException($"No closed SQL file list is declared for {prefix}.");
+        }
+
+        return Files(prefix, listed);
+    }
+
+    /// <summary>
+    /// The embedded SQL texts under <paramref name="prefix"/>, in the order of <paramref name="listed"/>. Throws when the
+    /// list names a file twice (it would run twice on fresh databases only) or when the embedded files differ from it.
+    /// </summary>
+    public static IReadOnlyList<(string Name, string Text)> Files(string prefix, IReadOnlyList<string> listed)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(prefix);
+        ArgumentNullException.ThrowIfNull(listed);
+        var duplicates = listed
+            .GroupBy(file => file, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (duplicates.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"The closed SQL file list of {prefix} names files more than once: [{string.Join(", ", duplicates)}].");
         }
 
         var embedded = Names(prefix).ToHashSet(StringComparer.Ordinal);

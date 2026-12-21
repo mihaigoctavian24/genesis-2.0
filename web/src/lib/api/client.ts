@@ -3,6 +3,7 @@ import type { components, paths } from "./schema";
 
 export type MeDto = components["schemas"]["MeDto"];
 export type GenesisProblem = components["schemas"]["GenesisProblem"];
+export type DeliveryPeriodDto = components["schemas"]["DeliveryPeriodDto"];
 
 /** Thrown by query functions for every non-2xx answer, whatever its body. */
 export class ApiError extends Error {
@@ -43,9 +44,11 @@ function isProblem(value: unknown): value is GenesisProblem {
 }
 
 /*
- * Week masks. Responses carry `weekMask` (an int64 JSON number, lossy above 2^53 in JavaScript) next to
- * `weeks: number[]`. Never read `weekMask`: build the mask with `maskFromWeeks(dto.weeks)` from `@/lib/week-mask`.
- * Requests send `weeks`; the server computes the mask.
+ * Week masks. Responses carry `weekMask` next to `weeks: number[]`. The API sends integers as JSON numbers only
+ * (strict number handling), so the contract types both as `number`; but `weekMask` is an int64 and a JavaScript
+ * number keeps only 53 bits, so a mask with week 54 or later (any value above 2^53) is not exact once parsed.
+ * Never read `weekMask`: build the mask with `maskFromWeeks(dto.weeks)` from `@/lib/week-mask`, which type-checks
+ * against the generated schema (see client.test.ts). Requests send `weeks`; the server computes the mask.
  */
 
 export type AccessTokenSource = () => string | null | Promise<string | null>;

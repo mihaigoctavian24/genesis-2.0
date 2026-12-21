@@ -113,6 +113,27 @@ public sealed class RecurrenceBadgeTests
         WeekStrip.Derive(new WeekMask(0x3F80), 14, "M2").ModuleSeparatorAfter.Should().Be(7);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void TC_11_a_meeting_index_below_one_is_refused(int meeting)
+    {
+        var act = () => RecurrenceBadge.Derive(M1, M1, "M1", meeting);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
+    public void TC_11_a_mask_week_beyond_the_week_count_is_reported_outside_the_strip()
+    {
+        var mask = WeekMask.FromWeeks([1, 3, 20]);
+
+        WeekStrip.Derive(mask, 14, null).Cells.Should().HaveCount(14);
+        WeekStrip.HasWeeksOutside(mask, 14).Should().BeTrue();
+        WeekStrip.HasWeeksOutside(mask, 20).Should().BeFalse();
+        WeekStrip.HasWeeksOutside(WeekMask.All, 63).Should().BeFalse();
+        WeekStrip.HasWeeksOutside(WeekMask.FromWeek(63), 62).Should().BeTrue();
+    }
+
     [Fact]
     public void TC_11_week_strip_has_no_separator_when_no_week_follows_it()
     {

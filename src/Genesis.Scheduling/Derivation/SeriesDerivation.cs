@@ -18,7 +18,10 @@ public static class SeriesDerivation
     private const string CustomEmpty = "derivation.custom_mask_empty";
     private const string CustomOutside = "derivation.custom_mask_outside_period";
 
-    /// <summary>Derives the series; refusals come back as <see cref="DerivationResult.Error"/>.</summary>
+    /// <summary>
+    /// Derives the series; refusals come back as <see cref="DerivationResult.Error"/>. The fixed parity applies only to the
+    /// derived and biweekly policies and the explicit mask only to the custom policy; each is ignored elsewhere.
+    /// </summary>
     public static DerivationResult Derive(DerivationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -30,6 +33,11 @@ public static class SeriesDerivation
         if (request.Period.IsEmpty)
         {
             return DerivationResult.Failure(InvalidInput, "The period has no weeks.");
+        }
+
+        if (!Enum.IsDefined(request.FixedParity))
+        {
+            return DerivationResult.Failure(InvalidInput, "Unknown parity choice.");
         }
 
         return request.Policy switch
@@ -107,9 +115,9 @@ public static class SeriesDerivation
             return Single(SeriesPattern.Biweekly, [odd, even], false);
         }
 
-        // Unequal parities: the parity of the period's first week wins (BR-09, Q-04).
-        var firstIsOdd = period.FirstWeek!.Value % 2 == 1;
-        return Single(SeriesPattern.Biweekly, [firstIsOdd ? odd : even], false);
+        // Unequal parities: the parity with more weeks wins. On a contiguous period that is always the parity of its
+        // first week (BR-09, Q-04); on a non-contiguous one (D-08) it keeps a "biweekly" series from losing most weeks.
+        return Single(SeriesPattern.Biweekly, [odd.Count > even.Count ? odd : even], false);
     }
 
     private static DerivationResult DeriveCustom(DerivationRequest request)
@@ -128,8 +136,12 @@ public static class SeriesDerivation
     private static DerivationResult Single(SeriesPattern pattern, ImmutableArray<WeekMask> domain, bool ambiguous) =>
         DerivationResult.Success([new DerivedSeries(1, pattern, domain, ambiguous)]);
 
-    private static WeekMask ParityMask(WeekMask period, ParityChoice parity) =>
-        (parity == ParityChoice.Odd ? WeekMask.Odd(WeekMask.MaxWeeks) : WeekMask.Even(WeekMask.MaxWeeks)).Within(period);
+    private static WeekMask ParityMask(WeekMask period, ParityChoice parity) => parity switch
+    {
+        ParityChoice.Odd => WeekMask.Odd(WeekMask.MaxWeeks).Within(period),
+        ParityChoice.Even => WeekMask.Even(WeekMask.MaxWeeks).Within(period),
+        _ => throw new ArgumentOutOfRangeException(nameof(parity), parity, "Only an odd or even parity has a mask."),
+    };
 
     private static ImmutableArray<WeekMask> BiweeklyOptions(WeekMask period) =>
         [ParityMask(period, ParityChoice.Odd), ParityMask(period, ParityChoice.Even)];

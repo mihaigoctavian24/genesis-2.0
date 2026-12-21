@@ -41,6 +41,18 @@ public sealed class MigrationFilesTests
     }
 
     [Fact]
+    public void A_closed_list_naming_a_file_twice_is_refused()
+    {
+        var prefix = MigrationSqlFiles.ReviewHardeningPrefix;
+        IReadOnlyList<string> listed = [.. MigrationSqlFiles.ReviewHardening, MigrationSqlFiles.ReviewHardening[0]];
+
+        var act = () => EmbeddedSql.Files(prefix, listed);
+
+        act.Should().Throw<InvalidOperationException>()
+            .WithMessage($"*more than once*{MigrationSqlFiles.ReviewHardening[0]}*");
+    }
+
+    [Fact]
     public void A_prefix_without_a_closed_list_is_refused()
     {
         var act = () => EmbeddedSql.Files("Genesis.Migrator.Migrations.Sql.Unknown.");

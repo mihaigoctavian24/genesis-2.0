@@ -40,7 +40,7 @@ internal static class SemesterEndpoints
         v1.MapGet("/semesters/{id:guid}", async (Guid id, HttpResponse response, [FromServices] SemesterQueries queries, CancellationToken ct) =>
                 (await queries.GetAsync(id, ct)).ToHttpResult(view =>
                 {
-                    ConcurrencyHeaders.SetETag(response, ConcurrencyHeaders.ForRow(view.Version));
+                    ConcurrencyHeaders.SetETag(response, ConcurrencyHeaders.ForRow(view.Semester.Id, view.Version));
                     return TypedResults.Ok(view.Semester);
                 }))
             .WithName("getSemester")

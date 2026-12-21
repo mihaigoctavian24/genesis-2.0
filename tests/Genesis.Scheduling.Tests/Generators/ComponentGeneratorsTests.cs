@@ -1,4 +1,5 @@
 using FsCheck.Fluent;
+using Genesis.Scheduling.Derivation;
 
 namespace Genesis.Scheduling.Tests.Generators;
 
@@ -24,5 +25,27 @@ public sealed class ComponentGeneratorsTests
         var cases = ComponentGenerators.AnyCases.Sample(Samples);
         cases.Should().Contain(c => c.Contiguous);
         cases.Should().Contain(c => !c.Contiguous);
+    }
+
+    [Fact]
+    public void Cases_cover_fixed_parities_and_explicit_masks()
+    {
+        var cases = ComponentGenerators.AnyCases.Sample(Samples);
+        cases.Should().Contain(c => c.Parity == ParityChoice.Odd);
+        cases.Should().Contain(c => c.Parity == ParityChoice.Even);
+        cases.Should().Contain(c => c.ExplicitMask == null);
+        cases.Should().Contain(c => c.ExplicitMask != null && !c.ExplicitMask.Value.IsEmpty && c.ExplicitMask.Value.IsSubsetOf(c.Period));
+        cases.Should().Contain(c => c.ExplicitMask != null && !c.ExplicitMask.Value.IsSubsetOf(c.Period));
+    }
+
+    [Fact]
+    public void Shrinking_keeps_cases_valid()
+    {
+        foreach (var c in ComponentGenerators.AnyCases.Sample(100))
+        {
+            ComponentGenerators.Shrink(c).Should().OnlyContain(s =>
+                s.SessionCount >= 1 && s.SessionCount <= 4 * s.Period.Count && !s.Period.IsEmpty
+                && (!s.Contiguous || s.Period.Weeks().Last() - s.Period.Weeks().First() + 1 == s.Period.Count));
+        }
     }
 }

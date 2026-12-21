@@ -15,7 +15,7 @@ namespace Genesis.Api.Modules.Calendar.Application;
 
 /// <summary>The delivery periods of a semester with the entity tag of the collection.</summary>
 /// <param name="Periods">The periods: FULL, M1, M2, then the others by code.</param>
-/// <param name="ETag">The collection entity tag over (period id, row version).</param>
+/// <param name="ETag">The collection entity tag over the semester and (period id, row version).</param>
 internal sealed record PeriodsView(IReadOnlyList<DeliveryPeriodDto> Periods, string ETag);
 
 /// <summary>
@@ -74,7 +74,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
             }
 
             var periods = await db.DeliveryPeriods.Where(p => p.SemesterId == id).ToListAsync(ct);
-            if (Preconditions.Check(request, CollectionTag(periods)) is { } refused)
+            if (Preconditions.Check(request, CollectionTag(id, periods)) is { } refused)
             {
                 return CalendarResult<PeriodsView>.Failed(refused);
             }
@@ -107,9 +107,9 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
         }
     }
 
-    /// <summary>The entity tag of a set of periods: their identifiers and row versions.</summary>
-    public static string CollectionTag(IEnumerable<DeliveryPeriod> periods) =>
-        ConcurrencyHeaders.ForCollection(periods.Select(p => (p.Id.ToString("N"), p.Version)));
+    /// <summary>The entity tag of the periods of a semester: the semester, then the period identifiers and row versions.</summary>
+    public static string CollectionTag(Guid semesterId, IEnumerable<DeliveryPeriod> periods) =>
+        ConcurrencyHeaders.ForCollection(semesterId.ToString("N"), periods.Select(p => (p.Id.ToString("N"), p.Version)));
 
     public static DeliveryPeriodDto ToDto(DeliveryPeriod period) =>
         new(period.Id, period.Code, period.Label, period.FirstWeek, period.LastWeek, period.WeekMask.ToInt64(), [.. period.WeekMask.Weeks()], period.IsDefault);
@@ -168,7 +168,11 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
             {
                 invalid[path + ".weeks"] = ["Check at least one week."];
             }
-            else if (weeks.Count > WeekMask.MaxWeeks || weeks.Distinct().Count() != weeks.Count)
+            else if (weeks.Count > WeekMask.MaxWeeks)
+            {
+                invalid[path + ".weeks"] = [string.Create(CultureInfo.InvariantCulture, $"A period has at most {WeekMask.MaxWeeks} weeks; {weeks.Count} given.")];
+            }
+            else if (weeks.Distinct().Count() != weeks.Count)
             {
                 invalid[path + ".weeks"] = ["Weeks must be distinct."];
             }
@@ -261,7 +265,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
     {
         var rows = await db.DeliveryPeriods.AsNoTracking().Where(p => p.SemesterId == semesterId).ToListAsync(ct);
         var ordered = rows.OrderBy(p => Rank(p.Code)).ThenBy(p => p.Code, StringComparer.Ordinal);
-        return new PeriodsView([.. ordered.Select(ToDto)], CollectionTag(rows));
+        return new PeriodsView([.. ordered.Select(ToDto)], CollectionTag(semesterId, rows));
     }
 
     private static int Rank(string code) => code switch

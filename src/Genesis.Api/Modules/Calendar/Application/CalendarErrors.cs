@@ -1,5 +1,6 @@
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Calendar.Application;
 
@@ -14,6 +15,12 @@ internal static class CalendarErrors
     private const string ForeignKeyViolation = "23503";
     private const string ArchivedConstraint = "semester_archived";
     private const string OfferingPeriodForeignKey = "course_offering_period_fk";
+    private const string PeriodInUseConstraint = "delivery_period_in_use";
+
+    private static readonly HashSet<string> CalendarTables = new(StringComparer.Ordinal)
+    {
+        "academic_year", "semester", "teaching_week", "delivery_period", "calendar_exception", "planning_phase", "time_grid",
+    };
 
     private static readonly string[] CalendarTablePrefixes =
     [
@@ -24,6 +31,16 @@ internal static class CalendarErrors
     public static CalendarResult<T>? Translate<T>(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
+
+        // A row version changed under a write: a writer that does not take the semester lock (a migration, manual SQL)
+        // got there between the load and the save. It is the same stale state as a stale If-Match.
+        if (exception is DbUpdateConcurrencyException)
+        {
+            return CalendarResult<T>.Failed(
+                StatusCodes.Status412PreconditionFailed,
+                ErrorCodes.PreconditionFailed,
+                "The resource changed since it was read; fetch it again and retry.");
+        }
 
         var postgres = PostgresErrors.Unwrap(exception);
         if (postgres is null)
@@ -46,9 +63,16 @@ internal static class CalendarErrors
             },
             CheckViolation when constraint == ArchivedConstraint =>
                 Conflict<T>(ErrorCodes.CalendarSemesterArchived, "The semester is archived and no longer accepts changes."),
+            CheckViolation when constraint == PeriodInUseConstraint =>
+                Conflict<T>(ErrorCodes.CalendarDeliveryPeriodInUse, "The delivery period is used by course offerings and cannot lose weeks."),
             CheckViolation when IsCalendarConstraint(constraint) => Invalid<T>("The request violates a rule of the academic calendar."),
             ForeignKeyViolation when constraint == OfferingPeriodForeignKey =>
                 Conflict<T>(ErrorCodes.CalendarDeliveryPeriodInUse, "The delivery period is still used by course offerings."),
+            // The error names the referencing table on both sides of a foreign key. Calendar writes only insert or update
+            // calendar rows, so a referencing table outside the calendar means a calendar row being deleted or re-keyed is
+            // still used elsewhere, not that the request named a missing row.
+            ForeignKeyViolation when postgres.TableName is { } table && !CalendarTables.Contains(table) =>
+                Conflict<T>(ErrorCodes.CalendarStillReferenced, "The calendar data is still referenced by other records and cannot be removed or changed."),
             ForeignKeyViolation => Invalid<T>("The request refers to a row that does not exist."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
                 Conflict<T>(ErrorCodes.CalendarSemesterBusy, "The semester is being changed by another request; try again."),

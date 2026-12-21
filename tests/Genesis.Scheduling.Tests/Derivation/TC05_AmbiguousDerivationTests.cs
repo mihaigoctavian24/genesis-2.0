@@ -35,7 +35,12 @@ public sealed class TC05_AmbiguousDerivationTests
     }
 
     [Fact]
-    public void TC_05_derivation_is_deterministic() =>
-        SeriesDerivation.Derive(new DerivationRequest(10, Full, RecurrencePolicy.Derived))
-            .Should().Be(SeriesDerivation.Derive(new DerivationRequest(10, Full, RecurrencePolicy.Derived)));
+    public void TC_05_derivation_gives_the_golden_mask_on_another_thread_and_culture()
+    {
+        var result = DeriveOnAnotherThreadAndCulture(new DerivationRequest(10, Full, RecurrencePolicy.Derived));
+
+        var s = result.Series.Should().ContainSingle().Subject;
+        (s.Ordinal, s.Pattern, s.Ambiguous).Should().Be((1, SeriesPattern.Custom, true));
+        Domain(s).Should().Equal(0x36DBUL);
+    }
 }

@@ -394,6 +394,7 @@ jobs:
 
       - name: Smoke tests
         env:
+          API_DIGEST: ${{ needs.images.outputs.api_digest }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
@@ -445,13 +446,33 @@ jobs:
           grep -qi '^content-type: application/problem+json' <<<"$headers" \
             || { echo "expected application/problem+json" >&2; exit 1; }
 
-          # The calendar routes are authenticated: an anonymous call must be refused, not served or missing (404).
+          # The calendar routes must not be served anonymously: a call without a token gets the 401 problem.
+          # This proves only the refusal, not that the route exists: the fallback authorization policy answers the
+          # same 401 problem (with the same WWW-Authenticate: Bearer challenge) to every unmatched path as well, so
+          # an anonymous probe cannot tell a mapped route from a missing one.
           cal_headers=$(curl -s -o /dev/null -D - "$base/api/v1/semesters" || true)
           cal_status=${cal_headers%%$'\n'*}
           grep -q ' 401' <<<"$cal_status" \
             || { echo "::error::expected 401 on /api/v1/semesters, got: $cal_status" >&2; exit 1; }
           grep -qi '^content-type: application/problem+json' <<<"$cal_headers" \
             || { echo "::error::expected application/problem+json on /api/v1/semesters" >&2; exit 1; }
+          grep -qi '^www-authenticate: bearer' <<<"$cal_headers" \
+            || { echo "::error::expected a Bearer challenge on /api/v1/semesters" >&2; exit 1; }
+
+          # That the routes exist is proven through the build instead, read-only and without a token: the contract
+          # of this commit declares them (the API tests require the served OpenAPI document to equal it), and the
+          # api container running on the VM is exactly the signed image built from this commit.
+          for route in /api/v1/semesters /api/v1/academic-years /api/v1/time-grids; do
+            jq -e --arg r "$route" '.paths[$r].get' contracts/openapi.json > /dev/null \
+              || { echo "::error::contracts/openapi.json does not declare GET $route" >&2; exit 1; }
+          done
+          # The braces below are Go templates for docker inspect, evaluated on the VM.
+          # shellcheck disable=SC2016
+          running=$(ssh -F "$SSH_CONFIG" staging \
+            'for id in $(docker ps -q --filter label=com.docker.compose.service=api --filter status=running); do docker inspect --format "{{.Config.Image}}" "$id"; done')
+          expected="ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}"
+          [ "$running" = "$expected" ] \
+            || { echo "::error::the running api container is not exactly $expected (got: ${running:-none})" >&2; exit 1; }
 
       - name: Log the VM out of GHCR
         if: always()

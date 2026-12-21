@@ -10,10 +10,13 @@ internal sealed class RoleRequirement(params string[] roles) : IAuthorizationReq
 }
 
 /// <summary>
-/// Resolves the caller's roles through <see cref="IRoleReader"/>. Any failure (no usable <c>sub</c>, a lookup that
-/// throws) denies; an exception never turns into a 500 and never grants access.
+/// Resolves the caller's roles through the request's <see cref="ICallerContext"/>, the same instance that builds the
+/// row-level-security context, so the roles are read once per request and the authorization decision and
+/// <c>genesis.roles</c> always agree. Any failure (no usable <c>sub</c>, a principal other than the request's, a lookup
+/// that throws) denies; an exception never turns into a 500 and never grants access. A lookup cancelled because the
+/// client went away denies without being logged as an error.
 /// </summary>
-internal sealed partial class RoleRequirementHandler(IRoleReader reader, ILogger<RoleRequirementHandler> logger)
+internal sealed partial class RoleRequirementHandler(ICallerContext caller, ILogger<RoleRequirementHandler> logger)
     : AuthorizationHandler<RoleRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, RoleRequirement requirement)
@@ -24,15 +27,19 @@ internal sealed partial class RoleRequirementHandler(IRoleReader reader, ILogger
             return;
         }
 
+        var cancellation = (context.Resource as HttpContext)?.RequestAborted ?? CancellationToken.None;
         try
         {
-            var cancellation = (context.Resource as HttpContext)?.RequestAborted ?? CancellationToken.None;
-            var roles = await reader.GetRolesAsync(userId, cancellation);
-            if (roles.Any(role => requirement.Roles.Contains(role, StringComparer.Ordinal)))
+            // The caller context reads the request's own principal; a different principal here is not this request's caller.
+            if (caller.UserId == userId && await caller.IsInAnyRoleAsync(requirement.Roles, cancellation))
             {
                 context.Succeed(requirement);
                 return;
             }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            LogRoleLookupAborted();
         }
 #pragma warning disable CA1031 // a failing role lookup must deny, whatever the exception
         catch (Exception exception)
@@ -47,4 +54,7 @@ internal sealed partial class RoleRequirementHandler(IRoleReader reader, ILogger
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Role lookup failed ({ExceptionType}); access denied.")]
     private partial void LogRoleLookupFailed(string exceptionType);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Role lookup cancelled because the request was aborted; access denied.")]
+    private partial void LogRoleLookupAborted();
 }
