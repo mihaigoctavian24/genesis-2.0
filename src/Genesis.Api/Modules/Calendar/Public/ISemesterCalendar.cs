@@ -43,6 +43,9 @@ public abstract class SemesterCalendarView
     /// <summary>The weeks of the delivery period with this code; empty when there is no such period.</summary>
     public abstract WeekMask PeriodMask(string code);
 
+    /// <summary>The identifier of the delivery period with this code, or null when the semester has no such period.</summary>
+    public abstract Guid? PeriodId(string code);
+
     /// <summary>The weeks in which the ISO weekday (1 = Monday) is a holiday or a no-teaching day, university-wide or for the faculty.</summary>
     public abstract WeekMask HolidayMask(int isoDay, Guid? facultyId);
 

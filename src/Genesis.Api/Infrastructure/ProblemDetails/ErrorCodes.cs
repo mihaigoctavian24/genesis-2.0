@@ -157,6 +157,14 @@ public static class ErrorCodes
     /// <summary>The group has children and cannot be deleted; used with 409.</summary>
     public const string AcademicGroupHasChildren = "academic.group.has_children";
 
+    /// <summary>The course is already offered in the semester; used with 409.</summary>
+    public const string AcademicOfferingDuplicate = "academic.offering.duplicate";
+
+    /// <summary>
+    /// A meeting series cannot be removed or moved because a placement or a scheduled session refers to it; used with 409.
+    /// </summary>
+    public const string AcademicSeriesRegenerationConflict = "academic.series.regeneration_conflict";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

@@ -30,6 +30,7 @@ public static class CalendarModule
         services.TryAddScoped<TimeGrids>();
         services.TryAddScoped<SemesterCalendarReader>();
         services.TryAddScoped<ISemesterCalendar, SemesterCalendar>();
+        services.TryAddScoped<ITimeGridService, TimeGridLookup>();
         return services;
     }
 }

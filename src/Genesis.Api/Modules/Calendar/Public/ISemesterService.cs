@@ -19,4 +19,5 @@ public interface ISemesterService
 /// <param name="EndDate">Last day.</param>
 /// <param name="Status">One of <c>setup</c>, <c>planning</c>, <c>teaching</c>, <c>archived</c>.</param>
 /// <param name="WeekCount">Number of teaching weeks.</param>
-public sealed record SemesterSummary(Guid Id, int Number, DateOnly StartDate, DateOnly EndDate, string Status, int WeekCount);
+/// <param name="AcademicYearId">The academic year the semester belongs to.</param>
+public sealed record SemesterSummary(Guid Id, int Number, DateOnly StartDate, DateOnly EndDate, string Status, int WeekCount, Guid AcademicYearId);

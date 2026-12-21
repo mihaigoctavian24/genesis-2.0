@@ -95,7 +95,7 @@ internal sealed class SemesterQueries(CalendarAccess access, CalendarRowsCache r
         }
 
         var dto = result.Value.Semester;
-        return new SemesterSummary(dto.Id, dto.Number, dto.StartDate, dto.EndDate, dto.Status, dto.WeekCount);
+        return new SemesterSummary(dto.Id, dto.Number, dto.StartDate, dto.EndDate, dto.Status, dto.WeekCount, dto.AcademicYearId);
     }
 
     public static SemesterDto ToDto(Semester semester, int weekCount) =>

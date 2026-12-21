@@ -36,6 +36,7 @@ internal sealed class SemesterCalendarReader(CalendarAccess access)
             [.. weeks.Select(w => new SemesterWeekView(w.WeekNo, w.Monday, w.Parity ?? (w.WeekNo % 2 == 1 ? "odd" : "even")))],
             periods.ToDictionary(p => p.Id, p => p.WeekMask),
             periods.ToDictionary(p => p.Code, p => p.WeekMask, StringComparer.Ordinal),
+            periods.ToDictionary(p => p.Code, p => p.Id, StringComparer.Ordinal),
             [.. days.Select(e => new CalendarDay(e.Day, e.Kind, e.FacultyId))],
             [.. phases.Select(p => (p.PhaseNo, p.StartsOn, p.EndsOn))]);
     }
@@ -45,6 +46,7 @@ internal sealed class SemesterCalendarReader(CalendarAccess access)
         private readonly SemesterWeeks _weeks;
         private readonly IReadOnlyDictionary<Guid, WeekMask> _byId;
         private readonly IReadOnlyDictionary<string, WeekMask> _byCode;
+        private readonly IReadOnlyDictionary<string, Guid> _idByCode;
         private readonly IReadOnlyList<CalendarDay> _days;
         private readonly IReadOnlyList<(int No, DateOnly Start, DateOnly End)> _phases;
 
@@ -54,6 +56,7 @@ internal sealed class SemesterCalendarReader(CalendarAccess access)
             IReadOnlyList<SemesterWeekView> weeks,
             IReadOnlyDictionary<Guid, WeekMask> byId,
             IReadOnlyDictionary<string, WeekMask> byCode,
+            IReadOnlyDictionary<string, Guid> idByCode,
             IReadOnlyList<CalendarDay> days,
             IReadOnlyList<(int No, DateOnly Start, DateOnly End)> phases)
         {
@@ -62,6 +65,7 @@ internal sealed class SemesterCalendarReader(CalendarAccess access)
             _weeks = new SemesterWeeks([.. weeks.Select(w => new ProposedWeek(w.WeekNo, w.Monday))], dates.Start, dates.End);
             _byId = byId;
             _byCode = byCode;
+            _idByCode = idByCode;
             _days = days;
             _phases = phases;
         }
@@ -75,6 +79,8 @@ internal sealed class SemesterCalendarReader(CalendarAccess access)
         public override WeekMask PeriodMask(Guid periodId) => _byId.GetValueOrDefault(periodId);
 
         public override WeekMask PeriodMask(string code) => code is null ? WeekMask.Empty : _byCode.GetValueOrDefault(code);
+
+        public override Guid? PeriodId(string code) => code is not null && _idByCode.TryGetValue(code, out var id) ? id : null;
 
         public override WeekMask HolidayMask(int isoDay, Guid? facultyId) => _weeks.HolidayMask(isoDay, facultyId, _days);
 

@@ -48,14 +48,20 @@ internal static class AcademicErrors
                 "program_code_uk" => Conflict<T>(ErrorCodes.AcademicProgramDuplicate, "The faculty already has a program with this code."),
                 "student_group_code_uk" => Conflict<T>(ErrorCodes.AcademicGroupDuplicate, "The program already has a group with this code in this academic year."),
                 "course_code_uk" => Conflict<T>(ErrorCodes.AcademicCourseDuplicate, "The program already has a course with this code."),
+                "course_offering_course_uk" => Conflict<T>(ErrorCodes.AcademicOfferingDuplicate, "The course is already offered in this semester."),
+                "offering_component_activity_uk" or "component_section_label_uk" or "meeting_series_ordinal_uk" =>
+                    Conflict<T>(ErrorCodes.PreconditionFailed, "The offering is being changed by another request; try again."),
                 _ => null,
             },
             CheckViolation when postgres.ConstraintName is "student_group_parent_uncommitted" =>
                 Conflict<T>(ErrorCodes.AcademicGroupHasCommitments, "The group has bookings and cannot get children; move its bookings to the new groups first."),
-            CheckViolation when postgres.TableName is "faculty" or "department" or "program" or "student_group" or "course" =>
+            CheckViolation when postgres.TableName is "faculty" or "department" or "program" or "student_group" or "course"
+                or "course_offering" or "offering_component" or "component_section" or "section_group" or "meeting_series" or "offering_audience" =>
                 Invalid<T>("The request violates a rule of the academic data."),
             ForeignKeyViolation when deleting && postgres.TableName is not null =>
                 Conflict<T>(ErrorCodes.AcademicGroupHasCommitments, "The group is used by bookings, sections, offerings or students and cannot be deleted."),
+            ForeignKeyViolation when postgres.TableName is "placement" or "session_occurrence" or "reconciliation_item" =>
+                Conflict<T>(ErrorCodes.AcademicSeriesRegenerationConflict, "A meeting series is used by placements or scheduled sessions and cannot be removed."),
             ForeignKeyViolation => ForeignKey<T>(postgres.ConstraintName),
             InvalidText or NumericOutOfRange => Invalid<T>("A value is outside what the academic data can hold."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
@@ -77,6 +83,11 @@ internal static class AcademicErrors
             "student_group_parent_fk" => ("parentId", "The parent group does not exist."),
             "course_owner_program_fk" => ("ownerProgramId", "The program does not exist."),
             "course_department_fk" => ("departmentId", "The department does not exist."),
+            "course_offering_course_fk" => ("courseId", "The course does not exist."),
+            "course_offering_semester_fk" => ("semesterId", "The semester does not exist."),
+            "course_offering_period_fk" => ("deliveryPeriodId", "The delivery period does not exist in the semester."),
+            "course_offering_faculty_fk" => ("initiatingFacultyId", "The faculty does not exist."),
+            "section_group_group_fk" or "offering_audience_group_fk" => ("groupId", "The student group does not exist."),
             _ => (null, null),
         };
 
