@@ -30,7 +30,8 @@ internal interface ICallerContext
 
     /// <summary>
     /// Whether the caller holds <paramref name="role"/> (effective). With a faculty, the grant must be scoped to that
-    /// faculty or to none (a global role such as <c>admin</c> holds everywhere).
+    /// faculty, or be one of the institution-wide roles (<c>admin</c>, <c>general_secretariat</c>), which hold everywhere;
+    /// a teacher or student grant without a faculty holds in no faculty.
     /// </summary>
     ValueTask<bool> HasRoleAsync(string role, Guid? facultyId, CancellationToken ct);
 

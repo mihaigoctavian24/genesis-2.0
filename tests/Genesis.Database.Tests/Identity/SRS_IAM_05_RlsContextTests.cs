@@ -165,6 +165,18 @@ public sealed class SRS_IAM_05_RlsContextTests(PostgresFixture postgres, RedisFi
         aal2.Caller.IsAal2.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task A_teacher_grant_without_a_faculty_holds_in_no_faculty()
+    {
+        var teacher = await IdentitySeed.UserAsync(_database);
+        await IdentitySeed.RoleAsync(_database, teacher, AppRoles.Teacher);
+
+        using var scope = Caller(teacher, "aal2");
+
+        (await scope.Caller.HasRoleAsync(AppRoles.Teacher, null, Ct)).Should().BeTrue();
+        (await scope.Caller.HasRoleAsync(AppRoles.Teacher, _scenario.F1, Ct)).Should().BeFalse();
+    }
+
     // The session setting is a PostgreSQL array literal whose elements may be quoted.
     private static string[] Elements(string array) =>
         array.Trim('{', '}').Split(',', StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim('"')).ToArray();

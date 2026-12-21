@@ -71,9 +71,13 @@ internal sealed class HttpRlsContextProvider(IHttpContextAccessor accessor, ICal
     public async ValueTask<bool> HasRoleAsync(string role, Guid? facultyId, CancellationToken ct)
     {
         var snapshot = await GetSnapshotAsync(ct);
+        // Only an institution-wide role holds in every faculty; a teacher or student grant without a faculty is scoped to
+        // none, never to all.
         return EffectiveRoles(snapshot).Any(r =>
             string.Equals(r.Role, role, StringComparison.Ordinal)
-            && (facultyId is null || r.FacultyId is null || r.FacultyId == facultyId));
+            && (facultyId is null
+                || r.FacultyId == facultyId
+                || (r.FacultyId is null && AppRoles.ElevatedByMfa.Contains(r.Role, StringComparer.Ordinal))));
     }
 
     public async ValueTask<IReadOnlyList<Guid>> FacultyIdsForAsync(string role, CancellationToken ct)

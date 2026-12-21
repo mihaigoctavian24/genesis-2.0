@@ -67,12 +67,4 @@ internal sealed class HubConnectionRegistry
             context.Abort();
         }
     }
-
-    public int Count(Guid userId)
-    {
-        lock (_gate)
-        {
-            return _connections.TryGetValue(userId, out var list) ? list.Count : 0;
-        }
-    }
 }
