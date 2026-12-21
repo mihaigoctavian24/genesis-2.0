@@ -10,6 +10,7 @@
     <Project Path="src/Genesis.Worker/Genesis.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Genesis.Database.Tests/Genesis.Database.Tests.csproj" />
     <Project Path="tests/Genesis.ArchitectureTests.Fixtures/Genesis.ArchitectureTests.Fixtures.csproj" />
     <Project Path="tests/Genesis.ArchitectureTests/Genesis.ArchitectureTests.csproj" />
     <Project Path="tests/Genesis.Api.Tests/Genesis.Api.Tests.csproj" />
