@@ -57,6 +57,22 @@ public sealed class TC100_TotpFlowTests(AuthStackFixture stack)
     }
 
     [Fact]
+    public async Task TC_100_a_a_password_session_of_an_account_with_an_authenticator_cannot_change_the_password()
+    {
+        RequireStack();
+        var account = await InvitedSecretariatAsync("sg-parola");
+        await stack.EnrolTotpAsync(account, Ct);
+
+        // A new password sign-in: the session is aal1 until the authenticator code is given.
+        var login = await stack.Auth.PasswordLoginAsync(account.Email, AuthStackFixture.Password, Ct);
+        login.Status.Should().Be(HttpStatusCode.OK, because: login.Describe());
+        var refused = await stack.Auth.UpdatePasswordAsync(login.Text("access_token")!, "Parola-noua-de-test-2027D", Ct);
+
+        refused.Status.Should().Be(HttpStatusCode.Unauthorized, because: refused.Describe());
+        refused.Text("error_code").Should().Be("insufficient_aal");
+    }
+
+    [Fact]
     public async Task TC_100_a_after_an_e_mail_recovery_code_the_password_cannot_change_before_the_second_factor()
     {
         RequireStack();

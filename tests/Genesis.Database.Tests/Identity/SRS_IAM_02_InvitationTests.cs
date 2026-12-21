@@ -130,7 +130,7 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
 
     [Theory]
     [InlineData("ana@stud.ura.example")]
-    [InlineData("x@gmail.com")]
+    [InlineData("x@outside.invalid")]
     [InlineData("someone@ura.example.evil.test")]
     public async Task A_student_or_outside_domain_is_refused(string email)
     {

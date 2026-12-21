@@ -48,9 +48,20 @@ public sealed class GoTrueClient(HttpClient http)
     public Task<GoTrueResponse> UpdatePasswordAsync(string accessToken, string password, CancellationToken ct) =>
         SendAsync(HttpMethod.Put, "/user", new { password }, accessToken, ct);
 
-    private async Task<GoTrueResponse> SendAsync(HttpMethod method, string path, object body, string? accessToken, CancellationToken ct)
+    /// <summary>A password change confirmed with the code of a reauthentication e-mail.</summary>
+    public Task<GoTrueResponse> UpdatePasswordAsync(string accessToken, string password, string nonce, CancellationToken ct) =>
+        SendAsync(HttpMethod.Put, "/user", new { password, nonce }, accessToken, ct);
+
+    public Task<GoTrueResponse> UpdateEmailAsync(string accessToken, string email, CancellationToken ct) =>
+        SendAsync(HttpMethod.Put, "/user", new { email }, accessToken, ct);
+
+    /// <summary>Asks for the e-mail code that confirms a sensitive change of the signed-in user.</summary>
+    public Task<GoTrueResponse> ReauthenticateAsync(string accessToken, CancellationToken ct) =>
+        SendAsync(HttpMethod.Get, "/reauthenticate", null, accessToken, ct);
+
+    private async Task<GoTrueResponse> SendAsync(HttpMethod method, string path, object? body, string? accessToken, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(method, LocalSupabase.AuthUrl + path) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method, LocalSupabase.AuthUrl + path) { Content = body is null ? null : JsonContent.Create(body) };
         request.Headers.Add("apikey", LocalSupabase.PublishableKey);
         if (accessToken is not null)
         {

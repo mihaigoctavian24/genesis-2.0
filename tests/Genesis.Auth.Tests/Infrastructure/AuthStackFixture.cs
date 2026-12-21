@@ -205,18 +205,31 @@ public sealed class AuthStackFixture : IAsyncLifetime
 
     /// <summary>
     /// The server reloads the code-only templates a few seconds after it starts; until then it sends its default link
-    /// e-mail. One probe sign-up waits for the first message that carries a code.
+    /// e-mail. A probe sign-up whose e-mail carries no code is retried with a new address (an address gets one e-mail a
+    /// minute), until a coded message arrives or the overall deadline passes.
     /// </summary>
     private async Task WaitForTemplatesAsync()
     {
-        var probe = StudentAddress("probe");
-        await Mail.ClearAsync(probe, Never);
-        var signUp = await Auth.SignUpAsync(probe, Password, Never);
-        if ((int)signUp.Status != 200)
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(90);
+        for (var attempt = 1; ; attempt++)
         {
-            throw new InvalidOperationException("The probe sign-up was refused: " + signUp.Describe());
-        }
+            var probe = StudentAddress($"probe{attempt}");
+            await Mail.ClearAsync(probe, Never);
+            var signUp = await Auth.SignUpAsync(probe, Password, Never);
+            if ((int)signUp.Status != 200)
+            {
+                throw new InvalidOperationException("The probe sign-up was refused: " + signUp.Describe());
+            }
 
-        await Mail.WaitForCodeAsync(probe, Never);
+            if (await Mail.TryWaitForCodeAsync(probe, TimeSpan.FromSeconds(6), Never) is not null)
+            {
+                return;
+            }
+
+            if (DateTimeOffset.UtcNow > deadline)
+            {
+                throw new TimeoutException($"The Auth server still sent e-mails without a code after {attempt} probes.");
+            }
+        }
     }
 }
