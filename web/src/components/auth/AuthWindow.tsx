@@ -2,34 +2,56 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLoginParams } from "@/lib/auth/login-params";
-import { institutionQuery, meQuery } from "@/lib/query/resources";
+import { safeNext } from "@/lib/auth/paths";
+import { institutionQuery } from "@/lib/query/resources";
+import { originOf } from "@/lib/security/csp";
 import { AuthDialog } from "./AuthDialog";
-import type { View } from "./AuthViews";
-import { limeButtonClass } from "./styles";
+import { LimeArrow } from "./AuthField";
+import type { Heading, View } from "./AuthViews";
+import { Brand } from "./Brand";
+import { KeyIcon, ShieldCheckIcon, UserPlusIcon } from "./icons";
 
 const loadViews = () => import("./AuthViews");
 const AuthViews = lazy(loadViews);
+
+/** The origins the CSP lets images come from; a logo served from anywhere else is not shown (WR-10). */
+function isServedLogo(url: string): boolean {
+  try {
+    const { origin } = new URL(url, window.location.href);
+    return [
+      window.location.origin,
+      originOf(process.env.NEXT_PUBLIC_API_BASE_URL),
+      originOf(process.env.NEXT_PUBLIC_SUPABASE_URL),
+    ].includes(origin);
+  } catch {
+    return false;
+  }
+}
 
 interface AuthWindowProps {
   locale: string;
 }
 
 /**
- * The sign-in screen (T1): the scene with a single "Sign in" button, which opens the sign-in window over a dimmed
- * veil (a bottom sheet on a phone). The window switches between sign-in, e-mail code, student sign-up, password
- * recovery and the second-factor step.
+ * The sign-in screen (T1, 1:1 with the Pencil frames „ecranul principal” and „fereastra deschisă”): the framed
+ * scene with the cover illustration, the brand mark, the hero text and the single lime button, which opens the
+ * sign-in window over the blurred veil (a sheet on a phone). The window switches between sign-in, e-mail code,
+ * student sign-up, password recovery and the second-factor step.
  */
 export function AuthWindow({ locale }: AuthWindowProps) {
   const { next: nextPath, step, invitation } = useLoginParams();
   const t = useTranslations("Auth");
+  const tMeta = useTranslations("Meta");
   const router = useRouter();
   const queryClient = useQueryClient();
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("signIn");
+  const [heading, setHeading] = useState<Heading>();
   const [email, setEmail] = useState("");
   const { data: institution } = useQuery(institutionQuery({ enabled: invitation }));
 
@@ -49,16 +71,18 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     if (step === "mfa") {
       setOpen(true);
       setView("secondFactor");
+      setHeading(undefined);
     }
   }
 
   function finish() {
-    // The account the cache holds belongs to the previous session or assurance level.
-    queryClient.removeQueries({ queryKey: meQuery().queryKey });
+    // Everything cached belongs to the previous session, its person or its assurance level.
+    queryClient.clear();
     setOpen(false);
     setView("signIn");
+    setHeading(undefined);
     setEmail("");
-    router.replace(nextPath ?? `/${locale}`);
+    router.replace(safeNext(nextPath, locale));
     router.refresh();
   }
 
@@ -66,7 +90,14 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     if (address !== undefined) {
       setEmail(address);
     }
+    setHeading(undefined);
     setView(target);
+  }
+
+  function close() {
+    setOpen(false);
+    setView("signIn");
+    setHeading(undefined);
   }
 
   const titles: Record<View, string> = {
@@ -76,51 +107,84 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     recovery: t("view.recoveryTitle"),
     secondFactor: t("second.title"),
   };
+  const icons: Partial<Record<View, ReactNode>> = {
+    signUp: <UserPlusIcon className="size-4" />,
+    recovery: <KeyIcon className="size-4" />,
+    secondFactor: <ShieldCheckIcon className="size-4" />,
+  };
+  const logo = invitation && institution?.logoUrl ? institution.logoUrl : undefined;
 
   return (
     <>
-      <main
-        inert={open}
-        className="flex min-h-dvh flex-col bg-c-canvas px-6 pt-16 text-c-ink md:justify-center md:px-20 md:pt-0"
-      >
-        <div className="flex flex-1 flex-col md:max-w-xl md:flex-none">
-          {invitation && institution?.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={institution.logoUrl} alt="" className="mb-6 h-12 w-auto self-start" />
-          ) : null}
-          <h1 className="font-display text-5xl font-semibold tracking-tight md:text-6xl">
-            {t("scene.title")}
-          </h1>
-          <p className="mt-4 max-w-md text-lg text-c-text-2">
-            {invitation && institution
-              ? t("scene.invited", { institution: institution.name })
-              : t("scene.lead")}
-          </p>
-          <div className="mt-auto pb-[max(1.5rem,env(safe-area-inset-bottom))] md:mt-8 md:pb-0">
+      <div className="relative min-h-dvh bg-c-canvas md:h-dvh md:min-h-0 md:p-4">
+        <main className="relative h-dvh overflow-hidden md:frame md:h-full">
+          <div className="absolute inset-x-0 bottom-0 h-[125%] md:inset-0 md:h-auto">
+            <Image
+              src="/images/login-cover.jpg"
+              alt=""
+              fill
+              preload
+              sizes="(min-width: 768px) 100vw, 500vw"
+              className="object-cover object-[87.6%_50%] md:object-center"
+            />
+          </div>
+          <div aria-hidden="true" className="absolute inset-0 hidden cover-veil md:dark:block" />
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 hidden cover-veil-phone dark:block md:dark:hidden"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-[38.4%] bg-[linear-gradient(180deg,transparent,var(--c-canvas))] md:hidden"
+          />
+          <div className="absolute inset-x-0 bottom-0 flex flex-col px-4 pb-[calc(2.125rem+env(safe-area-inset-bottom))] md:inset-6 md:justify-center md:p-0 md:pl-14">
+            <div className="flex flex-col gap-2 px-1 md:px-0">
+              {logo && isServedLogo(logo) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logo} alt="" className="mb-2 h-12 w-auto self-start" />
+              ) : null}
+              <h1 className="font-display text-26 font-semibold tracking-[-0.4px] whitespace-nowrap text-c-ink md:text-44 md:font-medium md:tracking-[-1px]">
+                {t.rich("scene.title", { br: () => <br /> })}
+              </h1>
+              <p className="max-w-[min(100%,36rem)] font-ui text-13 text-c-text-2 md:text-14">
+                {invitation && institution
+                  ? t("scene.invited", { institution: institution.name })
+                  : t("scene.lead")}
+              </p>
+            </div>
             <button
               ref={opener}
               type="button"
               onClick={() => setOpen(true)}
               onPointerEnter={() => void loadViews()}
               onFocus={() => void loadViews()}
-              className={`${limeButtonClass} md:w-auto md:px-8`}
+              className="lime-button rim mt-7 w-full justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink md:mt-8 md:w-fit md:justify-start"
             >
               {t("scene.open")}
+              <LimeArrow />
             </button>
           </div>
-        </div>
-      </main>
+        </main>
+        <header className="absolute top-[calc(0.75rem+max(2.875rem,env(safe-area-inset-top)))] left-5 md:top-8 md:left-10 md:z-50">
+          <Brand label={tMeta("title")} />
+        </header>
+      </div>
       {open ? (
         <AuthDialog
-          title={titles[view]}
+          title={heading?.title ?? titles[view]}
+          icon={heading?.icon ?? icons[view]}
           closeLabel={t("dialog.close")}
-          onClose={() => {
-            setOpen(false);
-            setView("signIn");
-          }}
+          dismissOnVeil={view === "signIn" && heading === undefined}
+          onClose={close}
         >
           <Suspense fallback={null}>
-            <AuthViews view={view} email={email} onShow={show} onSignedIn={finish} />
+            <AuthViews
+              view={view}
+              email={email}
+              onShow={show}
+              onHeading={setHeading}
+              onSignedIn={finish}
+            />
           </Suspense>
         </AuthDialog>
       ) : null}

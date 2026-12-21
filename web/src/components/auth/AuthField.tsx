@@ -1,7 +1,52 @@
 "use client";
 
 import { useState, type ReactNode, type Ref } from "react";
-import { errorTextClass, inputClass } from "./styles";
+import { AlertIcon, ArrowRightIcon, EyeIcon, EyeOffIcon } from "./icons";
+import {
+  fieldBoxClass,
+  fieldContourClass,
+  fieldContourInvalidClass,
+  fieldLabelClass,
+  hintClass,
+  inputClass,
+} from "./styles";
+
+/** The error message of the T1 frames: `err-soft` box, radius 12, alert icon, Inter 12 / 500. */
+export function ErrorBanner({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p
+      id={id}
+      role="alert"
+      className="flex w-full items-start gap-2 rounded-12 bg-c-err-soft px-3 py-2.5 font-ui text-12 font-medium text-c-ink"
+    >
+      <AlertIcon className="mt-px size-3.5 shrink-0 text-c-err" />
+      <span className="flex-1">{children}</span>
+    </p>
+  );
+}
+
+/** The dark circle with the lime arrow at the end of a lime button. */
+export function LimeArrow() {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-c-on-lime text-c-lime"
+    >
+      <ArrowRightIcon className="size-3.75" />
+    </span>
+  );
+}
+
+/** The "sau" separator between the two ways of signing in. */
+export function OrDivider({ label }: { label: string }) {
+  return (
+    <div className="flex w-full items-center gap-2.5" aria-hidden="true">
+      <span className="h-px flex-1 bg-c-line" />
+      <span className="font-ui text-11 text-c-text-3">{label}</span>
+      <span className="h-px flex-1 bg-c-line" />
+    </div>
+  );
+}
 
 interface TextFieldProps {
   id: string;
@@ -18,6 +63,10 @@ interface TextFieldProps {
   trailing?: ReactNode;
 }
 
+/**
+ * A labelled field. Its error shows as the error message right under the box (frame „adresă din afara
+ * universității”), its hint as text under the box.
+ */
 export function TextField({
   id,
   label,
@@ -36,49 +85,47 @@ export function TextField({
     .filter(Boolean)
     .join(" ");
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-c-ink">
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          ref={inputRef}
-          type={type}
-          value={value}
-          disabled={disabled}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={describedBy || undefined}
-          onChange={(event) => onChange(event.target.value)}
-          className={`${inputClass} ${trailing ? "pr-20" : ""}`}
-        />
-        {trailing ? (
-          <div className="absolute inset-y-0 right-2 flex items-center">{trailing}</div>
+    <>
+      <div className="flex w-full flex-col gap-1.5">
+        <label htmlFor={id} className={fieldLabelClass}>
+          {label}
+        </label>
+        <div className={`${fieldBoxClass} ${error ? fieldContourInvalidClass : fieldContourClass}`}>
+          <input
+            id={id}
+            ref={inputRef}
+            type={type}
+            value={value}
+            disabled={disabled}
+            autoComplete={autoComplete}
+            placeholder={placeholder}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={describedBy || undefined}
+            onChange={(event) => onChange(event.target.value)}
+            className={inputClass}
+          />
+          {trailing}
+        </div>
+        {hint ? (
+          <p id={`${id}-hint`} className={hintClass}>
+            {hint}
+          </p>
         ) : null}
       </div>
-      {hint ? (
-        <p id={`${id}-hint`} className="text-sm text-c-text-2">
-          {hint}
-        </p>
-      ) : null}
-      {error ? (
-        <p id={`${id}-error`} role="alert" className={errorTextClass}>
-          {error}
-        </p>
-      ) : null}
-    </div>
+      {error ? <ErrorBanner id={`${id}-error`}>{error}</ErrorBanner> : null}
+    </>
   );
 }
 
 interface PasswordFieldProps extends Omit<TextFieldProps, "type" | "trailing"> {
   showLabel: string;
-  hideLabel: string;
 }
 
-/** A password field with a show/hide toggle. */
-export function PasswordField({ showLabel, hideLabel, ...props }: PasswordFieldProps) {
+/**
+ * A password field with the eye toggle of the frames. The toggle keeps one label and reports its state with
+ * `aria-pressed`, so a screen reader hears "Arată parola, apăsat" rather than a label that contradicts the state.
+ */
+export function PasswordField({ showLabel, ...props }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
   return (
     <TextField
@@ -87,11 +134,13 @@ export function PasswordField({ showLabel, hideLabel, ...props }: PasswordFieldP
       trailing={
         <button
           type="button"
+          aria-label={showLabel}
           aria-pressed={shown}
+          aria-controls={props.id}
           onClick={() => setShown((value) => !value)}
-          className="rounded-md px-2 py-1 text-sm text-c-text-2 hover:text-c-ink focus-visible:outline-2 focus-visible:outline-c-ink"
+          className="-mr-2 flex size-8 shrink-0 items-center justify-center rounded-full text-c-text-2 hover:text-c-ink focus-visible:outline-2 focus-visible:outline-c-ink"
         >
-          {shown ? hideLabel : showLabel}
+          {shown ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
         </button>
       }
     />
@@ -111,7 +160,8 @@ interface CodeFieldProps {
 
 /**
  * Six digit boxes backed by one real input, so pasting and the one-time-code autofill of phones and password
- * managers fill the whole code at once (no per-box transcription, WCAG 3.3.8).
+ * managers fill the whole code at once (no per-box transcription, WCAG 3.3.8). The input has no `maxLength`: a
+ * pasted "123 456" or "123-456" keeps all six digits, because the separators are dropped before the cut.
  */
 export function CodeField({
   id,
@@ -126,44 +176,49 @@ export function CodeField({
   const [focused, setFocused] = useState(false);
   const active = Math.min(value.length, length - 1);
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-c-ink">
-        {label}
-      </label>
-      <div className="relative flex gap-2">
-        {Array.from({ length }, (_, index) => (
-          <div
-            key={index}
-            aria-hidden="true"
-            className={`flex h-12 flex-1 items-center justify-center rounded-lg border bg-c-inset font-display text-xl text-c-ink ${
-              focused && index === active ? "border-c-ink" : "border-c-line"
-            } ${error ? "border-c-err" : ""}`}
-          >
-            {value[index] ?? ""}
-          </div>
-        ))}
-        <input
-          id={id}
-          ref={inputRef}
-          value={value}
-          disabled={disabled}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]*"
-          maxLength={length}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, length))}
-          className="absolute inset-0 h-full w-full cursor-text opacity-0"
-        />
+    <>
+      <div className="flex w-full flex-col gap-1.5">
+        <label htmlFor={id} className={fieldLabelClass}>
+          {label}
+        </label>
+        <div className="relative flex w-full gap-2">
+          {Array.from({ length }, (_, index) => {
+            const current = focused && index === active;
+            return (
+              <div
+                key={index}
+                aria-hidden="true"
+                className={`flex h-12 flex-1 items-center justify-center rounded-12 bg-c-surface font-mono text-18 font-semibold text-c-ink ${
+                  error ? "contour-err" : current ? "contour-ink" : "contour"
+                }`}
+              >
+                {value[index] ??
+                  (current && value.length < length ? (
+                    <span className="h-4.5 w-[1.5px] bg-c-ink" />
+                  ) : (
+                    ""
+                  ))}
+              </div>
+            );
+          })}
+          <input
+            id={id}
+            ref={inputRef}
+            value={value}
+            disabled={disabled}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]*"
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, length))}
+            className="absolute inset-0 h-full w-full cursor-text opacity-0"
+          />
+        </div>
       </div>
-      {error ? (
-        <p id={`${id}-error`} role="alert" className={errorTextClass}>
-          {error}
-        </p>
-      ) : null}
-    </div>
+      {error ? <ErrorBanner id={`${id}-error`}>{error}</ErrorBanner> : null}
+    </>
   );
 }

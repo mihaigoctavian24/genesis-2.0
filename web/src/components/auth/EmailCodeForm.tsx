@@ -2,9 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CodeField } from "./AuthField";
+import { CodeField, LimeArrow } from "./AuthField";
 import { confirmCode, sendCode, type CodeType } from "./code-delivery";
-import { limeButtonClass, linkButtonClass } from "./styles";
+import { formClass, limeButtonClass, linkButtonClass } from "./styles";
 import { useAuthText } from "./use-auth-text";
 
 /** Seconds before a new code can be requested; equals the server's per-address sending interval. */
@@ -23,7 +23,10 @@ interface EmailCodeFormProps {
   onVerified: () => void;
 }
 
-/** Entry of the 6-digit code that was e-mailed: sign-in by code, sign-up confirmation and password recovery. */
+/**
+ * Entry of the 6-digit code that was e-mailed (T1 frame „cod pe email”): sign-in by code, sign-up confirmation and
+ * password recovery.
+ */
 export function EmailCodeForm({
   email,
   type,
@@ -37,8 +40,11 @@ export function EmailCodeForm({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
   const [remaining, setRemaining] = useState(RESEND_SECONDS);
   const input = useRef<HTMLInputElement>(null);
+  // Guards against a double click that lands before the disabled state renders.
+  const sending = useRef(false);
 
   useEffect(() => {
     input.current?.focus();
@@ -54,6 +60,9 @@ export function EmailCodeForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
     if (code.length !== 6) {
       setError(t("error.codeRequired"));
       input.current?.focus();
@@ -73,21 +82,29 @@ export function EmailCodeForm({
   }
 
   async function resend() {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
     setError(undefined);
+    setBusy(true);
     const failure = await sendCode(type, email);
+    sending.current = false;
+    setBusy(false);
     if (failure) {
       setError(errorText(failure));
       return;
     }
+    setResent(true);
     setRemaining(RESEND_SECONDS);
     setCode("");
     input.current?.focus();
   }
 
   return (
-    <form onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
-      <p aria-live="polite" className="text-sm text-c-text-2">
-        {t("view.codeSent", { email })}
+    <form onSubmit={(event) => void submit(event)} noValidate className={formClass}>
+      <p aria-live="polite" className="w-full font-ui text-12 leading-17 text-c-text-2">
+        {resent ? t("view.codeResent", { email }) : t("view.codeSent", { email })}
       </p>
       <CodeField
         id="auth-code"
@@ -100,8 +117,9 @@ export function EmailCodeForm({
       />
       <button type="submit" disabled={busy} className={limeButtonClass}>
         {submitLabel}
+        <LimeArrow />
       </button>
-      <div className="flex flex-col items-center gap-2">
+      <div className="flex w-full items-center justify-between gap-3">
         <button
           type="button"
           disabled={remaining > 0 || busy}

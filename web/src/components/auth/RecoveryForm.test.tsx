@@ -21,13 +21,16 @@ beforeEach(() => {
 async function reachCodeStep(container: HTMLElement) {
   await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
   await submit(container.querySelector("form")!);
-  await typeInto(byLabel(container, "Cod de 6 cifre"), "123456");
+  await typeInto(byLabel(container, "Codul din email"), "123456");
   await submit(container.querySelector("form")!);
 }
 
 describe("RecoveryForm", () => {
   it("sends a recovery code and verifies it with type 'recovery'", async () => {
-    mfa.listFactors.mockResolvedValue({ data: { all: [], totp: [] }, error: null });
+    mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
     const { container } = await render(
       createElement(RecoveryForm, { email: "", onDone: vi.fn(), onBack: vi.fn() }),
     );
@@ -41,7 +44,10 @@ describe("RecoveryForm", () => {
   });
 
   it("without a second factor, saves the new password straight after the code", async () => {
-    mfa.listFactors.mockResolvedValue({ data: { all: [], totp: [] }, error: null });
+    mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
     const onDone = vi.fn();
     const { container } = await render(
       createElement(RecoveryForm, { email: "", onDone, onBack: vi.fn() }),
@@ -127,5 +133,46 @@ describe("RecoveryForm", () => {
     await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
     await submit(container.querySelector("form")!);
     expect(container.textContent).toContain("Ți-am trimis un cod de 6 cifre la ana@stud.rau.ro.");
+  });
+
+  it("fails closed when the assurance level cannot be read: no password form, an error and a retry (WR-03)", async () => {
+    mfa.getAuthenticatorAssuranceLevel
+      .mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal2" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { status: 503, message: "down" } });
+    mfa.listFactors.mockResolvedValue({
+      data: { all: [], totp: [{ id: "f9", status: "verified" }] },
+      error: null,
+    });
+    mfa.challenge.mockResolvedValue({ data: { id: "c9" }, error: null });
+    const { container } = await render(
+      createElement(RecoveryForm, { email: "", onDone: vi.fn(), onBack: vi.fn() }),
+    );
+    await reachCodeStep(container);
+    await settle();
+
+    expect(container.querySelector("#auth-recovery-password")).toBeNull();
+    expect(container.textContent).toContain("Ceva nu a mers. Încearcă din nou.");
+
+    byButton(container, "Încearcă din nou").click();
+    await settle();
+    await settle();
+    expect(container.querySelector("#auth-recovery-password")).toBeNull();
+    expect(container.textContent).toContain("Introdu codul din aplicația de autentificare.");
+  });
+
+  it("titles the window after the step (IN-04)", async () => {
+    mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    const onHeading = vi.fn();
+    const { container } = await render(
+      createElement(RecoveryForm, { email: "", onDone: vi.fn(), onBack: vi.fn(), onHeading }),
+    );
+    await reachCodeStep(container);
+    await settle();
+    expect(onHeading).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Alege o parolă nouă" }),
+    );
   });
 });

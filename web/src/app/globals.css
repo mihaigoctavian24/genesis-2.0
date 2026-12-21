@@ -210,6 +210,21 @@
   --c-track-lip: #ffffff14;
 }
 
+:root {
+  /*
+   * Values the approved frames use literally (not Pencil variables), read from the T1 export
+   * (docs/design/export/T1). The lime decision button and its arrow look the same in both themes.
+   */
+  --c-lime-sheen: #ffffff66;
+  --c-lime-rim-hi: #ffffffcc;
+  --c-lime-rim-mid: #ffffff33;
+  --c-lime-rim-lo: #3d5a0026;
+  --c-lime-rim-lo2: #3d5a0040;
+  --c-lime-glow: #d2f56b33;
+  --c-lime-inner: #ffffff59;
+  --c-on-rail: #ffffff;
+}
+
 @theme inline {
   --color-c-canvas: var(--c-canvas);
   --color-c-surface: var(--c-surface);
@@ -334,12 +349,196 @@
   --color-c-track-lip-on-dark: var(--c-track-lip-on-dark);
   --color-c-badge: var(--c-badge);
   --color-c-on-badge: var(--c-on-badge);
+  --color-c-on-rail: var(--c-on-rail);
 
   --font-display: var(--font-urbanist), sans-serif;
   --font-ui: var(--font-inter), sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
 
   --shadow-panel: 0 1px 2px var(--c-shadow), 0 6px 16px var(--c-shadow);
+  --shadow-dialog:
+    0 1px 2px var(--c-shadow), 0 24px 48px var(--c-shadow), inset 0 2px 1px var(--c-inner-hi);
+  --shadow-lime: 0 4px 14px var(--c-lime-glow), inset 0 1px 1px var(--c-lime-inner);
+  --shadow-glass: 0 4px 12px var(--c-glass-shadow), inset 0 0 6px var(--c-glass-inner);
+  /* The soft shadow is listed first so it darkens the ledge, as Pencil composites the two. */
+  --shadow-card:
+    0 14px 24px var(--c-sink), 0 5px 0 var(--c-ledge), inset 0 2px 1px var(--c-inner-hi);
+
+  /* The approved set picks radii and type sizes per element (P11 · Forme, spațiere și umbre); named by value. */
+  --radius-2: 2px;
+  --radius-12: 12px;
+  --radius-24: 24px;
+  --radius-28: 28px;
+
+  --text-11: 11px;
+  --text-11--line-height: normal;
+  --text-12: 12px;
+  --text-12--line-height: normal;
+  --leading-17: 17px;
+  --text-13: 13px;
+  --text-13--line-height: normal;
+  --text-14: 14px;
+  --text-14--line-height: normal;
+  --text-15: 15px;
+  --text-15--line-height: normal;
+  --text-18: 18px;
+  --text-18--line-height: normal;
+  --text-20: 20px;
+  --text-20--line-height: normal;
+  --text-26: 26px;
+  --text-26--line-height: 30px;
+  --text-34: 34px;
+  --text-34--line-height: normal;
+  --text-44: 44px;
+  --text-44--line-height: 48px;
+}
+
+/*
+ * Parts of the approved set (T1 export) that combine several values. Gradient rims are drawn by a masked
+ * pseudo-element because `border-image` ignores the border radius.
+ */
+@utility rim {
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--rim);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+}
+
+/* The lime decision button: text on the left, the dark circle with the lime arrow on the right. */
+@utility lime-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 8px 0 20px;
+  border-radius: 22px;
+  background-color: var(--c-lime);
+  background-image: radial-gradient(ellipse 70% 50% at 50% 0%, var(--c-lime-sheen) 0%, #fff0 100%);
+  box-shadow: var(--shadow-lime);
+  color: var(--c-on-lime);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  --rim: linear-gradient(
+    to bottom left,
+    var(--c-lime-rim-hi) 14.645%,
+    var(--c-lime-rim-mid) 39.393%,
+    var(--c-lime-rim-lo) 64.142%,
+    var(--c-lime-rim-lo2) 85.355%
+  );
+}
+
+/* The round glass button (close, search, notifications). */
+@utility glass-button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: var(--c-glass-tint);
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% 0%,
+    var(--c-glass-glow) 0%,
+    var(--c-glass-glow-0) 100%
+  );
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow-glass);
+  color: var(--c-ink);
+  --rim: linear-gradient(
+    to bottom left,
+    var(--c-glass-rim-hi) 14.645%,
+    var(--c-glass-rim-mid) 35.858%,
+    var(--c-glass-rim-mid2) 64.142%,
+    var(--c-glass-rim-lo) 85.355%
+  );
+}
+
+/* The large panel of a screen: rounded, with the light rim and the panel shadow. */
+@utility frame {
+  border-radius: 28px;
+  box-shadow: var(--shadow-panel);
+  outline: 1px solid var(--c-highlight);
+  outline-offset: -0.5px;
+}
+
+/* A contour drawn inside the element: 1 px for fields and boxes, 1.5 px for the focused or invalid state. */
+@utility contour {
+  outline: 1px solid var(--c-line);
+  outline-offset: -0.5px;
+}
+@utility contour-hi {
+  outline: 1px solid var(--c-highlight);
+  outline-offset: -0.5px;
+}
+@utility contour-ink {
+  outline: 1.5px solid var(--c-ink);
+  outline-offset: -0.75px;
+}
+@utility contour-err {
+  outline: 1.5px solid var(--c-err);
+  outline-offset: -0.75px;
+}
+
+/* The cover of the sign-in scene in the dark theme: the veils of the approved frames over the illustration. */
+@utility cover-veil {
+  background-image:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c-surface) 45%, transparent) 0%,
+      color-mix(in srgb, var(--c-surface) 45%, transparent) 25%,
+      transparent 55%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c-surface) 50%, transparent) 0%,
+      color-mix(in srgb, var(--c-surface) 50%, transparent) 20%,
+      transparent 75%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--c-surface) 45%, transparent) 0%,
+      color-mix(in srgb, var(--c-surface) 45%, transparent) 10%,
+      transparent 100%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--c-surface) 30%, transparent),
+      color-mix(in srgb, var(--c-surface) 30%, transparent)
+    );
+}
+@utility cover-veil-phone {
+  background-image:
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--c-canvas) 45%, transparent) 0%,
+      color-mix(in srgb, var(--c-canvas) 45%, transparent) 25%,
+      transparent 55%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--c-canvas) 50%, transparent) 0%,
+      color-mix(in srgb, var(--c-canvas) 50%, transparent) 20%,
+      transparent 75%
+    ),
+    linear-gradient(
+      0deg,
+      color-mix(in srgb, var(--c-canvas) 45%, transparent) 0%,
+      color-mix(in srgb, var(--c-canvas) 45%, transparent) 10%,
+      transparent 100%
+    ),
+    linear-gradient(
+      color-mix(in srgb, var(--c-canvas) 30%, transparent),
+      color-mix(in srgb, var(--c-canvas) 30%, transparent)
+    );
 }
 
 @layer base {

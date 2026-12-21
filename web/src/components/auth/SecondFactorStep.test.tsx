@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mfa, resetSupabase } from "@/test/supabase-mock";
-import { byLabel, render, settle, submit, typeInto } from "@/test/render";
+import { byButton, byLabel, render, settle, submit, typeInto } from "@/test/render";
 import { SecondFactorStep } from "./SecondFactorStep";
 
 vi.mock("@/lib/supabase/client", async () => {
@@ -110,5 +110,42 @@ describe("SecondFactorStep", () => {
     await settle();
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(mfa.enroll).not.toHaveBeenCalled();
+  });
+
+  it("never enrols a new factor when the factor list fails, and offers a retry (WR-11)", async () => {
+    level("aal1", "aal2");
+    mfa.listFactors
+      .mockResolvedValue({
+        data: { all: [], totp: [{ id: "f9", status: "verified" }] },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: { status: 503, message: "down" } });
+    const { container } = await render(createElement(SecondFactorStep, { onDone: vi.fn() }));
+    await settle();
+
+    expect(mfa.enroll).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Ceva nu a mers. Încearcă din nou.");
+
+    byButton(container, "Încearcă din nou").click();
+    await settle();
+    await settle();
+    expect(mfa.enroll).not.toHaveBeenCalled();
+    expect(byLabel(container, "Codul din aplicația de autentificare")).toBeTruthy();
+  });
+
+  it("stops on an error instead of loading forever when a call throws (WR-11)", async () => {
+    mfa.getAuthenticatorAssuranceLevel.mockRejectedValue(new Error("chunk load failed"));
+    const { container } = await render(createElement(SecondFactorStep, { onDone: vi.fn() }));
+    await settle();
+    expect(container.textContent).toContain("Ceva nu a mers. Încearcă din nou.");
+    expect(byButton(container, "Încearcă din nou").disabled).toBe(false);
+  });
+
+  it("stops on an error when the assurance level cannot be read (WR-11)", async () => {
+    mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({ data: null, error: { status: 500 } });
+    const { container } = await render(createElement(SecondFactorStep, { onDone: vi.fn() }));
+    await settle();
+    expect(mfa.listFactors).not.toHaveBeenCalled();
+    expect(byButton(container, "Încearcă din nou")).toBeTruthy();
   });
 });
