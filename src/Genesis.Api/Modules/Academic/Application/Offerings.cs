@@ -48,7 +48,8 @@ internal sealed class Offerings(
     OfferingGenerator generator,
     OfferingService service,
     ISeriesDerivationService derivation,
-    IIdempotencyStore idempotency)
+    IIdempotencyStore idempotency,
+    CapacityWarnings capacity)
 {
     private static readonly string[] GlobalReaders = [AppRoles.Admin, AppRoles.GeneralSecretariat];
 
@@ -110,7 +111,7 @@ internal sealed class Offerings(
             async scope =>
             {
                 await using var db = scope.CreateDbContext<AcademicDbContext>();
-                return await IsVisibleAsync(db, offeringId, visible, ct) ? await LoadComponentsAsync(db, offeringId, ct) : null;
+                return await IsVisibleAsync(db, offeringId, visible, ct) ? await LoadComponentsAsync(scope, db, capacity, offeringId, ct) : null;
             },
             ct);
         return view is null ? AcademicValidation.NotFound<ComponentsView>("offering") : AcademicResult.Success(view);
@@ -300,8 +301,15 @@ internal sealed class Offerings(
                             && db.Groups.Any(g => g.Id == a.StudentGroupId && db.Programs.Any(p => p.Id == g.ProgramId && visible.Contains(p.FacultyId))))),
                 ct);
 
-    /// <summary>The components of an offering with their sections and series and the entity tag of the collection.</summary>
-    internal static async Task<ComponentsView> LoadComponentsAsync(AcademicDbContext db, Guid offeringId, CancellationToken ct)
+    /// <summary>Whether the caller may read the offering: its initiating faculty or a faculty of its audience belongs to the caller, or the caller reads every faculty.</summary>
+    internal async Task<bool> CanReadAsync(AcademicDbContext db, Guid offeringId, CancellationToken ct) =>
+        await IsVisibleAsync(db, offeringId, await VisibleFacultiesAsync(ct), ct);
+
+    /// <summary>
+    /// The components of an offering with their sections (groups, teachers, warnings) and series, and the entity tag of the
+    /// collection. The tag changes with any of them, and with the largest room a section is compared with.
+    /// </summary>
+    internal static async Task<ComponentsView> LoadComponentsAsync(IUnitOfWorkScope scope, AcademicDbContext db, CapacityWarnings capacity, Guid offeringId, CancellationToken ct)
     {
         var components = (await db.Components.AsNoTracking().Where(c => c.OfferingId == offeringId).ToListAsync(ct))
             .OrderBy(c => NominalHours.ActivityTypes.ToList().IndexOf(c.ActivityType))
@@ -311,6 +319,8 @@ internal sealed class Offerings(
         var sectionIds = sections.Select(s => s.Id).ToList();
         var groups = (await db.SectionGroups.AsNoTracking().Where(g => sectionIds.Contains(g.SectionId)).ToListAsync(ct)).ToLookup(g => g.SectionId, g => g.StudentGroupId);
         var series = (await db.Series.AsNoTracking().Where(s => sectionIds.Contains(s.SectionId) && s.RetiredAt == null).ToListAsync(ct)).ToLookup(s => s.SectionId);
+        var teacherRows = (await db.SectionTeachers.AsNoTracking().Where(t => sectionIds.Contains(t.SectionId)).ToListAsync(ct)).ToLookup(t => t.SectionId);
+        var names = await TeacherAffiliations.LoadAsync(db, [.. teacherRows.SelectMany(g => g).Select(t => t.TeacherId).Distinct()], ct);
 
         var tags = new List<string>();
         var dtos = new List<ComponentDto>();
@@ -318,14 +328,25 @@ internal sealed class Offerings(
         {
             var sectionDtos = new List<SectionDto>();
             var custom = false;
-            foreach (var section in sections.Where(s => s.ComponentId == component.Id))
+            var componentSections = sections.Where(s => s.ComponentId == component.Id).ToList();
+            var warnings = await capacity.ForSectionsAsync(scope, component, componentSections, ct);
+            foreach (var section in componentSections)
             {
                 var groupIds = groups[section.Id].OrderBy(g => g).ToList();
                 var seriesDtos = series[section.Id].OrderBy(s => s.Ordinal).Select(ToDto).ToList();
+                var teacherDtos = teacherRows[section.Id]
+                    .OrderBy(t => t.Role, StringComparer.Ordinal)
+                    .ThenBy(t => names.TryGetValue(t.TeacherId, out var known) ? known.FullName : string.Empty, StringComparer.Ordinal)
+                    .ThenBy(t => t.TeacherId)
+                    .Select(t => new SectionTeacherDto(t.TeacherId, names.TryGetValue(t.TeacherId, out var known) ? known.FullName : string.Empty, t.Role))
+                    .ToList();
+                var sectionWarnings = warnings.TryGetValue(section.Id, out var found) ? found : [];
                 custom |= seriesDtos.Any(s => s.Pattern == SeriesPatterns.Custom);
                 tags.Add(ConcurrencyHeaders.ForRow(section.Id, section.Version) + ":" + string.Join(',', groupIds));
                 tags.AddRange(series[section.Id].OrderBy(s => s.Ordinal).Select(s => ConcurrencyHeaders.ForRow(s.Id, s.Version)));
-                sectionDtos.Add(new SectionDto(section.Id, section.Label, section.ExpectedSize, section.SchedulingFacultyId, groupIds, seriesDtos));
+                tags.AddRange(teacherDtos.Select(t => $"teacher:{section.Id:N}:{t.TeacherId:N}:{t.Role}:{t.FullName}"));
+                tags.AddRange(sectionWarnings.Select(w => $"warning:{section.Id:N}:{w.Code}:{w.Data.GetRawText()}"));
+                sectionDtos.Add(new SectionDto(section.Id, component.Id, section.Label, section.ExpectedSize, section.SchedulingFacultyId, groupIds, teacherDtos, seriesDtos, sectionWarnings));
             }
 
             tags.Add(ConcurrencyHeaders.ForRow(component.Id, component.Version));

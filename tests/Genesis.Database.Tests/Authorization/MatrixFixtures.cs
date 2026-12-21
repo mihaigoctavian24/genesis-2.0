@@ -203,6 +203,7 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.offering" => await NewOfferingAsync(RelatedFaculty(context)),
             "rel.component" => await NewComponentAsync(Guid.Parse(await ValueAsync("rel.offering", context))),
             "body.componentUpdate" => """{"roomTypes":["seminar","lecture_room"]}""",
+            "body.sections" => "[]",
             "body.offering" => await OfferingBodyAsync(RelatedFaculty(context)),
             "body.offeringPatch" => """{"status":"ready"}""",
             "body.offeringGenerate" => $$"""{"semesterId":"{{Scenario.OpenSemester}}","programIds":["{{await ValueAsync("rel.program", context)}}"],"studyYears":[1]}""",

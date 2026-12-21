@@ -26,7 +26,8 @@ internal sealed class Components(
     OfferingGenerator generator,
     ISeriesDerivationService derivation,
     IRoomService rooms,
-    ITimeGridService grids)
+    ITimeGridService grids,
+    CapacityWarnings capacity)
 {
     /// <summary>
     /// Changes one component and regenerates its series. Needs the component's entity tag, or the tag of the offering's
@@ -63,7 +64,7 @@ internal sealed class Components(
         var refused = await AcademicPreconditions.CheckRowOrCollectionAsync(
             request,
             ConcurrencyHeaders.ForRow(component.Id, component.Version),
-            async () => (await Offerings.LoadComponentsAsync(db, offeringId, ct)).ETag);
+            async () => (await Offerings.LoadComponentsAsync(scope, db, capacity, offeringId, ct)).ETag);
         if (refused is not null)
         {
             return AcademicResult.Failed<ComponentUpdateInfo>(refused);
@@ -127,7 +128,7 @@ internal sealed class Components(
         }
 
         await using var read = scope.CreateDbContext<AcademicDbContext>();
-        var view = await Offerings.LoadComponentsAsync(read, offeringId, ct);
+        var view = await Offerings.LoadComponentsAsync(scope, read, capacity, offeringId, ct);
         var dto = view.Components.First(c => c.Id == componentId);
         return AcademicResult.Success(new ComponentUpdateInfo(new ComponentUpdateResultDto(dto, DiffOf(derived.Value), change.Warnings), view.ETag));
     }

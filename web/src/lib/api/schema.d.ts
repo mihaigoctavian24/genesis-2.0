@@ -794,6 +794,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offerings/{id}/sections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the sections of an offering with their student groups, teachers, scheduling faculty, meeting series and capacity warnings; answers 304 to a matching If-None-Match. */
+        get: operations["listOfferingSections"];
+        /** Replaces the sections of an offering of a faculty the caller manages: groups, teachers (each affiliated with the scheduling faculty) and the scheduling faculty; a section is matched by label, a missing one is removed unless placements refer to it. Needs the sections' If-Match tag. */
+        put: operations["replaceOfferingSections"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -2182,13 +2200,18 @@ export interface components {
             /** @description Whether the room is used only for events. */
             eventsOnly?: null | boolean;
         };
-        /** @description A section of a component: the group of students that attends the sessions together, and its series. */
+        /** @description A section of a component: the group of students that attends the sessions together, with its teachers and series. */
         SectionDto: {
             /**
              * Format: uuid
              * @description Identifier.
              */
             id: string;
+            /**
+             * Format: uuid
+             * @description The component the section belongs to.
+             */
+            componentId: string;
             /** @description Label, unique within the component; the code of the group the section is made of. */
             label: string;
             /**
@@ -2203,8 +2226,58 @@ export interface components {
             schedulingFacultyId: string;
             /** @description The student groups the section is made of. */
             groupIds: string[];
+            /** @description The teachers of the section; empty for a draft section. */
+            teachers: components["schemas"]["SectionTeacherDto"][];
             /** @description The meeting series of the section, by ordinal. */
             series: components["schemas"]["SeriesDto"][];
+            /** @description What a secretariat should check about the section, such as a size no room can hold; empty when there is none. */
+            warnings: components["schemas"]["WarningDto"][];
+        };
+        /** @description A section of a component as a replacement request describes it; the meeting series follow from the component. */
+        SectionInput: {
+            /**
+             * Format: uuid
+             * @description A component of the offering.
+             */
+            componentId: string;
+            /** @description Label, unique within the component; a section that has this label is changed in place. */
+            label: string;
+            /**
+             * Format: int32
+             * @description Expected number of students, 0 or more.
+             */
+            expectedSize: number;
+            /**
+             * Format: uuid
+             * @description The faculty that schedules the section: the initiating faculty, or a faculty present in the offering's audience; the initiating faculty when left out.
+             */
+            schedulingFacultyId: null | string;
+            /** @description The student groups the section is made of, at least one. */
+            groupIds: string[];
+            /** @description The teachers of the section; may be empty. */
+            teachers: components["schemas"]["SectionTeacherInput"][];
+        };
+        /** @description A teacher of a section. */
+        SectionTeacherDto: {
+            /**
+             * Format: uuid
+             * @description The teacher; teachers are unique across the university.
+             */
+            teacherId: string;
+            /** @description The teacher's name for display; ignored in a request. The e-mail address is never part of a section. */
+            fullName: string;
+            /** @description The part in the section: `main` or `assistant`. */
+            role: string;
+        };
+        /** @description A teacher in a section a request describes. */
+        SectionTeacherInput: {
+            /**
+             * Format: uuid
+             * @description An existing, active teacher affiliated with the section's scheduling faculty.
+             */
+            teacherId: string;
+            /** @description The part in the section: `main` or `assistant`. */
+            role: string;
         };
         /**
          * @description Body of `POST /semesters`. There is no copy member: copying exists only as `copyFrom` on
@@ -2478,6 +2551,15 @@ export interface components {
         UserStatusChange: {
             /** @description Why the account changes status; kept with the account, at most 500 characters. */
             reason?: null | string;
+        };
+        /** @description Something a secretariat should look at in data the API accepted: it is a hint, never a refusal. */
+        WarningDto: {
+            /** @description Stable code, for example `academic.section.capacity_exceeded`. */
+            code: string;
+            /** @description A short explanation in English; interfaces show their own text for the code. */
+            message: null | string;
+            /** @description The values the warning is about, a JSON object whose members depend on the code. */
+            data: components["schemas"]["JsonElement"];
         };
     };
     responses: never;
@@ -7180,6 +7262,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ComponentUpdateResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listOfferingSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    replaceOfferingSections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SectionInput"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SectionDto"][];
                 };
             };
             /** @description Bad Request */

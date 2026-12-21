@@ -604,6 +604,18 @@ endpoints:
     writes: [offering_component, meeting_series, audit_event]
     outcomes: *facultyOwn
 
+  - id: listOfferingSections
+    request: { route: "GET /api/v1/offerings/{rel.offering}/sections" }
+    outcomes: *offeringsRead
+
+  - id: replaceOfferingSections
+    request:
+      route: "PUT /api/v1/offerings/{rel.offering}/sections"
+      body: "{body.sections}"
+      headers: { If-Match: "*" }
+    writes: [component_section, section_group, section_teacher, meeting_series, audit_event]
+    outcomes: *facultyOwn
+
   - id: generateOfferings
     request:
       route: "POST /api/v1/offerings/generate"

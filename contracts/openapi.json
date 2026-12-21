@@ -6355,6 +6355,210 @@
         ]
       }
     },
+    "/api/v1/offerings/{id}/sections": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the sections of an offering with their student groups, teachers, scheduling faculty, meeting series and capacity warnings; answers 304 to a matching If-None-Match.",
+        "operationId": "listOfferingSections",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SectionDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Replaces the sections of an offering of a faculty the caller manages: groups, teachers (each affiliated with the scheduling faculty) and the scheduling faculty; a section is matched by label, a missing one is removed unless placements refer to it. Needs the sections' If-Match tag.",
+        "operationId": "replaceOfferingSections",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SectionInput"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SectionDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -9452,17 +9656,25 @@
       "SectionDto": {
         "required": [
           "id",
+          "componentId",
           "label",
           "expectedSize",
           "schedulingFacultyId",
           "groupIds",
-          "series"
+          "teachers",
+          "series",
+          "warnings"
         ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "description": "Identifier.",
+            "format": "uuid"
+          },
+          "componentId": {
+            "type": "string",
+            "description": "The component the section belongs to.",
             "format": "uuid"
           },
           "label": {
@@ -9487,15 +9699,123 @@
             },
             "description": "The student groups the section is made of."
           },
+          "teachers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionTeacherDto"
+            },
+            "description": "The teachers of the section; empty for a draft section."
+          },
           "series": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SeriesDto"
             },
             "description": "The meeting series of the section, by ordinal."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningDto"
+            },
+            "description": "What a secretariat should check about the section, such as a size no room can hold; empty when there is none."
           }
         },
-        "description": "A section of a component: the group of students that attends the sessions together, and its series."
+        "description": "A section of a component: the group of students that attends the sessions together, with its teachers and series."
+      },
+      "SectionInput": {
+        "required": [
+          "componentId",
+          "label",
+          "expectedSize",
+          "schedulingFacultyId",
+          "groupIds",
+          "teachers"
+        ],
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string",
+            "description": "A component of the offering.",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Label, unique within the component; a section that has this label is changed in place."
+          },
+          "expectedSize": {
+            "type": "integer",
+            "description": "Expected number of students, 0 or more.",
+            "format": "int32"
+          },
+          "schedulingFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty that schedules the section: the initiating faculty, or a faculty present in the offering's audience; the initiating faculty when left out.",
+            "format": "uuid"
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The student groups the section is made of, at least one."
+          },
+          "teachers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionTeacherInput"
+            },
+            "description": "The teachers of the section; may be empty."
+          }
+        },
+        "description": "A section of a component as a replacement request describes it; the meeting series follow from the component."
+      },
+      "SectionTeacherDto": {
+        "required": [
+          "teacherId",
+          "fullName",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "teacherId": {
+            "type": "string",
+            "description": "The teacher; teachers are unique across the university.",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "The teacher's name for display; ignored in a request. The e-mail address is never part of a section."
+          },
+          "role": {
+            "type": "string",
+            "description": "The part in the section: `main` or `assistant`."
+          }
+        },
+        "description": "A teacher of a section."
+      },
+      "SectionTeacherInput": {
+        "required": [
+          "teacherId",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "teacherId": {
+            "type": "string",
+            "description": "An existing, active teacher affiliated with the section's scheduling faculty.",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "description": "The part in the section: `main` or `assistant`."
+          }
+        },
+        "description": "A teacher in a section a request describes."
       },
       "SemesterCreate": {
         "required": [
@@ -10020,6 +10340,32 @@
         },
         "additionalProperties": false,
         "description": "Body of the status changes of an account."
+      },
+      "WarningDto": {
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable code, for example `academic.section.capacity_exceeded`."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A short explanation in English; interfaces show their own text for the code."
+          },
+          "data": {
+            "description": "The values the warning is about, a JSON object whose members depend on the code.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "Something a secretariat should look at in data the API accepted: it is a hint, never a refusal."
       }
     },
     "securitySchemes": {

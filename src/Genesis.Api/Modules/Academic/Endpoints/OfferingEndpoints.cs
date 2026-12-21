@@ -161,6 +161,50 @@ internal static class OfferingEndpoints
                 StatusCodes.Status422UnprocessableEntity,
                 StatusCodes.Status428PreconditionRequired);
 
+        v1.MapGet(
+                "/offerings/{id:guid}/sections",
+                async (Guid id, HttpRequest request, HttpResponse response, [FromServices] Sections sections, CancellationToken ct) =>
+                    (await sections.GetAsync(id, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Sections)))
+            .WithName("listOfferingSections")
+            .WithTags(AcademicEndpoints.Tag)
+            .WithSummary("Lists the sections of an offering with their student groups, teachers, scheduling faculty, meeting series and capacity warnings; answers 304 to a matching If-None-Match.")
+            .RequireAuthorization(Policies.OfferingsRead)
+            .Produces<SectionDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound);
+
+        v1.MapPut(
+                "/offerings/{id:guid}/sections",
+                async (
+                    Guid id,
+                    [FromBody] SectionInput[] body,
+                    HttpRequest request,
+                    HttpResponse response,
+                    [FromServices] Sections sections,
+                    CancellationToken ct) =>
+                    (await sections.ReplaceAsync(id, body, request, ct)).ToHttpResult(
+                        view =>
+                        {
+                            ConcurrencyHeaders.SetETag(response, view.ETag);
+                            return TypedResults.Ok(view.Sections);
+                        },
+                        response))
+            .WithName("replaceOfferingSections")
+            .WithTags(AcademicEndpoints.Tag)
+            .WithSummary("Replaces the sections of an offering of a faculty the caller manages: groups, teachers (each affiliated with the scheduling faculty) and the scheduling faculty; a section is matched by label, a missing one is removed unless placements refer to it. Needs the sections' If-Match tag.")
+            .RequireAuthorization(Policies.AcademicStructureWrite)
+            .WithMetadata(new RequestSizeLimitAttribute(AcademicEndpoints.MaxBodyBytes))
+            .Produces<SectionDto[]>(StatusCodes.Status200OK)
+            .ProducesProblems(
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status409Conflict,
+                StatusCodes.Status412PreconditionFailed,
+                StatusCodes.Status422UnprocessableEntity,
+                StatusCodes.Status428PreconditionRequired);
+
         return v1;
     }
 }

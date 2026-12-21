@@ -33,6 +33,11 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
 
     public DbSet<OfferingAudience> Audiences => Set<OfferingAudience>();
 
+    public DbSet<SectionTeacher> SectionTeachers => Set<SectionTeacher>();
+
+    /// <summary>Read-only: the teacher tables belong to the Availability module. Nothing here is ever added, changed or removed.</summary>
+    public DbSet<TeacherAffiliationRef> TeacherAffiliations => Set<TeacherAffiliationRef>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Faculty>(entity =>
@@ -202,6 +207,30 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
             entity.Property<DateTimeOffset>("CreatedAt").ValueGeneratedOnAdd().HasDefaultValueSql("now()");
             entity.Property<DateTimeOffset>("UpdatedAt").ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
             entity.Property(x => x.CreatedBy);
+        });
+
+        modelBuilder.Entity<SectionTeacher>(entity =>
+        {
+            entity.ToTable("section_teacher", ModelConventions.Schema);
+            entity.HasKey(x => new { x.SectionId, x.TeacherId });
+            entity.HasOne<ComponentSection>().WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.NoAction);
+            entity.Property(x => x.Role).IsRequired();
+            entity.Property<DateTimeOffset>("CreatedAt").ValueGeneratedOnAdd().HasDefaultValueSql("now()");
+            entity.Property<DateTimeOffset>("UpdatedAt").ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
+            entity.Property(x => x.CreatedBy);
+        });
+
+        modelBuilder.Entity<TeacherAffiliationRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery(
+                "SELECT t.id AS teacher_id, t.full_name, t.is_active, t.primary_faculty_id AS faculty_id FROM genesis.teacher t " +
+                "UNION " +
+                "SELECT t.id, t.full_name, t.is_active, a.faculty_id FROM genesis.teacher t JOIN genesis.teacher_faculty_assignment a ON a.teacher_id = t.id");
+            entity.Property(x => x.TeacherId).HasColumnName("teacher_id");
+            entity.Property(x => x.FullName).HasColumnName("full_name");
+            entity.Property(x => x.IsActive).HasColumnName("is_active");
+            entity.Property(x => x.FacultyId).HasColumnName("faculty_id");
         });
 
         ModelConventions.Apply(modelBuilder);

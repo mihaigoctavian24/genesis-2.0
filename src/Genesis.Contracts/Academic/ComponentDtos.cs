@@ -19,21 +19,6 @@ public sealed record SeriesDto(
     IReadOnlyList<int> Weeks,
     int DurationMinutes);
 
-/// <summary>A section of a component: the group of students that attends the sessions together, and its series.</summary>
-/// <param name="Id">Identifier.</param>
-/// <param name="Label">Label, unique within the component; the code of the group the section is made of.</param>
-/// <param name="ExpectedSize">Expected number of students.</param>
-/// <param name="SchedulingFacultyId">The faculty that schedules the section.</param>
-/// <param name="GroupIds">The student groups the section is made of.</param>
-/// <param name="Series">The meeting series of the section, by ordinal.</param>
-public sealed record SectionDto(
-    Guid Id,
-    string Label,
-    int ExpectedSize,
-    Guid SchedulingFacultyId,
-    IReadOnlyList<Guid> GroupIds,
-    IReadOnlyList<SeriesDto> Series);
-
 /// <summary>One activity of an offering (lecture, seminar, laboratory or project) with its sections and series.</summary>
 /// <param name="Id">Identifier.</param>
 /// <param name="OfferingId">The offering.</param>

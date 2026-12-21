@@ -171,6 +171,25 @@ public static class ErrorCodes
     /// </summary>
     public const string AcademicComponentMaskSessionMismatch = "academic.component.mask_session_mismatch";
 
+    /// <summary>
+    /// A section names a teacher who is not affiliated with the section's scheduling faculty; used with 422 when a secretariat
+    /// assigns the teacher to a section (the error carries the suggestion to add the affiliation first), and with 403 when a
+    /// secretariat edits the availability of a teacher who is not affiliated with its faculty.
+    /// </summary>
+    public const string AvailabilityTeacherNotAffiliated = "availability.teacher.not_affiliated";
+
+    /// <summary>A section that a placement or a scheduled session refers to cannot be removed; used with 409.</summary>
+    public const string AcademicSectionHasPlacements = "academic.section.has_placements";
+
+    /// <summary>The scheduling faculty of a section is neither the initiating faculty nor a faculty present in the offering's audience; used with 422.</summary>
+    public const string AcademicSectionSchedulingFacultyInvalid = "academic.section.scheduling_faculty_invalid";
+
+    /// <summary>
+    /// A warning, not an error: the expected size of a section is larger than the largest room of the types its component allows.
+    /// It is reported in the <c>warnings</c> of the section.
+    /// </summary>
+    public const string AcademicSectionCapacityExceeded = "academic.section.capacity_exceeded";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {
