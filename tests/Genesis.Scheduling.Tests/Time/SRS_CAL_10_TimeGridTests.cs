@@ -89,6 +89,16 @@ public sealed class SRS_CAL_10_TimeGridTests
         Licence().CanStart(1, T(8, 30), -80).Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(int.MaxValue)]
+    [InlineData(int.MaxValue - 500)]
+    [InlineData(1441)]
+    public void SRS_CAL_10_a_duration_longer_than_a_day_is_refused_without_overflow(int duration)
+    {
+        Licence().CanStart(1, T(10, 0), duration).Should().BeFalse();
+        Valid(5, Days(new DayWindow(T(0, 0), T(23, 55)), 1)).CanStart(1, T(23, 50), duration).Should().BeFalse();
+    }
+
     private static string[] Errors(int tick, IReadOnlyDictionary<int, DayWindow> windows, params TimeOnly[] starts)
     {
         var result = TimeGrid.Create(tick, windows, starts);

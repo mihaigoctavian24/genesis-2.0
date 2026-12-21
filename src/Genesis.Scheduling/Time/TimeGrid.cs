@@ -91,14 +91,14 @@ public sealed class TimeGrid
     /// </summary>
     public bool CanStart(int isoDay, TimeOnly start, int durationMinutes)
     {
-        if (durationMinutes <= 0 || WindowOf(isoDay) is not { } window || start.Ticks % TimeSpan.TicksPerMinute != 0)
+        if (durationMinutes is <= 0 or > MinuteInterval.MinutesPerDay || WindowOf(isoDay) is not { } window || start.Ticks % TimeSpan.TicksPerMinute != 0)
         {
             return false;
         }
 
         var startMinute = Minutes(start);
         var allowed = _startMinutes.Count == 0 ? startMinute % TickMinutes == 0 : _startMinutes.Contains(startMinute);
-        return allowed && startMinute >= Minutes(window.Start) && startMinute + durationMinutes <= Minutes(window.End);
+        return allowed && startMinute >= Minutes(window.Start) && durationMinutes <= Minutes(window.End) - startMinute;
     }
 
     private static void ValidateStartTimes(int tickMinutes, DayWindow?[] slots, IReadOnlyList<TimeOnly> startTimes, ImmutableArray<string>.Builder errors)
