@@ -1,0 +1,91 @@
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Database.Tests.Infrastructure;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Genesis.Database.Tests.Calendar.Infrastructure;
+
+/// <summary>
+/// Hosts the real API in process on a cloned test database, connected as <c>genesis_api</c>. Identity comes from the
+/// <c>X-Test-User</c> header, roles from <c>X-Test-Roles</c> and time from <see cref="Clock"/>. Everything else, including
+/// the fallback authorization policy and the calendar write policy, is the production configuration.
+/// </summary>
+public sealed class CalendarApiFactory(TestDatabase database, string lockTimeout = "") : WebApplicationFactory<Program>
+{
+    /// <summary>The clock the host uses; tests advance it.</summary>
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero));
+
+    /// <summary>The database clone the host is connected to.</summary>
+    public TestDatabase Database { get; } = database;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+
+        builder.ConfigureAppConfiguration((_, configuration) =>
+        {
+            var settings = new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:genesis"] = Database.ConnectionString(DatabaseRoles.Api),
+                ["Auth:Issuer"] = "https://issuer.test",
+                ["Auth:JwksUrl"] = "https://issuer.test/.well-known/jwks.json",
+                ["Auth:Audience"] = "authenticated",
+                ["Cors:AllowedOrigins:0"] = "https://web.test",
+            };
+            if (lockTimeout.Length > 0)
+            {
+                settings["Persistence:LockTimeout"] = lockTimeout;
+            }
+
+            configuration.AddInMemoryCollection(settings);
+        });
+
+        builder.ConfigureTestServices(services =>
+        {
+            // The header scheme authenticates; the bearer scheme keeps answering challenges, so a missing identity gets
+            // the production 401 problem document.
+            services.AddAuthentication(options =>
+                {
+                    options.DefaultScheme = TestAuthHandler.SchemeName;
+                    options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
+                    options.DefaultChallengeScheme = Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
+            services.RemoveAll<IRoleReader>();
+            services.AddScoped<IRoleReader, HeaderRoleReader>();
+
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
+
+            services.AddSingleton<IStartupFilter, CallerProbeStartupFilter>();
+        });
+    }
+
+    /// <summary>A test-only endpoint that reports what the host's caller context resolves for a request.</summary>
+    private sealed class CallerProbeStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            next(app);
+            app.UseEndpoints(endpoints => endpoints.MapGet(
+                "/api/v1/__test/caller",
+                async (ICallerContext caller, CancellationToken ct) =>
+                {
+                    var context = await caller.GetRlsContextAsync(ct);
+                    return Results.Ok(new CallerProbe(caller.UserId, context.Roles.ToArray()));
+                }).RequireAuthorization());
+        };
+    }
+
+    internal sealed record CallerProbe(Guid UserId, string[] Roles);
+}
