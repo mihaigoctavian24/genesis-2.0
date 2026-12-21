@@ -169,7 +169,7 @@ Ecranul de autentificare are un singur buton, „Intră în GENESIS”, care des
 **Personalul** intră doar prin invitație, trimisă pe un domeniu de personal (în demonstrație, `ura.example`):
 
 - administratorul și SG pot invita utilizatori, individual sau în bloc (1–500 de rânduri într-o singură tranzacție, cu rezultatul pe fiecare rând);
-- un SF poate invita doar profesori, în propria facultate;
+- un SF poate invita doar profesori, în propria facultate; despre o adresă care are deja un cont sau o invitație află doar ce ține de facultățile lui și de invitațiile trimise de el (`already_user`, `already_invited`), iar pentru orice altceva primește rezultatul neutru `not_created`;
 - o adresă de pe domeniul studenților nu poate fi invitată ca personal (`422 identity.invitation.domain_not_allowed`).
 
 **Studenții se înscriu singuri**, cu adresa de pe domeniul studenților (în demonstrație, `stud.ura.example`). La prima autentificare reușită, cu emailul verificat, se creează contul aplicației cu rolul `student`, fără grupă. Un student fără grupă vede doar mesajul „Contul tău nu e încă legat de o grupă. Secretariatul facultății te adaugă la grupa ta.” și nu are acces la niciun orar. Secretariatul facultății îl leagă de grupă (`student_membership`), manual sau din importul grupelor, potrivind emailul; un student legat de grupă înainte de prima lui autentificare este păstrat ca adresă în așteptare (`pending_student_membership`) și legat automat, după email, la prima autentificare. Legarea, dezlegarea și conversia sunt înregistrate în jurnalul de audit, cu identificatorul studentului (sau al grupei, pentru o adresă în așteptare) și fără adresa de email.

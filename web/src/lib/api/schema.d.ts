@@ -695,7 +695,11 @@ export interface components {
             index: number;
             /** @description The normalised address of the row. */
             email: string;
-            /** @description `created`, `already_invited`, `already_user` or `refused`. */
+            /**
+             * @description `created`, `already_invited`, `already_user`, `refused` or `not_created`. A faculty secretariat
+             *             learns `already_user` only for an account with a grant in one of its faculties and `already_invited` only for
+             *             its own invitations; any other account or pending invitation of the address is the neutral `not_created`.
+             */
             outcome: string;
             /**
              * Format: uuid

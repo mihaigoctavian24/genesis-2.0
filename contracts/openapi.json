@@ -3718,7 +3718,7 @@
           },
           "outcome": {
             "type": "string",
-            "description": "`created`, `already_invited`, `already_user` or `refused`."
+            "description": "`created`, `already_invited`, `already_user`, `refused` or `not_created`. A faculty secretariat\n        learns `already_user` only for an account with a grant in one of its faculties and `already_invited` only for\n        its own invitations; any other account or pending invitation of the address is the neutral `not_created`."
           },
           "invitationId": {
             "type": [

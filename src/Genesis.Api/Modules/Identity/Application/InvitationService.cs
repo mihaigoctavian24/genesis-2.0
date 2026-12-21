@@ -21,6 +21,7 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
     public static readonly TimeSpan Lifetime = TimeSpan.FromDays(14);
 
     private const string DefaultWebBaseUrl = "http://localhost:3000";
+    private const string NotCreated = "not_created";
     private const int MaxEmailLength = 254;
 
     private static readonly string[] Statuses = ["pending", "accepted", "expired", "revoked"];
@@ -269,10 +270,16 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
             return Refused(index, email, ErrorCodes.IdentityUserRoleNotAssignable);
         }
 
-        // Only after the caller is known to be allowed to invite this role is the state of the address revealed.
-        if (await db.AppUsers.AsNoTracking().AnyAsync(u => u.Email == email, ct))
+        // Only after the caller is known to be allowed to invite this role is the state of the address revealed, and to a
+        // faculty secretariat only as far as its own faculties and its own invitations go: an account elsewhere or another
+        // sender's invitation is reported as the neutral not_created.
+        var seesAll = SeesAll(callerRoles);
+        var account = await db.AppUsers.AsNoTracking().Where(u => u.Email == email).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);
+        if (account is { } existing)
         {
-            return new InvitationRowResult(index, email, "already_user", null, null);
+            var inScope = seesAll || await db.RoleAssignments.AsNoTracking()
+                .AnyAsync(r => r.UserId == existing && r.FacultyId != null && secretariatFaculties.Contains(r.FacultyId.Value), ct);
+            return new InvitationRowResult(index, email, inScope ? "already_user" : NotCreated, null, null);
         }
 
         if (invitedInThisRequest.Contains(email))
@@ -292,9 +299,14 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
             await db.SaveChangesAsync(ct);
         }
 
-        if (await db.UserInvitations.AsNoTracking().AnyAsync(i => i.Email == email && i.Status == "pending", ct))
+        var pendingFrom = await db.UserInvitations.AsNoTracking()
+            .Where(i => i.Email == email && i.Status == "pending")
+            .Select(i => new { i.InvitedBy })
+            .FirstOrDefaultAsync(ct);
+        if (pendingFrom is not null)
         {
-            return new InvitationRowResult(index, email, "already_invited", null, null);
+            var own = seesAll || pendingFrom.InvitedBy == caller.UserId;
+            return new InvitationRowResult(index, email, own ? "already_invited" : NotCreated, null, null);
         }
 
         var created = new UserInvitation(email, JsonSerializer.Serialize(new[] { grant }, GrantOptions), caller.UserId, now + Lifetime);

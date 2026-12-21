@@ -181,6 +181,31 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
     }
 
     [Fact]
+    public async Task A_faculty_secretariat_learns_about_existing_accounts_and_invitations_only_within_its_own_reach()
+    {
+        var (sf1Id, sf1) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1, "aal1");
+        var (sgId, _) = await ActorAsync(AppRoles.GeneralSecretariat);
+        var colleague = await IdentitySeed.UserAsync(_database, email: "colleague@ura.example");
+        await IdentitySeed.RoleAsync(_database, colleague, AppRoles.Teacher, _scenario.F1);
+        var elsewhere = await IdentitySeed.UserAsync(_database, email: "rector@ura.example");
+        await IdentitySeed.RoleAsync(_database, elsewhere, AppRoles.Admin);
+        await ProvisioningSeed.InvitationAsync(_database, "mine@ura.example", $$"""[{"role":"teacher","facultyId":"{{_scenario.F1}}"}]""", sf1Id);
+        await ProvisioningSeed.InvitationAsync(_database, "theirs@ura.example", """[{"role":"general_secretariat"}]""", sgId);
+
+        var result = await ResultAsync(await sf1.PostAsJsonAsync(
+            "/api/v1/users/invitations",
+            Request(
+                new InvitationRow("colleague@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("rector@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("mine@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("theirs@ura.example", AppRoles.Teacher, _scenario.F1)),
+            Ct));
+
+        result.Rows.Select(r => r.Outcome).Should().Equal("already_user", "not_created", "already_invited", "not_created");
+        result.Rows.Should().OnlyContain(r => r.InvitationId == null && r.Code == null);
+    }
+
+    [Fact]
     public async Task An_invitation_that_ran_out_is_closed_and_does_not_block_a_new_one()
     {
         var (_, client) = await ActorAsync(AppRoles.GeneralSecretariat);
