@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { api, ApiError } from "@/lib/api/client";
+import { api, ApiError, publicApi } from "@/lib/api/client";
 
 /**
  * Freshness window (ms) per resource type. This is the only place `staleTime`
@@ -9,6 +9,7 @@ import { api, ApiError } from "@/lib/api/client";
 export const staleTime = {
   default: 60_000,
   me: 5 * 60_000,
+  institution: 10 * 60_000,
 } as const satisfies Record<string, number>;
 
 export function meQuery() {
@@ -23,5 +24,20 @@ export function meQuery() {
       return data;
     },
     staleTime: staleTime.me,
+  });
+}
+
+/** The institution's public record (names, logo, e-mail domains); anonymous, so the sign-in page can use it. */
+export function institutionQuery() {
+  return queryOptions({
+    queryKey: ["institution"],
+    queryFn: async () => {
+      const { data, error, response } = await publicApi.GET("/api/v1/institution");
+      if (!response.ok || data === undefined) {
+        throw ApiError.from(response, error);
+      }
+      return data;
+    },
+    staleTime: staleTime.institution,
   });
 }

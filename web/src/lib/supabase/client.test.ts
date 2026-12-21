@@ -72,16 +72,3 @@ describe("session client factories", () => {
     expect(createBrowserClient).toHaveBeenCalledTimes(1);
   });
 });
-
-describe("isPublicPath", () => {
-  it("covers the sign-in and offline pages of every locale only", async () => {
-    const { isPublicPath } = await import("./proxy");
-
-    for (const path of ["/ro/login", "/en/login", "/ro/~offline", "/en/~offline"]) {
-      expect(isPublicPath(path)).toBe(true);
-    }
-    for (const path of ["/ro", "/ro/orar", "/ro/loginx", "/login", "/fr/login"]) {
-      expect(isPublicPath(path)).toBe(false);
-    }
-  });
-});

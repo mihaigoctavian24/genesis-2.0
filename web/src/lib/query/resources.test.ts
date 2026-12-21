@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeQueryClient } from "./client";
-import { meQuery, staleTime } from "./resources";
+import { institutionQuery, meQuery, staleTime } from "./resources";
 
 describe("staleTime registry", () => {
   it("holds positive finite millisecond values", () => {
@@ -17,6 +17,13 @@ describe("staleTime registry", () => {
 
   it("feeds the query client default", () => {
     expect(makeQueryClient().getDefaultOptions().queries?.staleTime).toBe(staleTime.default);
+  });
+
+  it("registers a long freshness window for the institution record", () => {
+    const options = institutionQuery();
+    expect(options.queryKey).toEqual(["institution"]);
+    expect(options.staleTime).toBe(staleTime.institution);
+    expect(staleTime.institution).toBeGreaterThanOrEqual(staleTime.me);
   });
 
   it("keys the current user query and uses its registered freshness", () => {
@@ -73,5 +80,35 @@ describe("meQuery", () => {
     );
 
     await expect(run()).resolves.toEqual({ id });
+  });
+});
+
+describe("institutionQuery", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("calls GET /institution without an Authorization header", async () => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE_URL", "https://api.test");
+    const seen: Request[] = [];
+    vi.stubGlobal("fetch", (input: Request) => {
+      seen.push(input);
+      return Promise.resolve(
+        new Response(JSON.stringify({ shortName: "URA" }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+    vi.resetModules();
+    const { institutionQuery: fresh } = await import("./resources");
+
+    const run = fresh().queryFn as () => Promise<unknown>;
+    await expect(run()).resolves.toEqual({ shortName: "URA" });
+
+    expect(seen[0]?.url).toBe("https://api.test/api/v1/institution");
+    expect(seen[0]?.headers.has("Authorization")).toBe(false);
   });
 });
