@@ -161,4 +161,22 @@ public class NegativeProofTests
         NestedUnitOfWorkRule.Check(FixturesAssembly, FixtureModules + ".Availability.Application", new HashSet<string>(StringComparer.Ordinal) { "OpensItsOwnUnitOfWork" })
             .Should().BeEmpty("an exemption silences exactly the type it names");
     }
+
+    [Fact]
+    public void NestedUnitOfWorkRuleReportsAnExemptionThatSilencesNothing()
+    {
+        var hits = NestedUnitOfWorkRule.Check(
+            FixturesAssembly, FixtureModules + ".Availability.Application", new HashSet<string>(StringComparer.Ordinal) { "OpensItsOwnUnitOfWork", "UsesTheCallersScope" });
+        hits.Should().ContainSingle().Which.Should().StartWith("UsesTheCallersScope: exempt, but");
+    }
+
+    [Fact]
+    public void NestedUnitOfWorkRuleSeesAnInheritedUnitOfWorkAndAServiceLocator()
+    {
+        var hits = NestedUnitOfWorkRule.Check(FixturesAssembly, FixtureModules + ".Availability.Hidden", new HashSet<string>(StringComparer.Ordinal));
+        hits.Should().HaveCount(3);
+        hits.Should().Contain(h => h.StartsWith("InheritsAUnitOfWork: depends on IUnitOfWork", StringComparison.Ordinal));
+        hits.Should().Contain(h => h.StartsWith("ResolvesALaterUnitOfWork: depends on IServiceProvider", StringComparison.Ordinal));
+        hits.Should().Contain(h => h.StartsWith("OpensALaterScope: depends on IServiceScopeFactory", StringComparison.Ordinal));
+    }
 }
