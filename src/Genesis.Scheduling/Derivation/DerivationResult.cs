@@ -28,19 +28,8 @@ public sealed record DerivationResult
 
     /// <inheritdoc />
     public bool Equals(DerivationResult? other) =>
-        other is not null && Error == other.Error && Series.AsSpan().SequenceEqual(other.Series.AsSpan(), SeriesComparer.Instance);
+        other is not null && Error == other.Error && Series.AsSpan().SequenceEqual(other.Series.AsSpan());
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Error, Series.Length);
-
-    private sealed class SeriesComparer : IEqualityComparer<DerivedSeries>
-    {
-        public static readonly SeriesComparer Instance = new();
-
-        public bool Equals(DerivedSeries x, DerivedSeries y) =>
-            x.Ordinal == y.Ordinal && x.Pattern == y.Pattern && x.Ambiguous == y.Ambiguous
-            && x.MaskDomain.AsSpan().SequenceEqual(y.MaskDomain.AsSpan());
-
-        public int GetHashCode(DerivedSeries obj) => HashCode.Combine(obj.Ordinal, obj.Pattern, obj.MaskDomain.Length);
-    }
+    public override int GetHashCode() => HashCode.Combine(Error, Series.IsDefault ? 0 : Series.Length);
 }
