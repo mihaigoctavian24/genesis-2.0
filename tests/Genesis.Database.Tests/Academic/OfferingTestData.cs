@@ -7,6 +7,12 @@ namespace Genesis.Database.Tests.Academic;
 /// <summary>The nodes of the group tree <see cref="OfferingTestData.NewTreeAsync"/> writes: Y1 → SA → (GA1 → S11, S12; GA2).</summary>
 public sealed record TreeIds(Guid Year, Guid Series, Guid GroupA1, Guid GroupA2, Guid SubA11, Guid SubA12);
 
+/// <summary>An offering with one lecture component as the components endpoint reads it.</summary>
+/// <param name="Offering">The offering.</param>
+/// <param name="Lecture">The lecture component with its sections and series.</param>
+/// <param name="ETag">The entity tag of the offering's component collection.</param>
+public sealed record OfferedLecture(Guid Offering, ComponentDto Lecture, string ETag);
+
 /// <summary>
 /// What the offering tests add to the Academic data set: the FULL delivery period the scenario's semester lacks, a group tree of 54
 /// students, courses with chosen weekly hours, and readers for what the generation wrote.
@@ -110,5 +116,69 @@ public sealed class OfferingTestData
     {
         await using var s = await Session.BeginAsync(Academic.Data.Database, DatabaseRoles.Migrator);
         return await s.ScalarAsync<Guid>("SELECT id FROM course_offering WHERE course_id = $1 AND semester_id = $2", course, Semester);
+    }
+
+    /// <summary>Offers a new course with the given weekly lecture hours in a new program of faculty 1 and reads its lecture back.</summary>
+    public async Task<OfferedLecture> OfferLectureAsync(string code, int weeklyHours, string calendarMode = "standard")
+    {
+        var (program, _) = await Academic.CreateProgramAsync(calendarMode: calendarMode);
+        await NewTreeAsync(program.Id);
+        var course = await NewCourseAsync(program.Id, code, Hours(lecture: weeklyHours));
+        var sf = Academic.Sf(Academic.F1);
+        var result = await GenerateAsync(sf, Request(Semester, [program.Id], 1));
+        result.Created.Should().Be(1, because: string.Join(',', result.Skipped.Select(s => s.Reason)));
+        var offering = await OfferingOfAsync(course.Id);
+        var (components, tag) = await ComponentsAsync(sf, offering);
+        return new OfferedLecture(offering, components.Single(c => c.ActivityType == "lecture"), tag);
+    }
+
+    /// <summary>The components of an offering and the entity tag of the collection.</summary>
+    public static async Task<(ComponentDto[] Components, string ETag)> ComponentsAsync(HttpClient client, Guid offering)
+    {
+        using var response = await AcademicTestData.SendAsync(client, HttpMethod.Get, $"/api/v1/offerings/{offering}/components");
+        return (await AcademicTestData.ReadAsync<ComponentDto[]>(response), AcademicTestData.TagOf(response));
+    }
+
+    public static Task<HttpResponseMessage> PutComponentAsync(HttpClient client, Guid offering, Guid component, object body, string? ifMatch) =>
+        AcademicTestData.SendAsync(client, HttpMethod.Put, $"/api/v1/offerings/{offering}/components/{component}", body, ifMatch);
+
+    /// <summary>The updated component of a 200 answer to <see cref="PutComponentAsync"/>.</summary>
+    public static async Task<ComponentUpdateResultDto> UpdateAsync(HttpClient client, Guid offering, Guid component, object body, string ifMatch)
+    {
+        using var response = await PutComponentAsync(client, offering, component, body, ifMatch);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return (await response.Content.ReadFromJsonAsync<ComponentUpdateResultDto>(TestContext.Current.CancellationToken))!;
+    }
+
+    /// <summary>Places the series in the scenario's draft version of faculty 1, on Monday at 08:00, for the given weeks.</summary>
+    public async Task PlaceAsync(Guid series, long weekMask)
+    {
+        var scenario = Academic.Scenario;
+        await using var s = await Session.BeginAsync(Academic.Data.Database, DatabaseRoles.Migrator);
+        await s.ExecAsync(
+            "INSERT INTO placement (version_id, meeting_series_id, faculty_id, day_of_week, start_time, duration_minutes, room_id, week_mask, placed_by) " +
+            "VALUES ($1, $2, $3, 1, '08:00'::time, 80, $4, $5, 'manual')",
+            scenario.Version1,
+            series,
+            scenario.F1,
+            scenario.Room1,
+            weekMask);
+        await s.CommitAsync();
+    }
+
+    /// <summary>The ordinals and ids of the series of a component's sections, as stored.</summary>
+    public async Task<List<(int Ordinal, Guid Id)>> StoredSeriesAsync(Guid component)
+    {
+        await using var s = await Session.BeginAsync(Academic.Data.Database, DatabaseRoles.Migrator);
+        var rows = await s.RowsAsync(
+            "SELECT m.ordinal, m.id FROM meeting_series m JOIN component_section c ON c.id = m.section_id WHERE c.component_id = $1 ORDER BY m.ordinal",
+            component);
+        return [.. rows.Select(r => ((int)(short)r[0]!, (Guid)r[1]!))];
+    }
+
+    public async Task<long> PlacementCountAsync(Guid series)
+    {
+        await using var s = await Session.BeginAsync(Academic.Data.Database, DatabaseRoles.Migrator);
+        return await s.ScalarAsync<long>("SELECT count(*) FROM placement WHERE meeting_series_id = $1", series);
     }
 }
