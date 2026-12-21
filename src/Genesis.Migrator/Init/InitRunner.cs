@@ -71,7 +71,7 @@ internal static class InitRunner
             if (await insert.ExecuteScalarAsync(ct) is Guid created)
             {
                 facultiesCreated++;
-                await AuditAsync(connection, transaction, "faculty", created, "insert", created, new { shortCode = faculty.ShortCode }, ct);
+                await AuditAsync(connection, transaction, "faculty", created, "create", created, new { shortCode = faculty.ShortCode }, ct);
             }
             else
             {
@@ -257,7 +257,7 @@ internal static class InitRunner
         }
 
         // The diff holds the invitation grants only: e-mail addresses are personal data.
-        await AuditAsync(connection, transaction, "user_invitation", created, "insert", null, new { grants = new[] { role } }, ct);
+        await AuditAsync(connection, transaction, "user_invitation", created, "create", null, new { grants = new[] { role } }, ct);
         return 1;
     }
 

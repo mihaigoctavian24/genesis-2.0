@@ -75,6 +75,10 @@ public sealed class InitScriptTests(PostgresFixture fixture)
             "SELECT count(*) FROM genesis.audit_event WHERE actor_kind = 'system' AND channel = 'system' AND context = 'system_job' AND actor_id IS NULL"))
             .Should().Be(5);
         (await ScalarAsync<long>(database, "SELECT count(*) FROM genesis.audit_event WHERE diff::text LIKE '%@%'")).Should().Be(0);
+
+        // the design's action vocabulary: created rows are 'create', the filled institution row is 'update'
+        (await ScalarAsync<string>(database, "SELECT string_agg(entity || ':' || action, ',' ORDER BY entity, action) FROM genesis.audit_event"))
+            .Should().Be("faculty:create,faculty:create,institution:update,user_invitation:create,user_invitation:create");
     }
 
     [Fact]
