@@ -3,14 +3,14 @@ using Genesis.Api.Modules.Bookings.Public;
 
 namespace Genesis.Api.Modules.Bookings.Application;
 
-internal sealed class CommitmentLedger(IUnitOfWork unitOfWork) : ICommitmentLedger
+internal sealed class CommitmentLedger(ILedgerUnitOfWork unitOfWork) : ICommitmentLedger
 {
     public async Task<ILedgerTransaction> BeginAsync(Guid semesterId, RlsContext context, CancellationToken ct = default)
     {
         IUnitOfWorkScope scope;
         try
         {
-            scope = await unitOfWork.BeginAsync(context, ledgerSemesterId: semesterId, ct: ct);
+            scope = await unitOfWork.BeginLedgerAsync(semesterId, context, ct);
         }
         catch (Exception exception) when (LedgerErrors.Translate(exception) is { } conflict)
         {

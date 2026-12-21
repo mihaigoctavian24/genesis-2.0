@@ -1,4 +1,5 @@
 using System.Reflection;
+using Genesis.Migrator.Migrations;
 
 namespace Genesis.Migrator.Persistence;
 
@@ -7,14 +8,38 @@ public static class EmbeddedSql
 {
     private static readonly Assembly Source = typeof(EmbeddedSql).Assembly;
 
-    /// <summary>Embedded SQL texts whose resource name starts with <paramref name="prefix"/>, ordered by ordinal resource name.</summary>
+    /// <summary>
+    /// The embedded SQL texts of a migration, in the order of its closed list in <see cref="MigrationSqlFiles"/>.
+    /// Throws when the prefix has no list, or when the embedded files under the prefix differ from the list.
+    /// </summary>
     public static IReadOnlyList<(string Name, string Text)> Files(string prefix)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(prefix);
+        if (!MigrationSqlFiles.ByPrefix.TryGetValue(prefix, out var listed))
+        {
+            throw new InvalidOperationException($"No closed SQL file list is declared for {prefix}.");
+        }
+
+        var embedded = Names(prefix).ToHashSet(StringComparer.Ordinal);
+        var expected = listed.Select(file => prefix + file).ToList();
+        var unlisted = embedded.Except(expected, StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
+        var missing = expected.Except(embedded, StringComparer.Ordinal).ToList();
+        if (unlisted.Count > 0 || missing.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"The embedded SQL files under {prefix} differ from the closed list: unlisted [{string.Join(", ", unlisted)}], missing [{string.Join(", ", missing)}].");
+        }
+
+        return [.. expected.Select(n => (n, Read(n)))];
+    }
+
+    /// <summary>Names of the embedded <c>.sql</c> resources whose name starts with <paramref name="prefix"/>, in ordinal order.</summary>
+    public static IReadOnlyList<string> Names(string prefix)
     {
         ArgumentException.ThrowIfNullOrEmpty(prefix);
         return [.. Source.GetManifestResourceNames()
             .Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith(".sql", StringComparison.Ordinal))
-            .Order(StringComparer.Ordinal)
-            .Select(n => (n, Read(n)))];
+            .Order(StringComparer.Ordinal)];
     }
 
     /// <summary>Text of the embedded resource <paramref name="name"/>.</summary>

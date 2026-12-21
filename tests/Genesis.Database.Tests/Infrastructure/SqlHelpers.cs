@@ -8,10 +8,13 @@ namespace Genesis.Database.Tests.Infrastructure;
 /// </summary>
 public static class SqlHelpers
 {
+    /// <summary>Namespace key of the two-key semester lock: 0x47454E53, "GENS".</summary>
+    public const int SemesterLockNamespace = 1195724371;
+
     /// <summary>First statement of every direct-SQL commitment write: the transaction-level semester lock.</summary>
     public static async Task WithSemesterLockAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, Guid semesterId)
     {
-        await using var command = new NpgsqlCommand("SELECT pg_advisory_xact_lock(hashtext('publish:' || $1::text))", connection, transaction);
+        await using var command = new NpgsqlCommand("SELECT pg_advisory_xact_lock(1195724371, hashtext('publish:' || $1::text))", connection, transaction);
         command.Parameters.Add(new NpgsqlParameter { Value = semesterId.ToString() });
         await command.ExecuteNonQueryAsync();
     }

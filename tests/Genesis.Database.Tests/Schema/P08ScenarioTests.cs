@@ -216,7 +216,8 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
 
         (await s.ExecAsync(batch, Args(Sc.F1, T(10, 10, 0)))).Should().Be(3);
         await s.ExpectErrorAsync("23P01", "commitment_no_overlap", batch, Args(Sc.F1, T(10, 10, 30)));
-        await s.ExpectErrorAsync("42501", null, batch, Args(Sc.F2, T(10, 14, 0)));
+        // A row labelled with a faculty other than its occurrence's is refused before row-level security sees it.
+        await s.ExpectErrorAsync("23514", "commitment_faculty_consistent", batch, Args(Sc.F2, T(10, 14, 0)));
     }
 
     // ---- placements --------------------------------------------------------------------------------------------
@@ -256,6 +257,25 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
             "INSERT INTO timetable_version (id, timetable_id, faculty_id, version_no, status, published_at) VALUES ($1, $2, $3, 2, 'published', now())",
             version, Sc.Timetable1, Sc.F1);
         await s.ExpectErrorAsync("23514", "placement_version_editable", InsertPlacement, version, Sc.Series1, Sc.F1, "08:00", Sc.Room1, 5L);
+    }
+
+    [Fact]
+    public async Task A_placement_cannot_be_moved_out_of_a_published_version()
+    {
+        // A-WR-06: the guard checked only the target version, so a published row could be moved into a draft.
+        await using var s = await Owner();
+        var published = Guid.CreateVersion7();
+        var draft = Guid.CreateVersion7();
+        await s.ExecAsync(
+            "INSERT INTO timetable_version (id, timetable_id, faculty_id, version_no, status) VALUES ($1, $3, $4, 7, 'draft'), ($2, $3, $4, 8, 'draft')",
+            published, draft, Sc.Timetable1, Sc.F1);
+        (await s.ExecAsync(InsertPlacement, published, Sc.Series1, Sc.F1, "08:00", Sc.Room1, 5L)).Should().Be(1);
+        await s.ExecAsync("UPDATE timetable_version SET status = 'published', published_at = now() WHERE id = $1", published);
+
+        await s.ExpectErrorAsync(
+            "23514", "placement_version_editable", "UPDATE placement SET version_id = $2 WHERE version_id = $1", published, draft);
+        await s.ExpectErrorAsync(
+            "23514", "placement_version_editable", "UPDATE placement SET start_time = '09:00' WHERE version_id = $1", published);
     }
 
     // ---- runs and the outbox ----------------------------------------------------------------------------------
@@ -380,7 +400,7 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
         var timetable = Guid.CreateVersion7();
         var version = Guid.CreateVersion7();
         await using var s = await Owner();
-        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Three', '#778899')", faculty, "F" + faculty.ToString("N")[^6..]);
+        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Three', '#778899')", faculty, "F" + faculty.ToString("N")[^6..].ToUpperInvariant());
         await s.ExecAsync("INSERT INTO timetable (id, faculty_id, semester_id) VALUES ($1, $2, $3)", timetable, faculty, Sc.OpenSemester);
         await s.ExecAsync("UPDATE timetable SET published_version_id = $2 WHERE id = $1", timetable, version);
         await s.ExecAsync(
@@ -395,7 +415,7 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
         var faculty = Guid.CreateVersion7();
         var timetable = Guid.CreateVersion7();
         await using var s = await Owner();
-        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Four', '#778899')", faculty, "F" + faculty.ToString("N")[^6..]);
+        await s.ExecAsync("INSERT INTO faculty (id, short_code, name, color) VALUES ($1, $2, 'Faculty Four', '#778899')", faculty, "F" + faculty.ToString("N")[^6..].ToUpperInvariant());
         await s.ExecAsync("INSERT INTO timetable (id, faculty_id, semester_id) VALUES ($1, $2, $3)", timetable, faculty, Sc.OpenSemester);
         await s.ExecAsync("UPDATE timetable SET published_version_id = $2 WHERE id = $1", timetable, Guid.CreateVersion7());
         await SqlHelpers.ExpectSqlStateAsync(() => s.CommitAsync(), "23503", "timetable_published_version_fk");
@@ -415,6 +435,49 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
             "INSERT INTO scheduling_rule (id, semester_id, owner_faculty_id, target_kind, target_id, rule_type, strength, weight) " +
             "VALUES ($1, $2, $3, 'faculty', $3, 'avoid_window', 'soft', 10)",
             Guid.CreateVersion7(), Sc.ArchivedSemester, Sc.F1);
+    }
+
+    private async Task<Guid> ArchivedBookingAsync()
+    {
+        // Only the migrator in the retention context may write into an archived semester.
+        await using var s = await Owner();
+        await s.SetContextAsync(context: "retention");
+        var id = Guid.CreateVersion7();
+        await s.ExecAsync(
+            "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, requested_by) " +
+            "VALUES ($1, $2, $3, 'event', 'archived', 'single', '2026-04-01T10:00:00Z', '2026-04-01T11:00:00Z', $4)",
+            id, Sc.ArchivedSemester, Sc.Room1, Sc.User1);
+        await s.CommitAsync();
+        return id;
+    }
+
+    [Fact]
+    public async Task A_row_cannot_be_moved_out_of_an_archived_semester()
+    {
+        // A-WR-07: on UPDATE the guard checks the old semester as well as the new one.
+        var booking = await ArchivedBookingAsync();
+        await using var s = await Owner();
+        await s.ExpectErrorAsync(
+            "23514", "semester_archived", "UPDATE booking SET semester_id = $2, title = 'moved' WHERE id = $1", booking, Sc.OpenSemester);
+    }
+
+    [Fact]
+    public async Task The_retention_context_exempts_only_the_migrator_role()
+    {
+        // A-WR-08: genesis_api holds UPDATE and DELETE on the guarded tables, so the self-set context alone must not open them.
+        var booking = await ArchivedBookingAsync();
+        await using (var api = await fixture.BeginAsync(DatabaseRoles.Api))
+        {
+            await api.SetContextAsync(Sc.User1, [Sc.F1], ["general_secretariat"], context: "retention");
+            await api.ExpectErrorAsync("23514", "semester_archived", "UPDATE booking SET title = 'rewritten' WHERE id = $1", booking);
+            await api.ExpectErrorAsync("23514", "semester_archived", "DELETE FROM booking WHERE id = $1", booking);
+            (await api.ScalarAsync<bool>("SELECT ctx_retention_exempt()")).Should().BeFalse();
+        }
+
+        await using var owner = await Owner();
+        await owner.SetContextAsync(context: "retention");
+        (await owner.ScalarAsync<bool>("SELECT ctx_retention_exempt()")).Should().BeTrue();
+        (await owner.ExecAsync("DELETE FROM booking WHERE id = $1", booking)).Should().Be(1);
     }
 
     // ---- reference rows ----------------------------------------------------------------------------------------

@@ -9,11 +9,14 @@ public static class AuditModule
 {
     public const string Name = "Audit";
 
-    /// <summary>Registers the audit writer and the per-scope interceptor that records changes of audited entities.</summary>
+    /// <summary>
+    /// Registers the audit writer and the per-scope interceptor that records changes of audited entities. Idempotent:
+    /// a second call does not attach a second interceptor, which would log every change twice.
+    /// </summary>
     public static IServiceCollection AddAuditModule(this IServiceCollection services)
     {
         services.TryAddSingleton<IAuditWriter, AuditWriter>();
-        services.AddSingleton<IUnitOfWorkInterceptorFactory, AuditInterceptorFactory>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUnitOfWorkInterceptorFactory, AuditInterceptorFactory>());
         return services;
     }
 }

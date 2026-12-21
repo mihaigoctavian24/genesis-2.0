@@ -278,11 +278,14 @@ jobs:
 
   deploy-staging:
     name: deploy-staging
+    # Shared with db-bootstrap: every job that touches the staging database runs alone.
     concurrency:
-      group: staging-deploy
+      group: staging-db
       cancel-in-progress: false
     needs: images
-    if: ${{ vars.STAGING_ENABLED == 'true' }}
+    # workflow_dispatch can run this workflow on any ref; only main deploys (the staging environment is also
+    # restricted to main).
+    if: ${{ vars.STAGING_ENABLED == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
@@ -321,8 +324,8 @@ jobs:
       - name: Sync deploy bundle
         run: |
           set -euo pipefail
-          # No --delete: the VM keeps its own .env.staging and .env.images.
-          rsync -az --exclude '.env.staging' --exclude '.env.images' \
+          # No --delete: the VM keeps its own .env.staging, .env.db and .env.images.
+          rsync -az --exclude '.env.staging' --exclude '.env.db' --exclude '.env.images' \
             -e "ssh -F $SSH_CONFIG" deploy/ "staging:/opt/genesis/deploy/"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -366,8 +369,9 @@ jobs:
           set -euo pipefail
           [ -n "$GENESIS_DB_CONNECTION" ] || { echo "::error::STAGING_DB_MIGRATOR_CONNECTION is not set" >&2; exit 1; }
           image="ghcr.io/mihaigoctavian24/genesis-migrator@${MIGRATOR_DIGEST}"
-          docker run --rm -e GENESIS_DB_CONNECTION "$image" migrate
-          docker run --rm -e GENESIS_DB_CONNECTION "$image" verify
+          hardening=(--read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges)
+          docker run --rm "${hardening[@]}" -e GENESIS_DB_CONNECTION "$image" migrate
+          docker run --rm "${hardening[@]}" -e GENESIS_DB_CONNECTION "$image" verify
 
       - name: Log the VM in to GHCR
         env:
@@ -377,13 +381,16 @@ jobs:
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | ssh -F "$SSH_CONFIG" staging "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
 
+      # deploy.sh refuses to point api or worker at the database unless the migrate step above was enabled.
       - name: Deploy by digest
         env:
           API_DIGEST: ${{ needs.images.outputs.api_digest }}
           WORKER_DIGEST: ${{ needs.images.outputs.worker_digest }}
+          DB_ENABLED: ${{ vars.STAGING_DB_ENABLED == 'true' }}
         run: |
           set -euo pipefail
-          ssh -F "$SSH_CONFIG" staging "bash /opt/genesis/deploy/staging/deploy.sh '${API_DIGEST}' '${WORKER_DIGEST}'"
+          ssh -F "$SSH_CONFIG" staging \
+            "STAGING_DB_ENABLED='${DB_ENABLED}' bash /opt/genesis/deploy/staging/deploy.sh '${API_DIGEST}' '${WORKER_DIGEST}'"
 
       - name: Smoke tests
         env:
@@ -403,22 +410,25 @@ jobs:
           redirect=$(curl -s -o /dev/null -w '%{http_code}' "http://${API_HOST}/health/live")
           case "$redirect" in 301|308) ;; *) echo "HTTP did not redirect (got $redirect)" >&2; exit 1 ;; esac
 
-          curl -sI "$base/health/live" | grep -qi '^strict-transport-security:' \
+          # grep -q reads from a here-string, never from a pipe: under pipefail an early grep exit can fail the
+          # writer with SIGPIPE and flip the result.
+          live_headers=$(curl -sI "$base/health/live" || true)
+          grep -qi '^strict-transport-security:' <<<"$live_headers" \
             || { echo "HSTS header missing" >&2; exit 1; }
 
           # The client must really offer TLS 1.1 (OpenSSL 3 refuses it at the default security level), so the
           # check fails on "no protocols available" and passes only on the server's protocol_version alert.
           tls11=$(openssl s_client -connect "${API_HOST}:443" -servername "$API_HOST" \
             -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' < /dev/null 2>&1 || true)
-          if echo "$tls11" | grep -qi 'no protocols available'; then
+          if grep -qi 'no protocols available' <<<"$tls11"; then
             echo "this OpenSSL cannot offer TLS 1.1; the check proves nothing" >&2; exit 1
           fi
           # s_client prints a session block ("Protocol : TLSv1.1") even after a refused handshake, so acceptance
           # is judged by the negotiated cipher: "(NONE)" means no TLS 1.1 session was established.
-          if ! echo "$tls11" | grep -q 'Cipher is (NONE)'; then
+          if ! grep -q 'Cipher is (NONE)' <<<"$tls11"; then
             echo "TLS 1.1 was accepted" >&2; exit 1
           fi
-          echo "$tls11" | grep -qi 'protocol version' \
+          grep -qi 'protocol version' <<<"$tls11" \
             || { echo "TLS 1.1 was not refused with a protocol_version alert:" >&2; echo "$tls11" >&2; exit 1; }
 
           # The genesis schema must not be exposed by the Supabase Data API (PGRST106: schema not in the allow-list).
@@ -429,9 +439,10 @@ jobs:
           grep -q 'PGRST106' "$RUNNER_TEMP/data-api.json" \
             || { echo "Data API 406 body does not carry PGRST106" >&2; exit 1; }
 
-          headers=$(curl -s -o /dev/null -D - "$base/api/v1/me")
-          echo "$headers" | head -1 | grep -q ' 401' || { echo "expected 401 on /api/v1/me" >&2; exit 1; }
-          echo "$headers" | grep -qi '^content-type: application/problem+json' \
+          headers=$(curl -s -o /dev/null -D - "$base/api/v1/me" || true)
+          status_line=${headers%%$'\n'*}
+          grep -q ' 401' <<<"$status_line" || { echo "expected 401 on /api/v1/me" >&2; exit 1; }
+          grep -qi '^content-type: application/problem+json' <<<"$headers" \
             || { echo "expected application/problem+json" >&2; exit 1; }
 
       - name: Log the VM out of GHCR

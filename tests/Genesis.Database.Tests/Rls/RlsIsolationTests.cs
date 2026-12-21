@@ -66,10 +66,21 @@ public sealed class RlsIsolationTests(ScenarioFixture fixture) : IClassFixture<S
     [Fact]
     public async Task TC74_insert_of_a_commitment_of_the_other_faculty_is_refused_with_the_semester_lock_taken()
     {
+        // A booking requested by F2, so the commitment's faculty matches its source and only row-level security refuses it.
+        var bookingOfF2 = Guid.CreateVersion7();
+        await using (var setup = await fixture.BeginAsync(DatabaseRoles.Migrator))
+        {
+            await setup.ExecAsync(
+                "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by, requesting_faculty_id) " +
+                "VALUES ($1, $2, $3, 'event', 'F2 event', 'single', '2027-03-25T10:00:00Z', '2027-03-25T12:00:00Z', 'confirmed', $4, $5)",
+                bookingOfF2, Sc.OpenSemester, Sc.Room2, Sc.User1, Sc.F2);
+            await setup.CommitAsync();
+        }
+
         await using var s = await ApiAsync(Sc.F1);
         await s.LockAsync(Sc.OpenSemester);
         var failure = await SqlHelpers.ExpectSqlStateAsync(
-            () => Sc.InsertCommitmentAsync(s, "room", Sc.Room2, SqlHelpers.At(25, 10, 0), SqlHelpers.At(25, 11, 20), faculty: Sc.F2), "42501");
+            () => Sc.InsertCommitmentAsync(s, "room", Sc.Room2, SqlHelpers.At(25, 10, 0), SqlHelpers.At(25, 11, 20), booking: bookingOfF2, faculty: Sc.F2), "42501");
         failure.Message.Should().Contain("row-level security");
     }
 
@@ -118,11 +129,14 @@ public sealed class RlsIsolationTests(ScenarioFixture fixture) : IClassFixture<S
     {
         // A data source of its own with a single connection, so the second open must return the very connection the first used.
         // Test databases being dropped in parallel call ClearAllPools, which empties the pools of plain connection strings
-        // but not those of an explicitly built data source.
+        // but not those of an explicitly built data source. NoResetOnClose: Npgsql would otherwise reset the session on
+        // reuse (DISCARD ALL) and hide a context set for the session; only the transaction scoping may clear it here.
+        // UnitOfWorkTests holds the negative control that a session-scoped value does survive this pool.
         var pooled = new NpgsqlConnectionStringBuilder(fixture.Database.ConnectionString(DatabaseRoles.Api))
         {
             Pooling = true,
             MaxPoolSize = 1,
+            NoResetOnClose = true,
             ApplicationName = "tc74_pooled_reuse",
         }.ConnectionString;
         await using var dataSource = NpgsqlDataSource.Create(pooled);

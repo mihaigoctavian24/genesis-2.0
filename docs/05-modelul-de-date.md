@@ -929,7 +929,7 @@ A treia piesă explică starea **`revocation_pending`**. Revocarea unei forțe m
 
 Toate operațiile care scriu în registru — publicarea, aplicarea unei propuneri (inclusiv decizia SG la escaladare), trimiterea, confirmarea și respingerea plasării unui cuplaj, rezervarea SG, cererea, aprobarea, respingerea și revocarea forței majore, reprogramarea punctuală, arhivarea semestrului — au aceeași formă:
 
-1. lacătul consultativ pe semestru, ca primă instrucțiune: `SELECT pg_advisory_xact_lock(hashtext('publish:' || semester_id))`;
+1. lacătul consultativ exclusiv pe semestru, ca primă instrucțiune, în forma cu două chei (spațiul de chei al aplicației, apoi semestrul): `SELECT pg_advisory_xact_lock(1195724371, hashtext('publish:' || semester_id))`; un lacăt partajat sau cu o singură cheie nu este acceptat de *trigger*. Așteptarea lacătului e limitată de `lock_timeout` (implicit 10 s), iar depășirea ajunge la apelant ca un conflict reîncercabil;
 2. reverificarea pe starea curentă;
 3. scrierea în lot, cu `INSERT … SELECT … FROM unnest(…)` (importul binar `COPY` nu este acceptat de PostgreSQL pe tabelele cu RLS); baza de date verifică, cu *triggere* pe instrucțiune, că sesiunea ține lacătul semestrului atins și refuză scrierea, mutarea unui rând în alt semestru și golirea tabelului fără el;
 4. commitul, la care rulează triggerele amânate.

@@ -538,7 +538,7 @@ flowchart LR
 
 ## 7. Secretele
 
-Niciun secret nu stă în repository sau în imaginile de container. Secretele de rulare ale nodurilor cu containere sunt *Docker secrets* montate ca fișiere și citite prin furnizorul `KeyPerFile` al configurării .NET, cu sursa în fișiere criptate (SOPS), decriptate doar pe mașină, la deploy; aplicația web găzduită folosește variabilele de mediu criptate ale platformei de găzduire; secretele pipeline-ului stau în mediile protejate ale CI-ului, cu aprobare pentru producție și autentificare OIDC spre registrul de imagini și spre semnare. Detaliile de configurare sunt în [Instalare și operare](12-instalare-si-operare.md).
+Niciun secret nu stă în repository sau în imaginile de container. Secretele de rulare ale nodurilor cu containere sunt *Docker secrets* montate ca fișiere și citite prin furnizorul `KeyPerFile` al configurării .NET, cu sursa în fișiere criptate (SOPS), decriptate doar pe mașină, la deploy; aplicația web găzduită folosește variabilele de mediu criptate ale platformei de găzduire; secretele pipeline-ului stau în mediile protejate ale CI-ului, cu aprobare pentru producție și autentificare OIDC spre registrul de imagini și spre semnare. Mediile CI sunt restrânse la ramura principală, iar credențialul de administrare al bazei de date (folosit doar la pregătirea ei) stă într-un mediu separat, cu aprobare, pe care deployul automat nu îl poate citi. Detaliile de configurare sunt în [Instalare și operare](12-instalare-si-operare.md).
 
 *Tabelul 11.7 — Inventarul secretelor și rotația lor.*
 

@@ -8,7 +8,8 @@ internal static partial class InitValidator
     [GeneratedRegex(@"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$")]
     private static partial Regex DomainPattern();
 
-    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,16}$")]
+    // Same shape as faculty_short_code_ck and department_code_ck; codes are normalised to upper case before validation.
+    [GeneratedRegex(@"^[A-Z][A-Z0-9_]{0,15}$")]
     private static partial Regex FacultyCodePattern();
 
     [GeneratedRegex(@"^#[0-9A-Fa-f]{6}$")]
@@ -32,9 +33,14 @@ internal static partial class InitValidator
             errors.Add("institution.defaultLanguage must be 'ro' or 'en'.");
         }
 
+        // PostgreSQL (AT TIME ZONE, occurrence materialisation) knows IANA names only; .NET with ICU also resolves
+        // Windows ids such as "GTB Standard Time", so a resolved id must also be an IANA one.
         try
         {
-            _ = TimeZoneInfo.FindSystemTimeZoneById(institution.TimeZone);
+            if (!TimeZoneInfo.FindSystemTimeZoneById(institution.TimeZone).HasIanaId)
+            {
+                errors.Add("institution.timeZone must be an IANA time zone id (for example Europe/Bucharest).");
+            }
         }
         catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
         {
@@ -58,13 +64,19 @@ internal static partial class InitValidator
             errors.Add("faculties must not be empty.");
         }
 
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < config.Faculties.Count; i++)
         {
-            var faculty = config.Faculties[i];
+            // JSON null elements are not covered by the nullable annotations of the element type.
+            if (config.Faculties[i] is not { } faculty)
+            {
+                errors.Add($"faculties[{i}] must be an object, not null.");
+                continue;
+            }
+
             if (!FacultyCodePattern().IsMatch(faculty.ShortCode ?? string.Empty))
             {
-                errors.Add($"faculties[{i}].shortCode must be 1-16 letters, digits, '_' or '-'.");
+                errors.Add($"faculties[{i}].shortCode must be 1-16 letters, digits or '_', starting with a letter (stored in upper case).");
             }
             else if (!seen.Add(faculty.ShortCode!))
             {

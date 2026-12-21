@@ -1,6 +1,9 @@
 name: genesis-staging
 
 x-app: &app
+  # Shared, non-database settings: every key in this file reaches both api and worker. The database connections
+  # stay out of it, in the VM-only .env.db that deploy.sh passes with --env-file for interpolation only, so each
+  # service receives its own role's connection as ConnectionStrings__genesis and never the other's.
   env_file: ${STAGING_ENV_FILE:-.env.staging}
   read_only: true
   tmpfs:
@@ -20,7 +23,8 @@ services:
     image: ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST:?API_DIGEST is required}
     environment:
       ConnectionStrings__redis: redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
-      # Optional: while empty the API runs without a database, so a VM that predates the database keeps working.
+      # From .env.db. Optional: while empty the API runs without a database, so a VM that predates the database
+      # keeps working.
       ConnectionStrings__genesis: ${API_DB_CONNECTION:-}
 
   worker:
@@ -29,6 +33,7 @@ services:
     stop_grace_period: 120s
     environment:
       ConnectionStrings__redis: redis:6379,password=${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      # From .env.db, like the API's.
       ConnectionStrings__genesis: ${WORKER_DB_CONNECTION:-}
 
   # Variant B only: `docker compose --profile migrate run --rm migrator`. Staging normally migrates from GitHub

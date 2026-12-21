@@ -63,6 +63,12 @@ public sealed class AuditTests(PostgresFixture fixture)
         return (long)(await command.ExecuteScalarAsync(Ct))!;
     }
 
+    // A field whose change is recorded without its values: exactly {"changed": true}.
+    private static bool Redacted(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Object
+        && value.EnumerateObject().Select(p => p.Name).SequenceEqual(["changed"])
+        && value.GetProperty("changed").GetBoolean();
+
     private static Guid ToGuid(ActivityTraceId traceId) => Guid.ParseExact(traceId.ToHexString(), "N");
 
     [Fact]
@@ -89,7 +95,7 @@ public sealed class AuditTests(PostgresFixture fixture)
         var audit = events.Should().ContainSingle().Subject;
         audit.ActorId.Should().Be(sc.User1);
         audit.ActorKind.Should().Be("user");
-        audit.Action.Should().Be("insert");
+        audit.Action.Should().Be("create");
         audit.Context.Should().Be("user");
         audit.Channel.Should().Be("app");
         audit.FacultyId.Should().Be(sc.F1);
@@ -143,8 +149,38 @@ public sealed class AuditTests(PostgresFixture fixture)
 
         var events = await EventsAsync(clone, "app_user", sc.User2);
         var diff = events.Should().ContainSingle().Subject.Diff!;
-        diff.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["language"]);
-        diff.RootElement.GetRawText().Should().NotContain(NewEmail).And.NotContain(NewName);
+        diff.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["display_name", "email", "language"]);
+        diff.RootElement.GetProperty("language").GetProperty("new").GetString().Should().Be("en");
+        Redacted(diff.RootElement.GetProperty("email")).Should().BeTrue();
+        Redacted(diff.RootElement.GetProperty("display_name")).Should().BeTrue();
+        diff.RootElement.GetRawText().Should().NotContain(NewEmail).And.NotContain(NewName).And.NotContain("@");
+    }
+
+    [Fact]
+    public async Task TC77_a_change_of_personal_data_alone_is_audited_without_its_values()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_a_change_of_personal_data_alone_is_audited_without_its_values));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        const string NewEmail = "only.the.address@example.test";
+        string oldEmail;
+
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
+        {
+            await using var db = scope.CreateDbContext<IdentityDbContext>();
+            var user = await db.AppUsers.SingleAsync(x => x.Id == sc.User2, Ct);
+            oldEmail = user.Email;
+            user.Email = NewEmail;
+            await db.SaveChangesAsync(Ct);
+            await scope.CommitAsync(Ct);
+        }
+
+        var audit = (await EventsAsync(clone, "app_user", sc.User2)).Should().ContainSingle().Subject;
+        audit.Action.Should().Be("update");
+        audit.ActorId.Should().Be(sc.User1);
+        audit.Diff!.RootElement.EnumerateObject().Select(p => p.Name).Should().Equal("email");
+        Redacted(audit.Diff.RootElement.GetProperty("email")).Should().BeTrue();
+        audit.Diff.RootElement.GetRawText().Should().NotContain(NewEmail).And.NotContain(oldEmail);
     }
 
     [Fact]
@@ -164,6 +200,54 @@ public sealed class AuditTests(PostgresFixture fixture)
 
         (await CountAsync(clone, $"SELECT count(*) FROM genesis.role_assignment WHERE id = '{assignment.Id}'")).Should().Be(0);
         (await EventsAsync(clone, "role_assignment", assignment.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TC77_a_failed_audit_write_leaves_the_change_uncommittable()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_a_failed_audit_write_leaves_the_change_uncommittable));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        var assignment = new RoleAssignment(sc.User2, "faculty_secretariat", sc.F1, grantedBy: sc.User1);
+
+        // An actor with no app_user row: the entity row is accepted, the audit insert fails on audit_event.actor_id and
+        // EF rolls back only to the savepoint around the audit context, leaving the transaction healthy.
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(Guid.CreateVersion7()), ct: Ct))
+        {
+            await using var db = scope.CreateDbContext<IdentityDbContext>();
+            db.RoleAssignments.Add(assignment);
+            await Assert.ThrowsAnyAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+
+            scope.IsFailed.Should().BeTrue();
+            await Assert.ThrowsAsync<InvalidOperationException>(() => scope.CommitAsync(Ct));
+        }
+
+        (await CountAsync(clone, $"SELECT count(*) FROM genesis.role_assignment WHERE id = '{assignment.Id}'")).Should().Be(0);
+        (await EventsAsync(clone, "role_assignment", assignment.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TC77_bulk_and_raw_writes_to_audited_tables_are_refused_before_they_reach_the_server()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_bulk_and_raw_writes_to_audited_tables_are_refused_before_they_reach_the_server));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        var before = await CountAsync(clone, "SELECT count(*) FROM genesis.role_assignment");
+
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
+        {
+            await using var db = scope.CreateDbContext<IdentityDbContext>();
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.RoleAssignments.Where(x => x.UserId == sc.User2).ExecuteDeleteAsync(Ct));
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.AppUsers.Where(x => x.Id == sc.User2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Language, "en"), Ct));
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM genesis.role_assignment", Ct));
+            await Assert.ThrowsAsync<NotSupportedException>(() => db.Database.ExecuteSqlRawAsync("UPDATE \"genesis\".\"institution\" SET name = 'x'", Ct));
+
+            // Reads are untouched, and nothing reached the server, so the scope still commits.
+            (await db.RoleAssignments.CountAsync(Ct)).Should().Be((int)before);
+            await scope.CommitAsync(Ct);
+        }
+
+        (await CountAsync(clone, "SELECT count(*) FROM genesis.role_assignment")).Should().Be(before);
     }
 
     [Fact]
@@ -196,7 +280,7 @@ public sealed class AuditTests(PostgresFixture fixture)
         await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
         var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1) with { OnBehalfOf = sc.User2 };
 
-        await using (var scope = await Uow(dataSource).BeginAsync(context, sc.OpenSemester, Ct))
+        await using (var scope = await Uow(dataSource).BeginLedgerAsync(sc.OpenSemester, context, Ct))
         {
             await Writer.WriteAsync(scope, new AuditEntry("publish", "timetable_version", sc.Version1, sc.F1, Reason: "weekly publication"), Ct);
             await scope.CommitAsync(Ct);
@@ -208,6 +292,42 @@ public sealed class AuditTests(PostgresFixture fixture)
         audit.OnBehalfOf.Should().Be(sc.User2);
         audit.FacultyId.Should().Be(sc.F1);
         audit.Diff!.RootElement.GetProperty("reason").GetString().Should().Be("weekly publication");
+    }
+
+    [Theory]
+    [InlineData("worker_job", "system")]
+    [InlineData("system_job", "cron")]
+    public async Task TC77_an_unknown_context_kind_or_channel_is_refused_not_recorded_as_a_user_action(string kind, string channel)
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, "tc77_unknown_kind");
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        var context = TestRlsContextProvider.System with { Kind = kind, Channel = channel };
+
+        await using (var scope = await Uow(dataSource).BeginAsync(context, ct: Ct))
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Writer.WriteAsync(scope, new AuditEntry("expire", "institution", Institution.SingleId), Ct));
+            scope.IsFailed.Should().BeTrue();
+        }
+
+        (await EventsAsync(clone, "institution", Institution.SingleId)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task TC77_an_event_carries_its_semester_for_retention()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(TC77_an_event_carries_its_semester_for_retention));
+        var sc = clone.Data;
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+
+        await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
+        {
+            await Writer.WriteAsync(scope, new AuditEntry("archive", "semester", sc.ArchivedSemester, SemesterId: sc.ArchivedSemester), Ct);
+            await Writer.WriteAsync(scope, new AuditEntry("update", "institution", Institution.SingleId), Ct);
+            await scope.CommitAsync(Ct);
+        }
+
+        (await CountAsync(clone, $"SELECT count(*) FROM genesis.audit_event WHERE action = 'archive' AND semester_id = '{sc.ArchivedSemester}'")).Should().Be(1);
+        (await CountAsync(clone, "SELECT count(*) FROM genesis.audit_event WHERE entity = 'institution' AND semester_id IS NULL")).Should().Be(1);
     }
 
     [Theory]

@@ -37,6 +37,7 @@ sbom/
 .env.*
 !.env.example
 !.env.staging.example
+!.env.db.example
 appsettings.*.local.json
 secrets.json
 *.pfx

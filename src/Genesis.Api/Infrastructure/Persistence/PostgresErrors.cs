@@ -8,6 +8,9 @@ internal static class PostgresErrors
     /// <summary>SQLSTATE of a detected deadlock.</summary>
     public const string DeadlockDetected = "40P01";
 
+    /// <summary>SQLSTATE of a lock wait that ran past <c>lock_timeout</c>.</summary>
+    public const string LockNotAvailable = "55P03";
+
     /// <summary>SQLSTATE of a serialization failure.</summary>
     public const string SerializationFailure = "40001";
 
@@ -28,7 +31,7 @@ internal static class PostgresErrors
         return null;
     }
 
-    /// <summary>Whether the failure is a deadlock or serialization failure that the caller may retry as a whole unit of work.</summary>
+    /// <summary>Whether the failure is a deadlock, a serialization failure or a lock timeout that the caller may retry as a whole unit of work.</summary>
     public static bool IsRetryable(Exception exception) =>
-        Unwrap(exception)?.SqlState is DeadlockDetected or SerializationFailure;
+        Unwrap(exception)?.SqlState is DeadlockDetected or SerializationFailure or LockNotAvailable;
 }

@@ -46,12 +46,46 @@ public sealed class SemesterLockTests(ScenarioFixture fixture) : IClassFixture<S
         var held = await s.ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_locks l
-             WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid() AND l.granted AND l.objsubid = 1
-               AND l.classid = ((hashtext('publish:' || $1::text)::bigint >> 32) & 4294967295)::oid
+             WHERE l.locktype = 'advisory' AND l.pid = pg_backend_pid() AND l.granted AND l.mode = 'ExclusiveLock'
+               AND l.objsubid = 2 AND l.classid = $2::oid
                AND l.objid   = (hashtext('publish:' || $1::text)::bigint & 4294967295)::oid
             """,
-            Sc.OpenSemester.ToString());
+            Sc.OpenSemester.ToString(), (long)SqlHelpers.SemesterLockNamespace);
         held.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_shared_lock_on_the_same_keys_is_refused_with_GN001()
+    {
+        // pg_advisory_xact_lock_shared takes the same keys in ShareLock mode, which concurrent writers could all hold (A-WR-01).
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        var room = await Sc.NewRoomAsync(s);
+        await s.ExecAsync(
+            "SELECT pg_advisory_xact_lock_shared($2, hashtext('publish:' || $1::text))",
+            Sc.OpenSemester.ToString(), SqlHelpers.SemesterLockNamespace);
+        await SqlHelpers.ExpectSqlStateAsync(
+            () => Sc.InsertCommitmentAsync(s, "room", room, T(10, 0), T(11, 20)), LockState, "commitment_semester_lock");
+    }
+
+    [Fact]
+    public async Task The_old_single_key_lock_is_refused_with_GN001()
+    {
+        // The bigint form lives in the shared single-key space (objsubid = 1); only the namespaced two-key form counts (B-IN-01).
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        var room = await Sc.NewRoomAsync(s);
+        await s.ExecAsync("SELECT pg_advisory_xact_lock(hashtext('publish:' || $1::text))", Sc.OpenSemester.ToString());
+        await SqlHelpers.ExpectSqlStateAsync(
+            () => Sc.InsertCommitmentAsync(s, "room", room, T(10, 0), T(11, 20)), LockState, "commitment_semester_lock");
+    }
+
+    [Fact]
+    public async Task A_two_key_lock_in_another_namespace_is_refused_with_GN001()
+    {
+        await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
+        var room = await Sc.NewRoomAsync(s);
+        await s.ExecAsync("SELECT pg_advisory_xact_lock(1, hashtext('publish:' || $1::text))", Sc.OpenSemester.ToString());
+        await SqlHelpers.ExpectSqlStateAsync(
+            () => Sc.InsertCommitmentAsync(s, "room", room, T(10, 0), T(11, 20)), LockState, "commitment_semester_lock");
     }
 
     [Fact]
@@ -64,19 +98,25 @@ public sealed class SemesterLockTests(ScenarioFixture fixture) : IClassFixture<S
             "INSERT INTO semester (id, academic_year_id, number, start_date, end_date, status) " +
             "SELECT $1, academic_year_id, 1, '2026-10-01', '2027-02-15', 'teaching' FROM semester WHERE id = $2",
             second, Sc.OpenSemester);
+        var secondBooking = Guid.CreateVersion7();
+        await s.ExecAsync(
+            "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by) " +
+            "VALUES ($1, $2, $3, 'event', 'Second semester event', 'single', '2027-01-20T10:00:00Z', '2027-01-20T12:00:00Z', 'confirmed', $4)",
+            secondBooking, second, room, Sc.User1);
         await s.LockAsync(Sc.OpenSemester);
 
+        // Each row carries the semester of its own booking, so only the lock decides the outcome.
         const string batch =
             """
             INSERT INTO commitment (id, resource_kind, room_id, during, status, source_kind, booking_id, semester_id)
             SELECT gen_random_uuid(), 'room', $1, tstzrange($2::timestamptz + n * interval '1 day', $2::timestamptz + n * interval '1 day' + interval '1 hour', '[)'),
-                   'confirmed', 'event', $3, CASE WHEN n % 2 = 0 THEN $4 ELSE $5 END
+                   'confirmed', 'event', CASE WHEN n % 2 = 0 THEN $3 ELSE $6 END, CASE WHEN n % 2 = 0 THEN $4 ELSE $5 END
               FROM generate_series(1, 40) AS n
             """;
-        await s.ExpectErrorAsync(LockState, "commitment_semester_lock", batch, room, SqlHelpers.At(1, 8, 0), Sc.EventBooking, Sc.OpenSemester, second);
+        await s.ExpectErrorAsync(LockState, "commitment_semester_lock", batch, room, SqlHelpers.At(1, 8, 0), Sc.EventBooking, Sc.OpenSemester, second, secondBooking);
 
         await s.LockAsync(second);
-        (await s.ExecAsync(batch, room, SqlHelpers.At(1, 8, 0), Sc.EventBooking, Sc.OpenSemester, second)).Should().Be(40);
+        (await s.ExecAsync(batch, room, SqlHelpers.At(1, 8, 0), Sc.EventBooking, Sc.OpenSemester, second, secondBooking)).Should().Be(40);
     }
 
     [Fact]
