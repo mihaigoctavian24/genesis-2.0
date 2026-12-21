@@ -66,7 +66,9 @@ internal sealed class RoomAvailability(
             return spec.FailureAs<IReadOnlyList<RoomAvailabilityDto>>();
         }
 
-        var parsed = await rooms.ParseSearchAsync(query.Filters, ct);
+        // Free rooms are always ranked by how well they fit, unless the request names another order.
+        var filters = string.IsNullOrEmpty(query.Filters.Sort) ? query.Filters with { Sort = "capacityFit" } : query.Filters;
+        var parsed = await rooms.ParseSearchAsync(filters, ct);
         if (!parsed.IsSuccess)
         {
             return parsed.FailureAs<IReadOnlyList<RoomAvailabilityDto>>();
