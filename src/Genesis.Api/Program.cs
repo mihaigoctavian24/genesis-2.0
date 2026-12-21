@@ -5,6 +5,8 @@ using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Bookings.Public;
+using Genesis.Api.Modules.Calendar.Endpoints;
+using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Identity.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +26,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(Persist
 {
     builder.Services.AddAuditModule();
     builder.Services.AddBookingsModule();
+    builder.Services.AddCalendarModule();
 }
 
 builder.Services.AddGenesisOpenApi();
@@ -50,6 +53,7 @@ if (app.Environment.IsDevelopment())
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
 v1.MapIdentityEndpoints();
+v1.MapCalendarEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems
 // (UseStatusCodePages); the fallback authorization policy still answers 401 to anonymous callers first.
