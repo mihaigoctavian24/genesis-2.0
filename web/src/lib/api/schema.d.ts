@@ -152,7 +152,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Makes a suspended or deactivated account active again. */
+        /** Makes a suspended account active again; a deactivated account cannot be reactivated. */
         post: operations["reactivateUser"];
         delete?: never;
         options?: never;

@@ -710,7 +710,7 @@ curl -fsS https://api.<domeniu>/health/ready
 |---------|-----------------|-----------|
 | Toate cererile API răspund 401 | emitentul sau audiența greșite; JWKS inaccesibil | verificarea `Auth__Authority`, `Auth__Audience`, `Auth__JwksUrl` și a alertei JWKS |
 | Utilizatorii văd mesajul că nu au încă acces | lipsa invitației (personal), email neverificat de furnizor sau adresă din afara domeniilor permise | trimiterea invitației; verificarea domeniilor de email din setări și a *hook*-ului de autentificare |
-| Un cont autentificat primește brusc 403 `identity.not_provisioned` | contul a fost suspendat sau dezactivat, ori emailul din token nu mai corespunde celui al contului | starea contului în lista de utilizatori; reactivarea sau corectarea adresei de către administrator |
+| Un cont autentificat primește brusc 403 `identity.not_provisioned` | contul a fost suspendat sau dezactivat, ori emailul din token nu mai corespunde celui al contului | starea contului în lista de utilizatori; reactivarea unui cont suspendat (un cont dezactivat rămâne dezactivat) sau corectarea adresei de către administrator |
 | Hook-ul refuză orice înscriere (503 în jurnalul furnizorului) | `Auth__HookSecret` lipsește din API sau diferă de secretul din furnizor | același secret în ambele locuri (`configure-auth.sh --check`) |
 | Invitațiile au adresa de autentificare greșită | `Web__BaseUrl` nesetat | adresa publică a aplicației web în `Web__BaseUrl` |
 | Studenții nu își văd orarul după înscriere | contul nu e încă legat de o grupă | legarea de grupă de către secretariatul facultății, manual sau din importul grupelor |

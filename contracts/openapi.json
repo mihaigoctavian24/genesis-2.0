@@ -949,7 +949,7 @@
         "tags": [
           "Identity"
         ],
-        "summary": "Makes a suspended or deactivated account active again.",
+        "summary": "Makes a suspended account active again; a deactivated account cannot be reactivated.",
         "operationId": "reactivateUser",
         "parameters": [
           {
