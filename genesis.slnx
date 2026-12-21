@@ -4,6 +4,7 @@
     <Project Path="src/Genesis.AppHost/Genesis.AppHost.csproj" />
     <Project Path="src/Genesis.Contracts/Genesis.Contracts.csproj" />
     <Project Path="src/Genesis.Engine/Genesis.Engine.csproj" />
+    <Project Path="src/Genesis.Migrator/Genesis.Migrator.csproj" />
     <Project Path="src/Genesis.Scheduling/Genesis.Scheduling.csproj" />
     <Project Path="src/Genesis.ServiceDefaults/Genesis.ServiceDefaults.csproj" />
     <Project Path="src/Genesis.Worker/Genesis.Worker.csproj" />
