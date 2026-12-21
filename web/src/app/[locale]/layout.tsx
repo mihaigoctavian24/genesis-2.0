@@ -14,8 +14,19 @@ export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
 }
 
-/** Form controls, scrollbars and the browser chrome follow the theme the system asks for (a saved choice pins them). */
+/**
+ * Form controls, scrollbars and the browser chrome follow the theme the system asks for (a saved choice pins them).
+ * `viewport-fit=cover` lets the page run under the status bar and the home indicator where the browser gives it the
+ * whole screen (the installed PWA, landscape) and gives `env(safe-area-inset-*)` its values there; the layouts already
+ * pad by them. `resizes-content` makes Chrome on Android shrink the layout viewport for the keyboard, so `dvh` and
+ * fixed layers stay above it; iOS Safari ignores it and the sign-in window handles it (AuthDialog, `visualViewport`).
+ * Zoom stays allowed.
+ */
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
   colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },

@@ -16,8 +16,13 @@ export const fieldContourClass = "contour focus-within:contour-ink";
 
 export const fieldContourInvalidClass = "contour-err";
 
+/**
+ * The text of a field: Inter 13 as in the frames, except on a touch screen, where it is 16 px. iOS Safari zooms the
+ * page into any field under 16 px when it is focused, which pushed the sheet off the screen; 16 px is the smallest
+ * size that keeps the page still without forbidding the user's own zoom (a necessary deviation from the frames).
+ */
 export const inputClass =
-  "h-full min-w-0 flex-1 bg-transparent font-ui text-13 text-c-ink outline-none placeholder:text-c-text-3";
+  "h-full min-w-0 flex-1 bg-transparent font-ui text-13 text-c-ink outline-none placeholder:text-c-text-3 pointer-coarse:text-[16px] placeholder:text-13";
 
 /** The lime decision button, full width: label on the left, arrow circle on the right. */
 export const limeButtonClass = `lime-button rim w-full justify-between disabled:opacity-60 ${focusRing}`;
