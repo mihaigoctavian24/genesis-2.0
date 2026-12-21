@@ -165,6 +165,7 @@ export function AuthWindow({ locale }: AuthWindowProps) {
               alt=""
               fill
               preload
+              quality={72}
               sizes="(min-width: 768px) 100vw, 500vw"
               className="object-cover object-[87.6%_50%] md:object-center"
             />
