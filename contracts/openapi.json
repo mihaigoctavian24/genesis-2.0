@@ -5627,6 +5627,598 @@
         ]
       }
     },
+    "/api/v1/offerings": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the offerings the caller may read by course code, in pages, filtered by semester, faculty, program, status and joint; answers 304 to a matching If-None-Match.",
+        "operationId": "listOfferings",
+        "parameters": [
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "faculty",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "program",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "joint",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfOfferingDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Offers one course of a program the caller manages in a semester, with the components, sections and series of the generation; a course already offered is 409.",
+        "operationId": "createOffering",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/offerings/{id}": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Reads one offering with its entity tag; an offering the caller may not read is 404.",
+        "operationId": "getOffering",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes the status or the delivery period of an offering of a faculty the caller manages; a new period derives the series again. Needs the offering's If-Match tag.",
+        "operationId": "patchOffering",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferingPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/offerings/generate": {
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Creates or completes the offerings of a semester from the curricula of the given programs and years of study; idempotent on the course and the semester, and on the Idempotency-Key.",
+        "operationId": "generateOfferings",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfferingGenerationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfferingGenerationResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/offerings/{id}/components": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the components of an offering with their sections and meeting series; answers 304 to a matching If-None-Match.",
+        "operationId": "listOfferingComponents",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ComponentDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -6087,6 +6679,93 @@
           }
         },
         "description": "A calendar exception: a holiday, a no-teaching day or a makeup day."
+      },
+      "ComponentDto": {
+        "required": [
+          "id",
+          "offeringId",
+          "activityType",
+          "totalSessions",
+          "sessionMinutes",
+          "audienceLevel",
+          "roomTypes",
+          "requiredFeatures",
+          "recurrencePolicy",
+          "customWeekMask",
+          "parity",
+          "needsPattern",
+          "sections"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "offeringId": {
+            "type": "string",
+            "description": "The offering.",
+            "format": "uuid"
+          },
+          "activityType": {
+            "type": "string",
+            "description": "One of `lecture`, `seminar`, `lab`, `project`."
+          },
+          "totalSessions": {
+            "type": "integer",
+            "description": "Sessions each section attends over the delivery period, 1 to 126.",
+            "format": "int32"
+          },
+          "sessionMinutes": {
+            "type": "integer",
+            "description": "Length of one session.",
+            "format": "int32"
+          },
+          "audienceLevel": {
+            "type": "string",
+            "description": "The level of the student-group tree the sections are made of: `year`, `series`, `group` or `subgroup`."
+          },
+          "roomTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The room types the sessions may use."
+          },
+          "requiredFeatures": {
+            "description": "The room features the sessions need, a JSON object keyed by the room-feature catalog.",
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "recurrencePolicy": {
+            "type": "string",
+            "description": "One of `derived`, `weekly`, `biweekly`, `custom`."
+          },
+          "customWeekMask": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The weeks of a custom policy as a bit set; null for the other policies.",
+            "format": "int64"
+          },
+          "parity": {
+            "type": "string",
+            "description": "The parity fixed for biweekly series: `odd`, `even` or `free`."
+          },
+          "needsPattern": {
+            "type": "boolean",
+            "description": "True when the pattern was derived and ambiguous, so a secretariat should confirm or choose the weeks."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SectionDto"
+            },
+            "description": "The sections of the component."
+          }
+        },
+        "description": "One activity of an offering (lecture, seminar, laboratory or project) with its sections and series."
       },
       "CourseCreate": {
         "required": [
@@ -7456,6 +8135,212 @@
         },
         "description": "Second-factor state of the caller."
       },
+      "OfferingCreate": {
+        "required": [
+          "courseId",
+          "semesterId"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "description": "The course, of a programme whose faculty the caller manages.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester.",
+            "format": "uuid"
+          },
+          "deliveryPeriodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The delivery period; absent means `FULL` for a standard programme and `M1` for a modular one.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /offerings`: offers one course in a semester with the same defaults as the generation."
+      },
+      "OfferingDto": {
+        "required": [
+          "id",
+          "courseId",
+          "courseCode",
+          "courseName",
+          "programId",
+          "semesterId",
+          "initiatingFacultyId",
+          "deliveryPeriodId",
+          "status",
+          "isJoint"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "courseId": {
+            "type": "string",
+            "description": "The course.",
+            "format": "uuid"
+          },
+          "courseCode": {
+            "type": "string",
+            "description": "Code of the course."
+          },
+          "courseName": {
+            "type": "string",
+            "description": "Name of the course."
+          },
+          "programId": {
+            "type": "string",
+            "description": "The programme whose curriculum holds the course.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester.",
+            "format": "uuid"
+          },
+          "initiatingFacultyId": {
+            "type": "string",
+            "description": "The faculty that owns the offering; its secretariat edits it.",
+            "format": "uuid"
+          },
+          "deliveryPeriodId": {
+            "type": "string",
+            "description": "The delivery period of the semester the offering is taught in.",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `draft`, `ready`, `cancelled`."
+          },
+          "isJoint": {
+            "type": "boolean",
+            "description": "True when some audience of the offering is taught jointly with another group or faculty."
+          }
+        },
+        "description": "A course offered in a semester: the course, the faculty that initiates the offering and the delivery period it is taught in."
+      },
+      "OfferingGenerationRequest": {
+        "required": [
+          "semesterId",
+          "programIds",
+          "studyYears"
+        ],
+        "type": "object",
+        "properties": {
+          "semesterId": {
+            "type": "string",
+            "description": "The semester to offer the courses in.",
+            "format": "uuid"
+          },
+          "programIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The programmes whose courses are offered, at most 50, all of faculties the caller manages."
+          },
+          "studyYears": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The years of study, 1 to 6, at most 6; only courses of the semester's number in these years are offered."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /offerings/generate`: creates or completes the offerings of a semester from the curricula."
+      },
+      "OfferingGenerationResultDto": {
+        "required": [
+          "created",
+          "completed",
+          "existing",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "description": "Offerings created.",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "integer",
+            "description": "Existing offerings that gained the components they were missing.",
+            "format": "int32"
+          },
+          "existing": {
+            "type": "integer",
+            "description": "Existing offerings that already had every component.",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingSkippedDto"
+            },
+            "description": "Courses that were not offered, with the reason."
+          }
+        },
+        "description": "What a generation did; a second run with the same input creates and completes nothing."
+      },
+      "OfferingPatch": {
+        "type": "object",
+        "properties": {
+          "deliveryPeriodId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new delivery period of the offering's semester, or null.",
+            "format": "uuid"
+          },
+          "status": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new status: `draft`, `ready` or `cancelled`, or null."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /offerings/{id}`; a null member is absent (F-15). A new delivery period derives the series of every\ncomponent again."
+      },
+      "OfferingSkippedDto": {
+        "required": [
+          "courseId",
+          "courseCode",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "description": "The course.",
+            "format": "uuid"
+          },
+          "courseCode": {
+            "type": "string",
+            "description": "Code of the course."
+          },
+          "reason": {
+            "type": "string",
+            "description": "One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more\nthan 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the\nprogramme has no student groups in that year of study)."
+          }
+        },
+        "description": "A course the generation did not offer, and why."
+      },
       "PageOfCourseDto": {
         "required": [
           "items",
@@ -7497,6 +8382,35 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/InvitationDto"
+            },
+            "description": "The items of this page, in the order of the list."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The opaque cursor of the next page, or null on the last page."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          }
+        },
+        "description": "A page of a cursor-paginated list (P09 §1)."
+      },
+      "PageOfOfferingDto": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OfferingDto"
             },
             "description": "The items of this page, in the order of the list."
           },
@@ -8278,6 +9192,54 @@
         "additionalProperties": false,
         "description": "Body of `PATCH /rooms/{id}`; a null member is absent (F-15). Deactivating a room, lowering its capacity or changing\nits type is refused while a published timetable still uses the room."
       },
+      "SectionDto": {
+        "required": [
+          "id",
+          "label",
+          "expectedSize",
+          "schedulingFacultyId",
+          "groupIds",
+          "series"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "description": "Label, unique within the component; the code of the group the section is made of."
+          },
+          "expectedSize": {
+            "type": "integer",
+            "description": "Expected number of students.",
+            "format": "int32"
+          },
+          "schedulingFacultyId": {
+            "type": "string",
+            "description": "The faculty that schedules the section.",
+            "format": "uuid"
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The student groups the section is made of."
+          },
+          "series": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeriesDto"
+            },
+            "description": "The meeting series of the section, by ordinal."
+          }
+        },
+        "description": "A section of a component: the group of students that attends the sessions together, and its series."
+      },
       "SemesterCreate": {
         "required": [
           "academicYearId",
@@ -8432,6 +9394,60 @@
         },
         "additionalProperties": false,
         "description": "Body of `PATCH /semesters/{id}`; a null member is absent and leaves the value unchanged (F-15)."
+      },
+      "SeriesDto": {
+        "required": [
+          "id",
+          "ordinal",
+          "pattern",
+          "parity",
+          "weekMask",
+          "weeks",
+          "durationMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "ordinal": {
+            "type": "integer",
+            "description": "Position of the series in its section, from 1; it identifies the series across regenerations.",
+            "format": "int32"
+          },
+          "pattern": {
+            "type": "string",
+            "description": "One of `weekly`, `biweekly`, `custom`."
+          },
+          "parity": {
+            "type": "string",
+            "description": "For a biweekly series `odd` or `even` when fixed, else `free`."
+          },
+          "weekMask": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The weeks of a custom series as a bit set (bit w-1 is week w); null for a weekly or biweekly series, which follow the delivery period.",
+            "format": "int64"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The same weeks as numbers; empty when there is no mask."
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "Length of one session.",
+            "format": "int32"
+          }
+        },
+        "description": "One meeting series of a section: a recurring session pattern the timetable engine places as one unit."
       },
       "TeachingWeekDto": {
         "required": [

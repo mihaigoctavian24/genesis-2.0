@@ -44,4 +44,7 @@ public static class Policies
 
     /// <summary>Reading courses: administrator, general secretariat, faculty secretariat or dean office (faculty scope applied in the service).</summary>
     public const string CoursesRead = "courses.read";
+
+    /// <summary>Reading offerings, their components and series: administrator, general secretariat, faculty secretariat or dean office (faculty scope applied in the service).</summary>
+    public const string OfferingsRead = "offerings.read";
 }

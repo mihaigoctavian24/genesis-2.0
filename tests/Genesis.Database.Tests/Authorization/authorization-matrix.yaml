@@ -561,6 +561,48 @@ endpoints:
     writes: [course, audit_event]
     outcomes: *facultyOwn
 
+  - id: listOfferings
+    request: { route: "GET /api/v1/offerings" }
+    outcomes: *coursesRead
+
+  - id: getOffering
+    request: { route: "GET /api/v1/offerings/{rel.offering}" }
+    outcomes: &offeringsRead
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: { own: allow, other_faculty: hidden }
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: listOfferingComponents
+    request: { route: "GET /api/v1/offerings/{rel.offering}/components" }
+    outcomes: *offeringsRead
+
+  - id: createOffering
+    request:
+      route: "POST /api/v1/offerings"
+      body: "{body.offering}"
+    writes: [course_offering, offering_component, component_section, section_group, meeting_series, offering_audience, audit_event]
+    success: 201
+    outcomes: *facultyOwn
+
+  - id: patchOffering
+    request:
+      route: "PATCH /api/v1/offerings/{rel.offering}"
+      body: "{body.offeringPatch}"
+      headers: { If-Match: "*" }
+    writes: [course_offering, meeting_series, audit_event]
+    outcomes: *facultyOwn
+
+  - id: generateOfferings
+    request:
+      route: "POST /api/v1/offerings/generate"
+      body: "{body.offeringGenerate}"
+    writes: [course_offering, offering_component, component_section, section_group, meeting_series, offering_audience, idempotency_request, audit_event]
+    outcomes: *facultyOwn
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

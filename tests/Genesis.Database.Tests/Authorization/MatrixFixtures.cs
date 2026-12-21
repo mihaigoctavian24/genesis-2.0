@@ -200,6 +200,10 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.program" => await NewProgramAsync(RelatedFaculty(context)),
             "rel.newGroup" => await NewGroupAsync(Guid.Parse(await ValueAsync("rel.program", context))),
             "rel.course" => await NewCourseAsync(Guid.Parse(await ValueAsync("rel.program", context))),
+            "rel.offering" => await NewOfferingAsync(RelatedFaculty(context)),
+            "body.offering" => await OfferingBodyAsync(RelatedFaculty(context)),
+            "body.offeringPatch" => """{"status":"ready"}""",
+            "body.offeringGenerate" => $$"""{"semesterId":"{{Scenario.OpenSemester}}","programIds":["{{await ValueAsync("rel.program", context)}}"],"studyYears":[1]}""",
             "body.faculty" => $$"""{"shortCode":"M{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","name":"Matrix faculty","color":"#336699"}""",
             "body.facultyPatch" => """{"name":"Matrix faculty renamed"}""",
             "body.department" => $$"""{"code":"M{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","name":"Matrix department"}""",
@@ -298,6 +302,30 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             program,
             "C" + id.ToString("N")[^10..].ToUpperInvariant());
         return id.ToString();
+    }
+
+    private async Task<string> NewOfferingAsync(Guid faculty)
+    {
+        var course = Guid.Parse(await NewCourseAsync(Guid.Parse(await NewProgramAsync(faculty))));
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.course_offering (id, course_id, semester_id, initiating_faculty_id, delivery_period_id) VALUES ($1, $2, $3, $4, $5)",
+            id,
+            course,
+            Scenario.OpenSemester,
+            faculty,
+            Scenario.DeliveryM1);
+        return id.ToString();
+    }
+
+    // A course with a year node to teach it to, so the offering can be created; the period is named because the scenario's semester only has M1.
+    private async Task<string> OfferingBodyAsync(Guid faculty)
+    {
+        var program = await NewProgramAsync(faculty);
+        await NewGroupAsync(Guid.Parse(program));
+        var course = await NewCourseAsync(Guid.Parse(program));
+        return $$"""{"courseId":"{{course}}","semesterId":"{{Scenario.OpenSemester}}","deliveryPeriodId":"{{Scenario.DeliveryM1}}"}""";
     }
 
     private static string CourseBody(string program) =>

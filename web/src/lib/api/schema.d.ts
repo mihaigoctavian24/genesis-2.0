@@ -707,6 +707,76 @@ export interface paths {
         patch: operations["patchCourse"];
         trace?: never;
     };
+    "/api/v1/offerings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the offerings the caller may read by course code, in pages, filtered by semester, faculty, program, status and joint; answers 304 to a matching If-None-Match. */
+        get: operations["listOfferings"];
+        put?: never;
+        /** Offers one course of a program the caller manages in a semester, with the components, sections and series of the generation; a course already offered is 409. */
+        post: operations["createOffering"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offerings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads one offering with its entity tag; an offering the caller may not read is 404. */
+        get: operations["getOffering"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the status or the delivery period of an offering of a faculty the caller manages; a new period derives the series again. Needs the offering's If-Match tag. */
+        patch: operations["patchOffering"];
+        trace?: never;
+    };
+    "/api/v1/offerings/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates or completes the offerings of a semester from the curricula of the given programs and years of study; idempotent on the course and the semester, and on the Idempotency-Key. */
+        post: operations["generateOfferings"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offerings/{id}/components": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the components of an offering with their sections and meeting series; answers 304 to a matching If-None-Match. */
+        get: operations["listOfferingComponents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -847,6 +917,50 @@ export interface components {
             facultyId: null | string;
             /** @description Free note, or null. */
             note: null | string;
+        };
+        /** @description One activity of an offering (lecture, seminar, laboratory or project) with its sections and series. */
+        ComponentDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The offering.
+             */
+            offeringId: string;
+            /** @description One of `lecture`, `seminar`, `lab`, `project`. */
+            activityType: string;
+            /**
+             * Format: int32
+             * @description Sessions each section attends over the delivery period, 1 to 126.
+             */
+            totalSessions: number;
+            /**
+             * Format: int32
+             * @description Length of one session.
+             */
+            sessionMinutes: number;
+            /** @description The level of the student-group tree the sections are made of: `year`, `series`, `group` or `subgroup`. */
+            audienceLevel: string;
+            /** @description The room types the sessions may use. */
+            roomTypes: string[];
+            /** @description The room features the sessions need, a JSON object keyed by the room-feature catalog. */
+            requiredFeatures: components["schemas"]["JsonElement"];
+            /** @description One of `derived`, `weekly`, `biweekly`, `custom`. */
+            recurrencePolicy: string;
+            /**
+             * Format: int64
+             * @description The weeks of a custom policy as a bit set; null for the other policies.
+             */
+            customWeekMask: null | number;
+            /** @description The parity fixed for biweekly series: `odd`, `even` or `free`. */
+            parity: string;
+            /** @description True when the pattern was derived and ambiguous, so a secretariat should confirm or choose the weeks. */
+            needsPattern: boolean;
+            /** @description The sections of the component. */
+            sections: components["schemas"]["SectionDto"][];
         };
         /** @description Body of `POST /courses`. */
         CourseCreate: {
@@ -1480,6 +1594,126 @@ export interface components {
             /** @description Assurance level of the current session: `aal1` or `aal2`. */
             aal: string;
         };
+        /** @description Body of `POST /offerings`: offers one course in a semester with the same defaults as the generation. */
+        OfferingCreate: {
+            /**
+             * Format: uuid
+             * @description The course, of a programme whose faculty the caller manages.
+             */
+            courseId: string;
+            /**
+             * Format: uuid
+             * @description The semester.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The delivery period; absent means `FULL` for a standard programme and `M1` for a modular one.
+             */
+            deliveryPeriodId?: null | string;
+        };
+        /** @description A course offered in a semester: the course, the faculty that initiates the offering and the delivery period it is taught in. */
+        OfferingDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            courseId: string;
+            /** @description Code of the course. */
+            courseCode: string;
+            /** @description Name of the course. */
+            courseName: string;
+            /**
+             * Format: uuid
+             * @description The programme whose curriculum holds the course.
+             */
+            programId: string;
+            /**
+             * Format: uuid
+             * @description The semester.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The faculty that owns the offering; its secretariat edits it.
+             */
+            initiatingFacultyId: string;
+            /**
+             * Format: uuid
+             * @description The delivery period of the semester the offering is taught in.
+             */
+            deliveryPeriodId: string;
+            /** @description One of `draft`, `ready`, `cancelled`. */
+            status: string;
+            /** @description True when some audience of the offering is taught jointly with another group or faculty. */
+            isJoint: boolean;
+        };
+        /** @description Body of `POST /offerings/generate`: creates or completes the offerings of a semester from the curricula. */
+        OfferingGenerationRequest: {
+            /**
+             * Format: uuid
+             * @description The semester to offer the courses in.
+             */
+            semesterId: string;
+            /** @description The programmes whose courses are offered, at most 50, all of faculties the caller manages. */
+            programIds: string[];
+            /** @description The years of study, 1 to 6, at most 6; only courses of the semester's number in these years are offered. */
+            studyYears: number[];
+        };
+        /** @description What a generation did; a second run with the same input creates and completes nothing. */
+        OfferingGenerationResultDto: {
+            /**
+             * Format: int32
+             * @description Offerings created.
+             */
+            created: number;
+            /**
+             * Format: int32
+             * @description Existing offerings that gained the components they were missing.
+             */
+            completed: number;
+            /**
+             * Format: int32
+             * @description Existing offerings that already had every component.
+             */
+            existing: number;
+            /** @description Courses that were not offered, with the reason. */
+            skipped: components["schemas"]["OfferingSkippedDto"][];
+        };
+        /**
+         * @description Body of `PATCH /offerings/{id}`; a null member is absent (F-15). A new delivery period derives the series of every
+         *     component again.
+         */
+        OfferingPatch: {
+            /**
+             * Format: uuid
+             * @description The new delivery period of the offering's semester, or null.
+             */
+            deliveryPeriodId?: null | string;
+            /** @description The new status: `draft`, `ready` or `cancelled`, or null. */
+            status?: null | string;
+        };
+        /** @description A course the generation did not offer, and why. */
+        OfferingSkippedDto: {
+            /**
+             * Format: uuid
+             * @description The course.
+             */
+            courseId: string;
+            /** @description Code of the course. */
+            courseCode: string;
+            /**
+             * @description One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more
+             *     than 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the
+             *     programme has no student groups in that year of study).
+             */
+            reason: string;
+        };
         /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfCourseDto: {
             /** @description The items of this page, in the order of the list. */
@@ -1493,6 +1727,15 @@ export interface components {
         PageOfInvitationDto: {
             /** @description The items of this page, in the order of the list. */
             items: components["schemas"]["InvitationDto"][];
+            /** @description The opaque cursor of the next page, or null on the last page. */
+            nextCursor: null | string;
+            /** @description True when another page follows. */
+            hasMore: boolean;
+        };
+        /** @description A page of a cursor-paginated list (P09 §1). */
+        PageOfOfferingDto: {
+            /** @description The items of this page, in the order of the list. */
+            items: components["schemas"]["OfferingDto"][];
             /** @description The opaque cursor of the next page, or null on the last page. */
             nextCursor: null | string;
             /** @description True when another page follows. */
@@ -1870,6 +2113,30 @@ export interface components {
             /** @description Whether the room is used only for events. */
             eventsOnly?: null | boolean;
         };
+        /** @description A section of a component: the group of students that attends the sessions together, and its series. */
+        SectionDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description Label, unique within the component; the code of the group the section is made of. */
+            label: string;
+            /**
+             * Format: int32
+             * @description Expected number of students.
+             */
+            expectedSize: number;
+            /**
+             * Format: uuid
+             * @description The faculty that schedules the section.
+             */
+            schedulingFacultyId: string;
+            /** @description The student groups the section is made of. */
+            groupIds: string[];
+            /** @description The meeting series of the section, by ordinal. */
+            series: components["schemas"]["SeriesDto"][];
+        };
         /**
          * @description Body of `POST /semesters`. There is no copy member: copying exists only as `copyFrom` on
          *     `POST /academic-years` (D-17). The status is always `setup` on creation.
@@ -1967,6 +2234,35 @@ export interface components {
              * @description New last day, or null.
              */
             endDate?: null | string;
+        };
+        /** @description One meeting series of a section: a recurring session pattern the timetable engine places as one unit. */
+        SeriesDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description Position of the series in its section, from 1; it identifies the series across regenerations.
+             */
+            ordinal: number;
+            /** @description One of `weekly`, `biweekly`, `custom`. */
+            pattern: string;
+            /** @description For a biweekly series `odd` or `even` when fixed, else `free`. */
+            parity: string;
+            /**
+             * Format: int64
+             * @description The weeks of a custom series as a bit set (bit w-1 is week w); null for a weekly or biweekly series, which follow the delivery period.
+             */
+            weekMask: null | number;
+            /** @description The same weeks as numbers; empty when there is no mask. */
+            weeks: number[];
+            /**
+             * Format: int32
+             * @description Length of one session.
+             */
+            durationMinutes: number;
         };
         /** @description A teaching week of a semester. */
         TeachingWeekDto: {
@@ -6326,6 +6622,439 @@ export interface operations {
             };
             /** @description Precondition Required */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listOfferings: {
+        parameters: {
+            query?: {
+                semester?: string;
+                faculty?: string;
+                program?: string;
+                status?: string;
+                joint?: boolean;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfOfferingDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createOffering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferingCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getOffering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchOffering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferingPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    generateOfferings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferingGenerationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferingGenerationResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listOfferingComponents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComponentDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
