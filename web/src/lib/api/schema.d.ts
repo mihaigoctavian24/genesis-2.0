@@ -236,7 +236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators. */
+        /** Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators; answers 304 to a matching If-None-Match. */
         get: operations["listAcademicYears"];
         put?: never;
         /** Creates an academic year, optionally with its semesters. */
@@ -254,7 +254,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the semesters the caller may see, optionally of one academic year or status. */
+        /** Lists the semesters the caller may see, optionally of one academic year or status; answers 304 to a matching If-None-Match. */
         get: operations["listSemesters"];
         put?: never;
         /** Creates a semester with its proposed teaching weeks and default periods. */
@@ -290,7 +290,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the teaching weeks of a semester with their parity. */
+        /** Lists the teaching weeks of a semester with their parity; answers 304 to a matching If-None-Match. */
         get: operations["listTeachingWeeks"];
         /** Replaces the Mondays of the teaching weeks (1 to 63); needs If-Match and is refused once a timetable is published. */
         put: operations["replaceTeachingWeeks"];
@@ -308,7 +308,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the delivery periods of a semester with their week masks and weeks. */
+        /** Lists the delivery periods of a semester with their week masks and weeks; answers 304 to a matching If-None-Match. */
         get: operations["listDeliveryPeriods"];
         /** Replaces the delivery periods other than FULL from their weeks; needs If-Match and is refused once a timetable is published. */
         put: operations["replaceDeliveryPeriods"];
@@ -326,7 +326,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the holidays, no-teaching days and make-up days of a semester, optionally those of one faculty and of the whole university. */
+        /** Lists the holidays, no-teaching days and make-up days of a semester, optionally those of one faculty and of the whole university; answers 304 to a matching If-None-Match. */
         get: operations["listCalendarExceptions"];
         put?: never;
         /** Adds a holiday, no-teaching day or make-up day for the university or one faculty; allowed after publication. */
@@ -361,7 +361,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the dates of the planning phases 0 to 5 of a semester; empty until the general secretariat sets them. */
+        /** Lists the dates of the planning phases 0 to 5 of a semester; empty until the general secretariat sets them; answers 304 to a matching If-None-Match. */
         get: operations["listPlanningPhases"];
         /** Sets the six planning phases in chronological order; needs If-Match and stays allowed after publication. */
         put: operations["replacePlanningPhases"];
@@ -379,7 +379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the time grids: tick, daily windows and allowed start times. */
+        /** Lists the time grids: tick, daily windows and allowed start times; answers 304 to a matching If-None-Match. */
         get: operations["listTimeGrids"];
         put?: never;
         /** Creates a time grid; the definition is validated by the scheduling domain. */
@@ -397,7 +397,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns one time grid with the entity tag its update needs. */
+        /** Returns one time grid with the entity tag its update needs; answers 304 to a matching If-None-Match. */
         get: operations["getTimeGrid"];
         put?: never;
         post?: never;
@@ -2183,6 +2183,13 @@ export interface operations {
                     "application/json": components["schemas"]["AcademicYearDto"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -2283,6 +2290,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SemesterDto"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -2531,6 +2545,13 @@ export interface operations {
                     "application/json": components["schemas"]["TeachingWeekDto"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -2668,6 +2689,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["DeliveryPeriodDto"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -2808,6 +2836,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CalendarExceptionDto"][];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {
@@ -2986,6 +3021,13 @@ export interface operations {
                     "application/json": components["schemas"]["PlanningPhaseDto"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -3122,6 +3164,13 @@ export interface operations {
                     "application/json": components["schemas"]["TimeGridDto"][];
                 };
             };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Unauthorized */
             401: {
                 headers: {
@@ -3221,6 +3270,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TimeGridDto"];
                 };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Unauthorized */
             401: {

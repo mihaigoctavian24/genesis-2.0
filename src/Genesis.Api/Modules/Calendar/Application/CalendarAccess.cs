@@ -40,6 +40,20 @@ internal sealed class CalendarAccess(ICallerContext caller)
             : CalendarResult<Semester>.Success(semester);
     }
 
+    /// <summary>
+    /// The cached rows of the semester, or 404 when it does not exist or is a <c>setup</c> semester the caller may not see. The
+    /// rows are the same for every caller; this check runs after the read, so the cache never depends on who asked.
+    /// </summary>
+    public async Task<CalendarResult<SemesterRows>> VisibleRowsAsync(CalendarRowsCache rows, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+
+        var found = await rows.SemesterAsync(id, ct);
+        return found is null || (found.Semester.Status == SemesterStatus.Setup && !await CanSeeSetupAsync(ct))
+            ? CalendarResult<SemesterRows>.Failed(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "The semester does not exist.")
+            : CalendarResult<SemesterRows>.Success(found);
+    }
+
     private static CalendarResult<Semester> NotFound() =>
         CalendarResult<Semester>.Failed(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "The semester does not exist.");
 }

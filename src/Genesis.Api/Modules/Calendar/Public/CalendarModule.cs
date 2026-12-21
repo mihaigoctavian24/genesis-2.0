@@ -17,6 +17,7 @@ public static class CalendarModule
         services.TryAddScoped<SemesterQueries>();
         services.TryAddScoped<SemesterService>();
         services.TryAddScoped<CalendarReadScope>();
+        services.TryAddScoped<CalendarRowsCache>();
         services.TryAddScoped<ISemesterService, SemesterLookup>();
         services.TryAddScoped<AcademicYearService>();
         services.TryAddScoped<IInstitutionTimeZone, InstitutionTimeZone>();

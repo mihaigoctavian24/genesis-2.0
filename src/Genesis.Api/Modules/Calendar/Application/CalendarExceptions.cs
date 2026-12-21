@@ -1,5 +1,7 @@
 using System.Globalization;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
+using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Calendar.Domain;
@@ -10,37 +12,37 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Calendar.Application;
 
+/// <summary>The calendar exceptions of a semester with the entity tag of the collection.</summary>
+/// <param name="Exceptions">The exceptions by day.</param>
+/// <param name="ETag">The collection entity tag over the semester, the faculty filter and (exception id, row version).</param>
+internal sealed record ExceptionsView(IReadOnlyList<CalendarExceptionDto> Exceptions, string ETag);
+
 /// <summary>
 /// Holidays, no-teaching days and make-up days of a semester, for the whole university or for one faculty. Not structural:
 /// they stay allowed after publication, but every write is still serialised by the semester lock.
 /// </summary>
-internal sealed class CalendarExceptions(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
+internal sealed class CalendarExceptions(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access, ReferenceDataCache cache, CalendarRowsCache rows)
 {
     private const int MaxNoteLength = 500;
 
     private static readonly string[] Kinds = [CalendarException.Holiday, CalendarException.NoTeaching, CalendarException.MakeupDay];
 
-    /// <summary>The exceptions of a semester by day; with <paramref name="facultyId"/> only the university-wide ones and that faculty's.</summary>
-    public async Task<CalendarResult<IReadOnlyList<CalendarExceptionDto>>> ListAsync(Guid semesterId, Guid? facultyId, CancellationToken ct)
+    /// <summary>The exceptions of a semester by day, with the collection entity tag; with <paramref name="facultyId"/> only the university-wide ones and that faculty's.</summary>
+    public async Task<CalendarResult<ExceptionsView>> ListAsync(Guid semesterId, Guid? facultyId, CancellationToken ct)
     {
-        var context = await caller.GetRlsContextAsync(ct);
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<CalendarDbContext>();
-
-        var loaded = await access.LoadVisibleSemesterAsync(db, semesterId, forWrite: false, ct);
-        if (!loaded.IsSuccess)
+        var visible = await access.VisibleRowsAsync(rows, semesterId, ct);
+        if (!visible.IsSuccess)
         {
-            return loaded.FailureAs<IReadOnlyList<CalendarExceptionDto>>();
+            return visible.FailureAs<ExceptionsView>();
         }
 
-        var query = db.CalendarExceptions.AsNoTracking().Where(e => e.SemesterId == semesterId);
-        if (facultyId is { } faculty)
-        {
-            query = query.Where(e => e.FacultyId == null || e.FacultyId == faculty);
-        }
-
-        var rows = await query.OrderBy(e => e.Day).ThenBy(e => e.FacultyId).ToListAsync(ct);
-        return CalendarResult<IReadOnlyList<CalendarExceptionDto>>.Success([.. rows.Select(ToDto)]);
+        var selected = visible.Value.Exceptions
+            .Where(e => facultyId is not { } faculty || e.Exception.FacultyId is null || e.Exception.FacultyId == faculty)
+            .ToList();
+        var scope = string.Create(CultureInfo.InvariantCulture, $"{semesterId:N}:exceptions:{facultyId?.ToString("N") ?? "all"}");
+        return CalendarResult<ExceptionsView>.Success(new ExceptionsView(
+            [.. selected.Select(e => e.Exception)],
+            ConcurrencyHeaders.ForCollection(scope, selected.Select(e => (e.Exception.Id.ToString("N"), e.Version)))));
     }
 
     /// <summary>Adds an exception on a day that falls in a teaching week; a second one for the same day and scope is 409.</summary>
@@ -84,6 +86,7 @@ internal sealed class CalendarExceptions(IUnitOfWork unitOfWork, ICallerContext 
             var exception = new CalendarException(semesterId, create.Day, create.Kind, create.FacultyId, note) { CreatedBy = context.UserId };
             db.CalendarExceptions.Add(exception);
             await db.SaveChangesAsync(ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(semesterId));
             await scope.CommitAsync(ct);
             return CalendarResult<CalendarExceptionDto>.Success(ToDto(exception));
         }
@@ -122,6 +125,7 @@ internal sealed class CalendarExceptions(IUnitOfWork unitOfWork, ICallerContext 
 
             db.CalendarExceptions.Remove(exception);
             await db.SaveChangesAsync(ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(semesterId));
             await scope.CommitAsync(ct);
             return CalendarResult<bool>.Success(true);
         }

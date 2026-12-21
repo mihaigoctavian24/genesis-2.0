@@ -17,26 +17,24 @@ internal static class TimeGridEndpoints
     {
         v1.MapGet(
                 "/time-grids",
-                async ([FromServices] TimeGrids grids, CancellationToken ct) =>
-                    (await grids.ListAsync(ct)).ToHttpResult(list => TypedResults.Ok(list)))
+                async (HttpRequest request, HttpResponse response, [FromServices] TimeGrids grids, CancellationToken ct) =>
+                    (await grids.ListAsync(ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Grids)))
             .WithName("listTimeGrids")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the time grids: tick, daily windows and allowed start times.")
+            .WithSummary("Lists the time grids: tick, daily windows and allowed start times; answers 304 to a matching If-None-Match.")
             .Produces<TimeGridDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json");
 
         v1.MapGet(
                 "/time-grids/{id:guid}",
-                async (Guid id, HttpResponse response, [FromServices] TimeGrids grids, CancellationToken ct) =>
-                    (await grids.GetAsync(id, ct)).ToHttpResult(view =>
-                    {
-                        ConcurrencyHeaders.SetETag(response, view.ETag);
-                        return TypedResults.Ok(view.Grid);
-                    }))
+                async (Guid id, HttpRequest request, HttpResponse response, [FromServices] TimeGrids grids, CancellationToken ct) =>
+                    (await grids.GetAsync(id, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Grid)))
             .WithName("getTimeGrid")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Returns one time grid with the entity tag its update needs.")
+            .WithSummary("Returns one time grid with the entity tag its update needs; answers 304 to a matching If-None-Match.")
             .Produces<TimeGridDto>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 

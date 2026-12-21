@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Calendar.Domain;
 using Genesis.Api.Modules.Calendar.Persistence;
@@ -10,7 +11,7 @@ namespace Genesis.Api.Modules.Calendar.Application;
 /// hosted service runs it here, a scheduled job calls it. "Today" is the date in the institution's time zone, so the
 /// switch happens at local midnight whatever the daylight-saving offset is.
 /// </summary>
-internal sealed partial class SemesterLifecycle(IUnitOfWork unitOfWork, IInstitutionTimeZone institutionTimeZone, ILogger<SemesterLifecycle> logger)
+internal sealed partial class SemesterLifecycle(IUnitOfWork unitOfWork, IInstitutionTimeZone institutionTimeZone, ReferenceDataCache cache, ILogger<SemesterLifecycle> logger)
 {
     /// <summary>
     /// Moves every <c>planning</c> semester whose start date has come to <c>teaching</c>; running it again changes nothing.
@@ -77,6 +78,7 @@ internal sealed partial class SemesterLifecycle(IUnitOfWork unitOfWork, IInstitu
 
         semester.Status = SemesterStatus.Teaching;
         await db.SaveChangesAsync(ct);
+        cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(semesterId), ReferenceTags.CalendarYears);
         await scope.CommitAsync(ct);
         return true;
     }

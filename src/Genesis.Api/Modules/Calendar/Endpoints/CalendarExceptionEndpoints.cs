@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Modules.Calendar.Application;
 using Genesis.Contracts.Calendar;
 using Genesis.Contracts.Errors;
@@ -13,12 +14,13 @@ internal static class CalendarExceptionEndpoints
     {
         v1.MapGet(
                 "/semesters/{id:guid}/exceptions",
-                async (Guid id, [FromQuery] Guid? faculty, [FromServices] CalendarExceptions exceptions, CancellationToken ct) =>
-                    (await exceptions.ListAsync(id, faculty, ct)).ToHttpResult(list => TypedResults.Ok(list)))
+                async (Guid id, [FromQuery] Guid? faculty, HttpRequest request, HttpResponse response, [FromServices] CalendarExceptions exceptions, CancellationToken ct) =>
+                    (await exceptions.ListAsync(id, faculty, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Exceptions)))
             .WithName("listCalendarExceptions")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the holidays, no-teaching days and make-up days of a semester, optionally those of one faculty and of the whole university.")
+            .WithSummary("Lists the holidays, no-teaching days and make-up days of a semester, optionally those of one faculty and of the whole university; answers 304 to a matching If-None-Match.")
             .Produces<CalendarExceptionDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 

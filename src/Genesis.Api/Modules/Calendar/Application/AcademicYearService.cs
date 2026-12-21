@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
+using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Calendar.Domain;
@@ -11,8 +13,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Calendar.Application;
 
+/// <summary>The academic years the caller may see with the entity tag of the collection.</summary>
+/// <param name="Years">The years, newest first.</param>
+/// <param name="ETag">The collection entity tag over the visibility class and the years.</param>
+internal sealed record AcademicYearsView(IReadOnlyList<AcademicYearDto> Years, string ETag);
+
 /// <summary>Academic years: listing and creation with their semesters in one transaction (UC-SG-01, D-17).</summary>
-internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
+internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access, ReferenceDataCache cache, CalendarRowsCache rows)
 {
     /// <summary>Longest label or name accepted from a request.</summary>
     public const int MaxTextLength = 100;
@@ -21,20 +28,17 @@ internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICalle
     /// The academic years, newest first. A year whose semesters are all still in setup exists only for the callers who may
     /// see setup semesters, so it is omitted for everyone else.
     /// </summary>
-    public async Task<CalendarResult<IReadOnlyList<AcademicYearDto>>> ListAsync(CancellationToken ct)
+    public async Task<CalendarResult<AcademicYearsView>> ListAsync(CancellationToken ct)
     {
-        var context = await caller.GetRlsContextAsync(ct);
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<CalendarDbContext>();
+        var canSeeSetup = await access.CanSeeSetupAsync(ct);
+        var selected = (await rows.YearsAsync(ct)).Where(row => canSeeSetup || row.HasOpenSemester).ToList();
 
-        var query = db.AcademicYears.AsNoTracking();
-        if (!await access.CanSeeSetupAsync(ct))
-        {
-            query = query.Where(y => db.Semesters.Any(s => s.AcademicYearId == y.Id && s.Status != SemesterStatus.Setup));
-        }
-
-        var years = await query.OrderByDescending(y => y.StartDate).ThenBy(y => y.Label).ToListAsync(ct);
-        return CalendarResult<IReadOnlyList<AcademicYearDto>>.Success([.. years.Select(ToDto)]);
+        // The two visibility classes see different sets, so the class is part of the tag's scope.
+        return CalendarResult<AcademicYearsView>.Success(new AcademicYearsView(
+            [.. selected.Select(row => row.Year)],
+            ConcurrencyHeaders.ForCollection(
+                canSeeSetup ? "academic-years:setup" : "academic-years:open",
+                selected.Select(row => ($"{row.Year.Id:N}:{row.Year.Label}:{row.Year.StartDate:O}:{row.Year.EndDate:O}", 0u)))));
     }
 
     /// <summary>
@@ -152,6 +156,7 @@ internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICalle
             }
 
             await db.SaveChangesAsync(ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.CalendarYears);
             await scope.CommitAsync(ct);
             return CalendarResult<AcademicYearDto>.Success(ToDto(year));
         }
@@ -176,7 +181,7 @@ internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICalle
         return LabelPattern().IsMatch(normalized) ? normalized : null;
     }
 
-    private static AcademicYearDto ToDto(AcademicYear year) => new(year.Id, year.Label, year.StartDate, year.EndDate);
+    internal static AcademicYearDto ToDto(AcademicYear year) => new(year.Id, year.Label, year.StartDate, year.EndDate);
 
     private static CalendarResult<AcademicYearDto> Invalid(Dictionary<string, string[]> errors) =>
         CalendarResult<AcademicYearDto>.Failed(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ValidationFailed, "The academic year is not valid.", errors);

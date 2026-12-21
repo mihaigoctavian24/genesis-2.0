@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Calendar.Persistence;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Genesis.Api.Modules.Calendar.Application;
 
 /// <summary>Creates semesters (<c>POST /semesters</c>).</summary>
-internal sealed class SemesterService(IUnitOfWork unitOfWork, ICallerContext caller)
+internal sealed class SemesterService(IUnitOfWork unitOfWork, ICallerContext caller, ReferenceDataCache cache)
 {
     /// <summary>
     /// Creates the semester in <c>setup</c> with its proposed teaching weeks, the no-teaching days of the partial vacation
@@ -50,6 +51,7 @@ internal sealed class SemesterService(IUnitOfWork unitOfWork, ICallerContext cal
             await db.SaveChangesAsync(ct);
             var weekCount = SemesterSetup.AddChildren(db, semester, plan, context.UserId);
             await db.SaveChangesAsync(ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(semester.Id), ReferenceTags.CalendarYears);
             await scope.CommitAsync(ct);
             return CalendarResult<SemesterDto>.Success(SemesterQueries.ToDto(semester, weekCount));
         }

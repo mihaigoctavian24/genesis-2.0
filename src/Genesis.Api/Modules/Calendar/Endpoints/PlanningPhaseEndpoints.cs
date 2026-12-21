@@ -14,16 +14,13 @@ internal static class PlanningPhaseEndpoints
     {
         v1.MapGet(
                 "/semesters/{id:guid}/phases",
-                async (Guid id, HttpResponse response, [FromServices] PlanningPhases phases, CancellationToken ct) =>
-                    (await phases.ListAsync(id, ct)).ToHttpResult(view =>
-                    {
-                        ConcurrencyHeaders.SetETag(response, view.ETag);
-                        return TypedResults.Ok(view.Phases);
-                    }))
+                async (Guid id, HttpRequest request, HttpResponse response, [FromServices] PlanningPhases phases, CancellationToken ct) =>
+                    (await phases.ListAsync(id, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Phases)))
             .WithName("listPlanningPhases")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the dates of the planning phases 0 to 5 of a semester; empty until the general secretariat sets them.")
+            .WithSummary("Lists the dates of the planning phases 0 to 5 of a semester; empty until the general secretariat sets them; answers 304 to a matching If-None-Match.")
             .Produces<PlanningPhaseDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 

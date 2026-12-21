@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Modules.Calendar.Application;
 using Genesis.Contracts.Calendar;
 using Genesis.Contracts.Errors;
@@ -11,12 +12,13 @@ internal static class AcademicYearEndpoints
 {
     public static RouteGroupBuilder MapAcademicYearEndpoints(this RouteGroupBuilder v1)
     {
-        v1.MapGet("/academic-years", async ([FromServices] AcademicYearService years, CancellationToken ct) =>
-                (await years.ListAsync(ct)).ToHttpResult(list => TypedResults.Ok(list)))
+        v1.MapGet("/academic-years", async (HttpRequest request, HttpResponse response, [FromServices] AcademicYearService years, CancellationToken ct) =>
+                (await years.ListAsync(ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Years)))
             .WithName("listAcademicYears")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators.")
+            .WithSummary("Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators; answers 304 to a matching If-None-Match.")
             .Produces<AcademicYearDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json");
 
         v1.MapPost("/academic-years", async ([FromBody] AcademicYearCreate request, [FromServices] AcademicYearService years, CancellationToken ct) =>

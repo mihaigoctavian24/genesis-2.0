@@ -14,16 +14,13 @@ internal static class DeliveryPeriodEndpoints
     {
         v1.MapGet(
                 "/semesters/{id:guid}/delivery-periods",
-                async (Guid id, HttpResponse response, [FromServices] DeliveryPeriodsUpdate periods, CancellationToken ct) =>
-                    (await periods.ListAsync(id, ct)).ToHttpResult(view =>
-                    {
-                        ConcurrencyHeaders.SetETag(response, view.ETag);
-                        return TypedResults.Ok(view.Periods);
-                    }))
+                async (Guid id, HttpRequest request, HttpResponse response, [FromServices] DeliveryPeriodsUpdate periods, CancellationToken ct) =>
+                    (await periods.ListAsync(id, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Periods)))
             .WithName("listDeliveryPeriods")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the delivery periods of a semester with their week masks and weeks.")
+            .WithSummary("Lists the delivery periods of a semester with their week masks and weeks; answers 304 to a matching If-None-Match.")
             .Produces<DeliveryPeriodDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 

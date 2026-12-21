@@ -1,5 +1,6 @@
 using System.Globalization;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -21,7 +22,7 @@ internal sealed record WeeksView(IReadOnlyList<TeachingWeekDto> Weeks, string ET
 /// <c>PUT /semesters/{id}/weeks</c>: replaces the Mondays of a semester, and makes the delivery periods that were never edited
 /// follow the new week count. A structural write: it is refused once any faculty has published.
 /// </summary>
-internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
+internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access, ReferenceDataCache cache)
 {
     /// <summary>
     /// Replaces the weeks under the semester lock. Order of refusals: lock wait (409 busy), published timetable (409), unknown or
@@ -89,6 +90,7 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
 
             db.ChangeTracker.Clear();
             var view = await ReadAsync(db, id, ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(id), ReferenceTags.CalendarYears);
             await scope.CommitAsync(ct);
             return CalendarResult<WeeksView>.Success(view);
         }
@@ -289,7 +291,7 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
         }
     }
 
-    private static async Task<WeeksView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
+    internal static async Task<WeeksView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
     {
         var rows = await db.TeachingWeeks.AsNoTracking().Where(w => w.SemesterId == semesterId).OrderBy(w => w.WeekNo).ToListAsync(ct);
         return new WeeksView([.. rows.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))], CollectionTag(semesterId, rows));
