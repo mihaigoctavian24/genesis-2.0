@@ -26,6 +26,12 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents: true,
   poweredByHeader: false,
+  images: {
+    // The sign-in cover is a 5632 px master; phones crop it tall, so they need the large widths too.
+    formats: ["image/avif", "image/webp"],
+    qualities: [72],
+    deviceSizes: [640, 828, 1080, 1440, 1920, 2560, 3840],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
