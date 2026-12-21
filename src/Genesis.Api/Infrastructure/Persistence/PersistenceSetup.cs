@@ -27,7 +27,9 @@ public static class PersistenceSetup
             .BindConfiguration(PersistenceOptions.SectionName)
             .Validate(options => options.IsValid(), "Persistence:LockTimeout must be between zero and int.MaxValue milliseconds.")
             .ValidateOnStart();
-        builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
+        builder.Services.AddScoped<UnitOfWork>();
+        builder.Services.AddScoped<IUnitOfWork>(services => services.GetRequiredService<UnitOfWork>());
+        builder.Services.AddScoped<ILedgerUnitOfWork>(services => services.GetRequiredService<UnitOfWork>());
 
         // No IRlsContextProvider here: in the API every unit of work acts for the request's user, and a default system
         // provider would let request work be audited as system work. See IRlsContextProvider.

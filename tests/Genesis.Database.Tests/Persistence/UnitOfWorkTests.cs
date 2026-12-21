@@ -100,8 +100,8 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
     public async Task A_ledger_scope_holds_the_semester_lock_and_may_write_a_commitment()
     {
         await using var dataSource = ApiDataSource();
-        await using var scope = await Uow(dataSource).BeginAsync(
-            TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), Sc.OpenSemester, TestContext.Current.CancellationToken);
+        await using var scope = await Uow(dataSource).BeginLedgerAsync(
+            Sc.OpenSemester, TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), TestContext.Current.CancellationToken);
 
         (await ScalarAsync<long>(scope.Connection, scope.Transaction, HoldsSemesterLock, Sc.OpenSemester)).Should().Be(1);
         await InsertCommitmentAsync(scope, Sc.F1);
@@ -125,9 +125,9 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
         await using var dataSource = ApiDataSource();
         var uow = Uow(dataSource);
         var context = TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1);
-        var first = await uow.BeginAsync(context, Sc.OpenSemester, TestContext.Current.CancellationToken);
+        var first = await uow.BeginLedgerAsync(Sc.OpenSemester, context, TestContext.Current.CancellationToken);
 
-        var secondOpening = uow.BeginAsync(context, Sc.OpenSemester, TestContext.Current.CancellationToken);
+        var secondOpening = uow.BeginLedgerAsync(Sc.OpenSemester, context, TestContext.Current.CancellationToken);
         await Task.Delay(750, TestContext.Current.CancellationToken);
         secondOpening.IsCompleted.Should().BeFalse(because: "the first scope still holds the semester lock");
 
@@ -141,8 +141,8 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
     {
         await using var dataSource = UnresetPooledDataSource();
         int firstPid;
-        await using (var scope = await Uow(dataSource).BeginAsync(
-                         TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), Sc.OpenSemester, TestContext.Current.CancellationToken))
+        await using (var scope = await Uow(dataSource).BeginLedgerAsync(
+                         Sc.OpenSemester, TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), TestContext.Current.CancellationToken))
         {
             firstPid = await ScalarAsync<int>(scope.Connection, scope.Transaction, "SELECT pg_backend_pid()");
             (await ScalarAsync<long>(scope.Connection, scope.Transaction, HoldsSemesterLock, Sc.OpenSemester)).Should().Be(1);

@@ -9,7 +9,7 @@ namespace Genesis.Api.Infrastructure.Persistence;
 internal sealed class UnitOfWork(
     NpgsqlDataSource dataSource,
     IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories,
-    IOptions<PersistenceOptions>? options = null) : IUnitOfWork
+    IOptions<PersistenceOptions>? options = null) : IUnitOfWork, ILedgerUnitOfWork
 {
     private const string LockSql = "SELECT pg_advisory_xact_lock(hashtext($1))";
 
@@ -25,7 +25,13 @@ internal sealed class UnitOfWork(
 
     private readonly string _lockTimeout = LockTimeoutSetting(options?.Value ?? new PersistenceOptions());
 
-    public async Task<IUnitOfWorkScope> BeginAsync(RlsContext context, Guid? ledgerSemesterId = null, CancellationToken ct = default)
+    public Task<IUnitOfWorkScope> BeginAsync(RlsContext context, CancellationToken ct = default) =>
+        BeginCoreAsync(context, ledgerSemesterId: null, ct);
+
+    public Task<IUnitOfWorkScope> BeginLedgerAsync(Guid semesterId, RlsContext context, CancellationToken ct = default) =>
+        BeginCoreAsync(context, semesterId, ct);
+
+    private async Task<IUnitOfWorkScope> BeginCoreAsync(RlsContext context, Guid? ledgerSemesterId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(context);
         Validate(context);

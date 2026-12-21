@@ -103,7 +103,9 @@ public class NegativeProofTests
     public void CommitmentRuleReportsPlantedSqlOutsideBookings()
     {
         var hits = CommitmentOwnershipRule.CheckSql(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"));
-        hits.Should().ContainSingle().Which.Should().Contain("TouchesCommitmentTable.cs");
+
+        // The INSERT, the room_booking view and the ToTable mapping, each on its own line.
+        hits.Should().HaveCount(3).And.OnlyContain(h => h.Contains("TouchesCommitmentTable.cs", StringComparison.Ordinal));
     }
 
     [Fact]

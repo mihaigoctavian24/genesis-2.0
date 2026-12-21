@@ -280,7 +280,7 @@ public sealed class AuditTests(PostgresFixture fixture)
         await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
         var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1) with { OnBehalfOf = sc.User2 };
 
-        await using (var scope = await Uow(dataSource).BeginAsync(context, sc.OpenSemester, Ct))
+        await using (var scope = await Uow(dataSource).BeginLedgerAsync(sc.OpenSemester, context, Ct))
         {
             await Writer.WriteAsync(scope, new AuditEntry("publish", "timetable_version", sc.Version1, sc.F1, Reason: "weekly publication"), Ct);
             await scope.CommitAsync(Ct);

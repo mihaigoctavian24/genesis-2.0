@@ -7,7 +7,7 @@ public interface IUnitOfWork
 {
     /// <summary>
     /// Opens one connection and one READ COMMITTED transaction and sets the row-level-security context once.
-    /// With <paramref name="ledgerSemesterId"/> the semester's publish lock is the first statement of the transaction.
+    /// A scope that takes the semester publish lock is opened only by the commitment ledger (<see cref="ILedgerUnitOfWork"/>).
     /// </summary>
-    Task<IUnitOfWorkScope> BeginAsync(RlsContext context, Guid? ledgerSemesterId = null, CancellationToken ct = default);
+    Task<IUnitOfWorkScope> BeginAsync(RlsContext context, CancellationToken ct = default);
 }

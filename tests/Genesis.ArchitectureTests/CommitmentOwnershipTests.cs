@@ -11,6 +11,24 @@ public class CommitmentOwnershipTests
         violations.Should().BeEmpty("only Bookings owns commitment; violations: {0}", string.Join("; ", violations));
     }
 
+    [Fact]
+    public void OnlyBookingsOpensAScopeThatHoldsTheSemesterLock()
+    {
+        var violations = CommitmentOwnershipRule.CheckLedgerUnitOfWork(typeof(Genesis.Api.Modules.Identity.Public.IdentityModule).Assembly);
+        violations.Should().BeEmpty("only the commitment ledger opens a lock-holding scope; violations: {0}", string.Join("; ", violations));
+    }
+
+    [Fact]
+    public void TheLedgerUnitOfWorkRuleSeesTheLedgerItself()
+    {
+        // Guards the rule's premise: without the Bookings exemption the ledger is reported, so the type name resolves.
+        var failing = CommitmentOwnershipRule.CheckTypes(
+            typeof(Genesis.Api.Modules.Identity.Public.IdentityModule).Assembly,
+            @"^Genesis\.Api\.Infrastructure\.Persistence(\.|$)",
+            "Genesis.Api.Infrastructure.Persistence.ILedgerUnitOfWork");
+        failing.Should().Contain("Genesis.Api.Modules.Bookings.Application.CommitmentLedger");
+    }
+
     [Theory]
     [InlineData("Genesis.Api")]
     [InlineData("Genesis.Worker")]
