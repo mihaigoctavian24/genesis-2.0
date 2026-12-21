@@ -737,6 +737,36 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  - id: getTeacherAvailability
+    request:
+      route: "GET /api/v1/teachers/{rel.teacher}/availability"
+      query: "semester={semester}"
+    relation: unrelated
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: "deny:availability.teacher.not_affiliated" }
+      dean_office: deny
+      teacher: { own: allow, unrelated: "deny:availability.teacher.not_affiliated" }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: putTeacherAvailability
+    request:
+      route: "PUT /api/v1/teachers/{rel.teacher}/availability"
+      query: "semester={semester}"
+      body: "{body.availability}"
+      headers: { If-Match: "*" }
+    writes: [teacher_availability, audit_event]
+    outcomes:
+      admin: "deny:availability.teacher.not_affiliated"
+      general_secretariat: "deny:availability.teacher.not_affiliated"
+      faculty_secretariat: { own: allow, other_faculty: "deny:availability.teacher.not_affiliated" }
+      dean_office: deny
+      teacher: { own: allow, unrelated: "deny:availability.teacher.not_affiliated" }
+      student: deny
+      anonymous: unauthenticated
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

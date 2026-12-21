@@ -18,7 +18,10 @@ public static class AvailabilityModule
         services.TryAddScoped<TeacherAccess>();
         services.TryAddScoped<TeacherDirectory>();
         services.TryAddScoped<ITeacherDirectory>(provider => provider.GetRequiredService<TeacherDirectory>());
+        services.TryAddScoped<AvailabilityService>();
+        services.TryAddScoped<IAvailabilityService>(provider => provider.GetRequiredService<AvailabilityService>());
         services.TryAddScoped<Teachers>();
+        services.TryAddScoped<Availabilities>();
         return services;
     }
 }

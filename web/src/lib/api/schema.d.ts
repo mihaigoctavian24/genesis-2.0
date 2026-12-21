@@ -951,6 +951,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teachers/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the recurrent availability of a teacher in a semester, one for all faculties; answers 304 to a matching If-None-Match. */
+        get: operations["getTeacherAvailability"];
+        /** Replaces the availability of a teacher in a semester; needs If-Match. Only the teacher and the secretariat of an affiliated faculty may; an edit by a secretariat is audited on behalf of the teacher and flagged in the answer. */
+        put: operations["putTeacherAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -1014,6 +1032,31 @@ export interface components {
              */
             endDate: string;
         };
+        /** @description An occurrence of a published timetable that new `unavailable` intervals cover. */
+        AffectedOccurrenceDto: {
+            /**
+             * Format: uuid
+             * @description The occurrence.
+             */
+            occurrenceId: string;
+            /**
+             * Format: int32
+             * @description ISO weekday.
+             */
+            day: number;
+            /**
+             * Format: date-time
+             * @description When it starts.
+             */
+            startsAt: string;
+            /** @description The course name. */
+            course: string;
+            /**
+             * Format: uuid
+             * @description The faculty of the timetable.
+             */
+            facultyId: string;
+        };
         /** @description A student group an offering is taught to, with the state of the agreement when the group belongs to another faculty. */
         AudienceDto: {
             /**
@@ -1066,6 +1109,52 @@ export interface components {
              * @description An existing student group of the semester's academic year.
              */
             groupId: string;
+        };
+        /** @description The one recurrent availability of a teacher in a semester; it holds at every faculty the teacher is affiliated with. */
+        AvailabilityDto: {
+            /**
+             * Format: uuid
+             * @description The teacher.
+             */
+            teacherId: string;
+            /**
+             * Format: uuid
+             * @description The semester.
+             */
+            semesterId: string;
+            /** @description The intervals by day and start. */
+            intervals: components["schemas"]["AvailabilityIntervalDto"][];
+            /** @description True when the answer to a change was made by someone other than the teacher (a faculty secretariat); false on a read. */
+            editedOnBehalf: boolean;
+            /**
+             * @description The published occurrences the new `unavailable` intervals cover. Always empty until timetables can be published, so
+             *     an empty list does not yet mean that nothing is covered.
+             */
+            affectedPublishedOccurrences: components["schemas"]["AffectedOccurrenceDto"][];
+        };
+        /** @description One recurrent interval of a teacher's availability. */
+        AvailabilityIntervalDto: {
+            /**
+             * Format: int32
+             * @description ISO weekday, 1 (Monday) to 7 (Sunday).
+             */
+            day: number;
+            /** @description Start time as `HH:mm`, on a five-minute mark. */
+            start: string;
+            /** @description End time as `HH:mm`, on a five-minute mark and after the start. */
+            end: string;
+            /** @description `unavailable`, `avoid` or `preferred`. */
+            kind: string;
+            /**
+             * Format: int64
+             * @description The weeks of the semester the interval holds in, as a bit set (bit w-1 is week w); null for every week.
+             */
+            weekMask?: null | number;
+        };
+        /** @description Body of `PUT /teachers/{id}/availability`: the intervals replace the semester's availability. */
+        AvailabilityUpdate: {
+            /** @description The intervals; at most 200. */
+            intervals: components["schemas"]["AvailabilityIntervalDto"][];
         };
         /** @description Body of `POST /buildings`. */
         BuildingCreate: {
@@ -8639,6 +8728,173 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getTeacherAvailability: {
+        parameters: {
+            query?: {
+                semester?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    putTeacherAvailability: {
+        parameters: {
+            query?: {
+                semester?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailabilityDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

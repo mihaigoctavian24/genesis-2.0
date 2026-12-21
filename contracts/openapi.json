@@ -7703,6 +7703,227 @@
         ]
       }
     },
+    "/api/v1/teachers/{id}/availability": {
+      "get": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Returns the recurrent availability of a teacher in a semester, one for all faculties; answers 304 to a matching If-None-Match.",
+        "operationId": "getTeacherAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Replaces the availability of a teacher in a semester; needs If-Match. Only the teacher and the secretariat of an affiliated faculty may; an edit by a secretariat is audited on behalf of the teacher and flagged in the answer.",
+        "operationId": "putTeacherAvailability",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AvailabilityUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailabilityDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -7978,6 +8199,43 @@
         },
         "description": "An academic year (P09 §3.1)."
       },
+      "AffectedOccurrenceDto": {
+        "required": [
+          "occurrenceId",
+          "day",
+          "startsAt",
+          "course",
+          "facultyId"
+        ],
+        "type": "object",
+        "properties": {
+          "occurrenceId": {
+            "type": "string",
+            "description": "The occurrence.",
+            "format": "uuid"
+          },
+          "day": {
+            "type": "integer",
+            "description": "ISO weekday.",
+            "format": "int32"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "When it starts.",
+            "format": "date-time"
+          },
+          "course": {
+            "type": "string",
+            "description": "The course name."
+          },
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty of the timetable.",
+            "format": "uuid"
+          }
+        },
+        "description": "An occurrence of a published timetable that new `unavailable` intervals cover."
+      },
       "AudienceDto": {
         "required": [
           "groupId",
@@ -8081,6 +8339,101 @@
         },
         "additionalProperties": false,
         "description": "A student group in the audience a replacement request describes."
+      },
+      "AvailabilityDto": {
+        "required": [
+          "teacherId",
+          "semesterId",
+          "intervals",
+          "editedOnBehalf",
+          "affectedPublishedOccurrences"
+        ],
+        "type": "object",
+        "properties": {
+          "teacherId": {
+            "type": "string",
+            "description": "The teacher.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester.",
+            "format": "uuid"
+          },
+          "intervals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityIntervalDto"
+            },
+            "description": "The intervals by day and start."
+          },
+          "editedOnBehalf": {
+            "type": "boolean",
+            "description": "True when the answer to a change was made by someone other than the teacher (a faculty secretariat); false on a read."
+          },
+          "affectedPublishedOccurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AffectedOccurrenceDto"
+            },
+            "description": "The published occurrences the new `unavailable` intervals cover. Always empty until timetables can be published, so\nan empty list does not yet mean that nothing is covered."
+          }
+        },
+        "description": "The one recurrent availability of a teacher in a semester; it holds at every faculty the teacher is affiliated with."
+      },
+      "AvailabilityIntervalDto": {
+        "required": [
+          "day",
+          "start",
+          "end",
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "description": "ISO weekday, 1 (Monday) to 7 (Sunday).",
+            "format": "int32"
+          },
+          "start": {
+            "type": "string",
+            "description": "Start time as `HH:mm`, on a five-minute mark."
+          },
+          "end": {
+            "type": "string",
+            "description": "End time as `HH:mm`, on a five-minute mark and after the start."
+          },
+          "kind": {
+            "type": "string",
+            "description": "`unavailable`, `avoid` or `preferred`."
+          },
+          "weekMask": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The weeks of the semester the interval holds in, as a bit set (bit w-1 is week w); null for every week.",
+            "format": "int64"
+          }
+        },
+        "description": "One recurrent interval of a teacher's availability."
+      },
+      "AvailabilityUpdate": {
+        "required": [
+          "intervals"
+        ],
+        "type": "object",
+        "properties": {
+          "intervals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AvailabilityIntervalDto"
+            },
+            "description": "The intervals; at most 200."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PUT /teachers/{id}/availability`: the intervals replace the semester's availability."
       },
       "BuildingCreate": {
         "required": [
