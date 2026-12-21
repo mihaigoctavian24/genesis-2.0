@@ -182,7 +182,7 @@ public sealed class SRS_ACA_07_SeriesDerivationTests(PostgresFixture fixture) : 
     private async Task<(IServiceScope Services, IUnitOfWorkScope Scope)> BeginScopeAsync()
     {
         var services = _academic.Data.Factory.Services.CreateScope();
-        var scope = await services.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(TestRlsContextProvider.Admin(_academic.Data.Actor), ct: Ct);
+        var scope = await services.ServiceProvider.GetRequiredService<IUnitOfWork>().BeginAsync(TestRlsContextProvider.ForFaculties(_academic.Data.Actor, _academic.F1), ct: Ct);
         return (services, scope);
     }
 

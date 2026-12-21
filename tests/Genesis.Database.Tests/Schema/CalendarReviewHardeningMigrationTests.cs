@@ -14,6 +14,8 @@ public sealed class CalendarReviewHardeningMigrationTests(PostgresFixture fixtur
     private const long WeeksEightToFourteen = 0x3F80;
     private const long WeeksEightToThirteen = 0x1F80;
 
+    private static readonly string[] FacultySecretariat = ["faculty_secretariat"];
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static async Task<Guid> AddSparePeriodAsync(ScratchClone clone)
@@ -96,6 +98,7 @@ public sealed class CalendarReviewHardeningMigrationTests(PostgresFixture fixtur
         var spare = await AddSparePeriodAsync(clone);
 
         await using var writer = await Session.BeginAsync(clone.Database, DatabaseRoles.Api);
+        await writer.SetContextAsync(sc.User1, [sc.F1], FacultySecretariat);
         await InsertOfferingAsync(writer, sc, spare);
 
         await using var calendar = await Session.BeginAsync(clone.Database, DatabaseRoles.Api);
@@ -123,6 +126,7 @@ public sealed class CalendarReviewHardeningMigrationTests(PostgresFixture fixtur
         (await ShrinkAsync(calendar, spare)).Should().Be(1);
 
         await using var writer = await Session.BeginAsync(clone.Database, DatabaseRoles.Api);
+        await writer.SetContextAsync(sc.User1, [sc.F1], FacultySecretariat);
         var pid = await writer.ScalarAsync<int>("SELECT pg_backend_pid()");
         var insert = InsertOfferingAsync(writer, sc, spare);
 
@@ -146,6 +150,7 @@ public sealed class CalendarReviewHardeningMigrationTests(PostgresFixture fixtur
         var spare = await AddSparePeriodAsync(clone);
 
         await using var writer = await Session.BeginAsync(clone.Database, DatabaseRoles.Api);
+        await writer.SetContextAsync(sc.User1, [sc.F1], FacultySecretariat);
         (await writer.ExecAsync("UPDATE course_offering SET delivery_period_id = $2 WHERE id = $1", sc.Offering, spare)).Should().Be(1);
 
         await using var calendar = await Session.BeginAsync(clone.Database, DatabaseRoles.Api);

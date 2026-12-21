@@ -57,7 +57,7 @@ public sealed class SecurityInventoryTests(PostgresFixture fixture)
     [InlineData(DatabaseRoles.Migrator, "GRANT SELECT ON genesis.room TO authenticated", "api_roles_have_no_rights_on_application_schemas", "authenticated")]
     [InlineData(DatabaseRoles.Admin, "CREATE TABLE public.stray_table (id int)", "no_application_objects_in_public", "stray_table")]
     [InlineData(DatabaseRoles.Migrator, "CREATE TABLE genesis.extra_table (id int)", "table_count_is_63", "64")]
-    [InlineData(DatabaseRoles.Migrator, "DROP POLICY api_all ON genesis.room", "api_all_policy_count_is_55", "54")]
+    [InlineData(DatabaseRoles.Migrator, "DROP POLICY api_all ON genesis.room", "api_all_policy_count_is_50", "49")]
     [InlineData(DatabaseRoles.Migrator, "GRANT EXECUTE ON FUNCTION genesis.ctx_kind() TO PUBLIC", "public_has_no_execute_on_genesis_functions", "genesis.ctx_kind()")]
     [InlineData(DatabaseRoles.Migrator, "ALTER FUNCTION genesis.tg_placement_guard() RESET search_path", "security_definer_functions_pin_search_path", "genesis.tg_placement_guard()")]
     [InlineData(DatabaseRoles.Migrator, "GRANT UPDATE ON genesis.audit_event TO genesis_api", "audit_event_not_writable_by_runtime_roles", "genesis_api | UPDATE")]
