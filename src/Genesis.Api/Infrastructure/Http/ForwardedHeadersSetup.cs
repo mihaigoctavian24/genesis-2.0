@@ -8,8 +8,10 @@ public static class ForwardedHeadersSetup
 
     /// <summary>
     /// Takes the client address and scheme from <c>X-Forwarded-For</c>/<c>X-Forwarded-Proto</c> only when the immediate peer
-    /// lies in one of the CIDR ranges of <c>ForwardedHeaders:KnownNetworks</c>; with none configured the headers are ignored,
-    /// so a client cannot choose the address it is rate-limited under.
+    /// is one of the addresses of <c>ForwardedHeaders:KnownProxies</c> (preferred: the reverse proxy's own fixed address)
+    /// or lies in one of the CIDR ranges of <c>ForwardedHeaders:KnownNetworks</c>; with none configured the headers are
+    /// ignored, so a client cannot choose the address it is rate-limited under. An IPv4 proxy is also trusted in its
+    /// IPv4-mapped IPv6 form, the way a dual-stack listener may report it.
     /// </summary>
     public static WebApplicationBuilder AddGenesisForwardedHeaders(this WebApplicationBuilder builder)
     {
@@ -22,6 +24,16 @@ public static class ForwardedHeadersSetup
             foreach (var network in configuration.GetSection($"{SectionName}:KnownNetworks").Get<string[]>() ?? [])
             {
                 options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+            }
+
+            foreach (var proxy in configuration.GetSection($"{SectionName}:KnownProxies").Get<string[]>() ?? [])
+            {
+                var address = System.Net.IPAddress.Parse(proxy);
+                options.KnownProxies.Add(address);
+                if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                {
+                    options.KnownProxies.Add(address.MapToIPv6());
+                }
             }
         });
 

@@ -78,6 +78,29 @@ public sealed class RateLimitTests : IDisposable
         (await GetAsync(client, "/api/v1/__rl/anon", "10.1.2.3", "198.51.100.2")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    [Theory]
+    [InlineData("192.0.2.50")]
+    [InlineData("::ffff:192.0.2.50")]
+    public async Task ForwardedAddressesFromTheOneTrustedProxyAddressGetSeparateBuckets(string proxy)
+    {
+        var client = _factory.CreateClient();
+        for (var i = 0; i < 3; i++)
+        {
+            (await GetAsync(client, "/api/v1/__rl/anon", proxy, "198.51.100.31")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        (await GetAsync(client, "/api/v1/__rl/anon", proxy, "198.51.100.31")).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        (await GetAsync(client, "/api/v1/__rl/anon", proxy, "198.51.100.32")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Its neighbour on the same network is not the proxy.
+        for (var i = 0; i < 3; i++)
+        {
+            (await GetAsync(client, "/api/v1/__rl/anon", "192.0.2.51", $"198.51.100.{i + 40}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        (await GetAsync(client, "/api/v1/__rl/anon", "192.0.2.51", "198.51.100.49")).StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
     [Fact]
     public async Task AForwardedAddressFromAnUntrustedPeerIsIgnored()
     {
@@ -130,6 +153,7 @@ public sealed class RateLimitTests : IDisposable
                     ["RateLimiting:DefaultPerMinute"] = "3",
                     ["RateLimiting:AnonPerMinute"] = "3",
                     ["ForwardedHeaders:KnownNetworks:0"] = "10.0.0.0/8",
+                    ["ForwardedHeaders:KnownProxies:0"] = "192.0.2.50",
                 }));
         }
 

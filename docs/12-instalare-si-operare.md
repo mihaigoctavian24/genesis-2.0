@@ -304,7 +304,7 @@ API-ul și workerul citesc configurarea standard .NET (fișierul `appsettings.js
 | `Cors__AllowedOrigins` | api | originea exactă a aplicației web | CORS limitat la frontend | nu |
 | `Web__BaseUrl` | api | adresa publică a aplicației web (în preproducție, `https://genesis-schedule.app`) | adresa paginii de autentificare din răspunsul invitațiilor | nu |
 | `Auth__HookSecret` | api | secretul *Standard Webhooks* al hook-ului de dinaintea creării utilizatorului | semnătura hook-ului; fără el, hook-ul refuză orice apel | da |
-| `ForwardedHeaders__KnownNetworks__0` | api | rețeaua Docker a proxy-ului (de exemplu `172.31.240.0/24`) | antetele `X-Forwarded-*` sunt acceptate doar de la ea; limitele de rată partiționează după adresa corectată | nu |
+| `ForwardedHeaders__KnownProxies__0` (sau `ForwardedHeaders__KnownNetworks__0`) | api | adresa fixă a proxy-ului în rețeaua Docker (în preproducție, Caddy la `172.31.240.250`); o rețea întreagă, în CIDR, doar dacă proxy-ul nu are adresă fixă | antetele `X-Forwarded-*` sunt acceptate doar de la proxy, nu și de la celelalte containere ale rețelei; limitele de rată partiționează după adresa corectată | nu |
 | `RateLimiting__DefaultPerMinute`, `…__AuthSensitivePerMinute`, `…__AnonPerMinute`, `…__HookPerMinute` | api | `600`, `30`, `120`, `600` | limitele politicilor de limitare a ratei | nu |
 | `App__PublicBaseUrl` | api | adresa publică a aplicației | linkurile din emailuri și din fluxurile ICS | nu |
 | `Email__From`, `Email__ReplyTo` | api | adresa de trimitere a universității | domeniul de trimitere cu SPF, DKIM, DMARC | nu |
