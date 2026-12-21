@@ -25,6 +25,10 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
         ["teacher", "teacher_faculty_assignment", "teacher_availability", "teacher_unavailability",
          "app_user", "role_assignment", "student_membership", "engine_profile"];
 
+    public static TheoryData<string> RoomsTimetablesAndBookingTables() =>
+        ["room", "room_composition", "timetable", "generation_run", "timetable_version", "generation_snapshot",
+         "job_outbox", "reconciliation_item", "meeting_series", "placement", "session_occurrence", "booking"];
+
     private async Task<T> ScalarAsync<T>(string sql)
     {
         await using var connection = await _db.OpenAsync(DatabaseRoles.Admin);
@@ -53,10 +57,14 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [MemberData(nameof(TeacherIdentityAndProfileTables))]
     public Task TeacherIdentityAndProfileTableExists(string table) => AssertTableExistsAsync(table);
 
+    [Theory]
+    [MemberData(nameof(RoomsTimetablesAndBookingTables))]
+    public Task RoomsTimetablesAndBookingTableExists(string table) => AssertTableExistsAsync(table);
+
     [Fact]
-    public async Task GenesisSchemaHasExactlyTheReferenceAndStructureTables()
+    public async Task GenesisSchemaHasExactlyTheExpectedTables()
     {
-        Assert.Equal(29L, await ScalarAsync<long>(
+        Assert.Equal(41L, await ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
