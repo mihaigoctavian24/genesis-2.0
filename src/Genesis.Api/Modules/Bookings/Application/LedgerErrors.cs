@@ -14,6 +14,10 @@ internal static class LedgerErrors
     private const string ForeignKeyViolation = "23503";
     private const string DataException = "22000";
     private const string CommitmentConstraintPrefix = "commitment_";
+
+    // The server's text for a row refused by a policy's WITH CHECK (PostgreSQL has no dedicated SQLSTATE or field for it;
+    // the API's connections use the default English messages).
+    private const string RowSecurityViolation = "new row violates row-level security policy";
     private const string NoOverlapConstraint = "commitment_no_overlap";
     private const string OverrideCoverageConstraint = "commitment_override_coverage";
 
@@ -38,7 +42,8 @@ internal static class LedgerErrors
             SemesterLockMissing => ErrorCodes.CommitmentSemesterLockMissing,
             PostgresErrors.DeadlockDetected => ErrorCodes.CommitmentDeadlock,
             PostgresErrors.LockNotAvailable => ErrorCodes.CommitmentSemesterBusy,
-            InsufficientPrivilege => ErrorCodes.CommitmentForbidden,
+            // Only a row the actor may not write; a missing grant is a deployment defect and stays unexpected.
+            InsufficientPrivilege when postgres.MessageText.StartsWith(RowSecurityViolation, StringComparison.Ordinal) => ErrorCodes.CommitmentForbidden,
             CheckViolation or ForeignKeyViolation when IsCommitmentConstraint(postgres.ConstraintName) => ErrorCodes.CommitmentInvalid,
 
             // tstzrange(starts, ends) with ends before starts: the only plain data exception the ledger's statements raise.

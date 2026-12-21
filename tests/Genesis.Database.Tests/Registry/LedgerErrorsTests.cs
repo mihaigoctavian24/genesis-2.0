@@ -22,6 +22,14 @@ public sealed class LedgerErrorsTests
         LedgerErrors.Translate(Error(sqlState, constraint))!.Code.Should().Be(code);
     }
 
+    [Fact]
+    public void Only_a_row_security_refusal_is_forbidden_not_a_missing_grant()
+    {
+        LedgerErrors.Translate(Error("42501", message: "new row violates row-level security policy for table \"commitment\""))!
+            .Code.Should().Be(ErrorCodes.CommitmentForbidden);
+        LedgerErrors.Translate(Error("42501", message: "permission denied for table commitment")).Should().BeNull();
+    }
+
     [Theory]
     [InlineData("23514", "booking_status_ck")]
     [InlineData("23503", "conflict_item_commitment_fk")]
