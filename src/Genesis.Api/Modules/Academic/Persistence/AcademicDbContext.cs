@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Genesis.Api.Modules.Academic.Persistence;
 
-/// <summary>The Academic module's tables: faculty, department, program, student_group and course.</summary>
+/// <summary>
+/// The Academic module's tables: faculty, department, program, student_group, course, and the offerings with their components,
+/// sections, series and audience. Week masks are stored as <c>bigint</c> through <see cref="WeekMaskConverter"/> (D-04).
+/// </summary>
 internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> options) : DbContext(options)
 {
     public DbSet<Faculty> Faculties => Set<Faculty>();
@@ -17,6 +20,18 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
     public DbSet<StudentGroup> Groups => Set<StudentGroup>();
 
     public DbSet<Course> Courses => Set<Course>();
+
+    public DbSet<CourseOffering> Offerings => Set<CourseOffering>();
+
+    public DbSet<OfferingComponent> Components => Set<OfferingComponent>();
+
+    public DbSet<ComponentSection> Sections => Set<ComponentSection>();
+
+    public DbSet<SectionGroup> SectionGroups => Set<SectionGroup>();
+
+    public DbSet<MeetingSeries> Series => Set<MeetingSeries>();
+
+    public DbSet<OfferingAudience> Audiences => Set<OfferingAudience>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -97,6 +112,90 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
             entity.Property(x => x.DepartmentId);
             entity.HasIndex(x => new { x.OwnerProgramId, x.Code }).IsUnique().HasDatabaseName("course_code_uk");
             MapAudit(entity);
+        });
+
+        modelBuilder.Entity<CourseOffering>(entity =>
+        {
+            entity.ToTable("course_offering", ModelConventions.Schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.CourseId);
+            entity.Property(x => x.SemesterId);
+            entity.Property(x => x.InitiatingFacultyId);
+            entity.Property(x => x.DeliveryPeriodId);
+            entity.Property(x => x.Status).IsRequired();
+            entity.HasIndex(x => new { x.CourseId, x.SemesterId }).IsUnique().HasDatabaseName("course_offering_course_uk");
+            MapAudit(entity);
+        });
+
+        modelBuilder.Entity<OfferingComponent>(entity =>
+        {
+            entity.ToTable("offering_component", ModelConventions.Schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.OfferingId);
+            entity.Property(x => x.ActivityType).IsRequired();
+            entity.Property(x => x.TotalSessions);
+            entity.Property(x => x.SessionMinutes);
+            entity.Property(x => x.AudienceLevel).IsRequired();
+            entity.Property(x => x.RoomTypes).HasColumnType("text[]");
+            entity.Property(x => x.RequiredFeaturesJson).HasColumnName("required_features").HasColumnType("jsonb");
+            entity.Property(x => x.RecurrencePolicy).IsRequired();
+            entity.Property(x => x.CustomWeekMask).HasColumnName("custom_week_mask").HasConversion<WeekMaskConverter>().HasColumnType("bigint");
+            entity.Property(x => x.Parity).IsRequired();
+            entity.HasIndex(x => new { x.OfferingId, x.ActivityType }).IsUnique().HasDatabaseName("offering_component_activity_uk");
+            MapAudit(entity);
+        });
+
+        modelBuilder.Entity<ComponentSection>(entity =>
+        {
+            entity.ToTable("component_section", ModelConventions.Schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ComponentId);
+            entity.Property(x => x.SchedulingFacultyId);
+            entity.Property(x => x.Label).IsRequired();
+            entity.Property(x => x.ExpectedSize);
+            entity.HasIndex(x => new { x.ComponentId, x.Label }).IsUnique().HasDatabaseName("component_section_label_uk");
+            MapAudit(entity);
+        });
+
+        modelBuilder.Entity<SectionGroup>(entity =>
+        {
+            entity.ToTable("section_group", ModelConventions.Schema);
+            entity.HasKey(x => new { x.SectionId, x.StudentGroupId });
+            entity.Property<DateTimeOffset>("CreatedAt").ValueGeneratedOnAdd().HasDefaultValueSql("now()");
+            entity.Property<DateTimeOffset>("UpdatedAt").ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
+            entity.Property(x => x.CreatedBy);
+        });
+
+        modelBuilder.Entity<MeetingSeries>(entity =>
+        {
+            entity.ToTable("meeting_series", ModelConventions.Schema);
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.SectionId);
+            entity.Property(x => x.Ordinal);
+            entity.Property(x => x.WeekPattern).IsRequired();
+            entity.Property(x => x.Parity).IsRequired();
+            entity.Property(x => x.FixedWeekMask).HasColumnName("fixed_week_mask").HasConversion<WeekMaskConverter>().HasColumnType("bigint");
+            entity.Property(x => x.DurationMinutes);
+            entity.Property(x => x.AnchorStatus).IsRequired().ValueGeneratedNever();
+            entity.Property(x => x.RetiredAt);
+            entity.HasIndex(x => new { x.SectionId, x.Ordinal }).IsUnique().HasDatabaseName("meeting_series_ordinal_uk");
+            MapAudit(entity);
+        });
+
+        modelBuilder.Entity<OfferingAudience>(entity =>
+        {
+            entity.ToTable("offering_audience", ModelConventions.Schema);
+            entity.HasKey(x => new { x.OfferingId, x.StudentGroupId });
+            entity.Property(x => x.IsPrimary);
+            entity.Property(x => x.JointType).IsRequired();
+            entity.Property(x => x.Status).IsRequired();
+            entity.Property(x => x.RequestedBy);
+            entity.Property(x => x.AcceptedBy);
+            entity.Property(x => x.DecidedAt);
+            entity.Property(x => x.Comment);
+            entity.Property<DateTimeOffset>("CreatedAt").ValueGeneratedOnAdd().HasDefaultValueSql("now()");
+            entity.Property<DateTimeOffset>("UpdatedAt").ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
+            entity.Property(x => x.CreatedBy);
         });
 
         ModelConventions.Apply(modelBuilder);
