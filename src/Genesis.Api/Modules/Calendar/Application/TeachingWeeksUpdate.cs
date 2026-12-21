@@ -26,7 +26,7 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
     /// <summary>
     /// Replaces the weeks under the semester lock. Order of refusals: lock wait (409 busy), published timetable (409), unknown or
     /// invisible (404), archived (409), missing or stale <c>If-Match</c> (428, 412), then the body (422), periods left outside the
-    /// weeks (422) and periods in use that would lose weeks (409).
+    /// weeks (422), calendar exceptions left outside the weeks (422) and periods in use that would lose weeks (409).
     /// </summary>
     public async Task<CalendarResult<WeeksView>> ReplaceAsync(Guid id, IReadOnlyList<TeachingWeekUpdate> body, HttpRequest request, CancellationToken ct)
     {
@@ -69,6 +69,12 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
             if (!plan.IsSuccess)
             {
                 return plan.FailureAs<WeeksView>();
+            }
+
+            var orphaned = await RefuseOrphanedExceptionsAsync(db, id, mondays.Value, ct);
+            if (orphaned is not null)
+            {
+                return CalendarResult<WeeksView>.Failed(orphaned);
             }
 
             var inUse = await RefuseUsedPeriodsAsync(scope, plan.Value, ct);
@@ -188,6 +194,28 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
         }
 
         return CalendarResult<PeriodPlan>.Success(plan);
+    }
+
+    // D-23: a calendar exception lies in a teaching week. New Mondays that leave one outside every week (the weeks shrink or
+    // move) are refused, naming the exceptions, so none silently stops applying; the secretariat deletes them first.
+    private static async Task<CalendarFailure?> RefuseOrphanedExceptionsAsync(CalendarDbContext db, Guid semesterId, IReadOnlyList<DateOnly> mondays, CancellationToken ct)
+    {
+        var weeks = mondays.ToHashSet();
+        var exceptions = await db.CalendarExceptions.AsNoTracking().Where(e => e.SemesterId == semesterId).OrderBy(e => e.Day).ToListAsync(ct);
+        var outside = exceptions.Where(e => !weeks.Contains(e.Day.AddDays(-(((int)e.Day.DayOfWeek + 6) % 7)))).ToList();
+        if (outside.Count == 0)
+        {
+            return null;
+        }
+
+        return new CalendarFailure(
+            StatusCodes.Status422UnprocessableEntity,
+            ErrorCodes.CalendarWeekOutsideSemester,
+            string.Create(CultureInfo.InvariantCulture, $"{outside.Count} calendar exceptions would fall outside the teaching weeks; delete them first."),
+            new Dictionary<string, string[]>
+            {
+                ["exceptions"] = [.. outside.Select(e => string.Create(CultureInfo.InvariantCulture, $"{e.Day:yyyy-MM-dd} {e.Kind} ({e.Id})"))],
+            });
     }
 
     private static async Task<CalendarFailure?> RefuseUsedPeriodsAsync(IUnitOfWorkScope scope, PeriodPlan plan, CancellationToken ct)
