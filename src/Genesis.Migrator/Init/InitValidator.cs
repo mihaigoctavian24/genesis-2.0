@@ -58,6 +58,12 @@ internal static partial class InitValidator
         {
             errors.Add("institution.studentEmailDomains must be a subset of institution.allowedEmailDomains.");
         }
+        else if (institution.AllowedEmailDomains.Count > 0 && institution.AllowedEmailDomains.All(institution.StudentEmailDomains.Contains))
+        {
+            // Staff are invited on a domain that is not a student one: a single domain shared by staff and students is not
+            // supported (every address on it would be provisioned as a student).
+            errors.Add("institution.allowedEmailDomains must keep at least one staff domain that is not in studentEmailDomains; one domain shared by staff and students is not supported.");
+        }
 
         if (config.Faculties.Count == 0)
         {

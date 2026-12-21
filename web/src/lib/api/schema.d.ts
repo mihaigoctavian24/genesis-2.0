@@ -602,30 +602,37 @@ export interface components {
             /** @description Student e-mail addresses that become members at their first sign-in, in alphabetical order. */
             pending: string[];
         };
-        /** @description The public face of the institution (`GET /institution`, readable without signing in). */
+        /**
+         * @description The public face of the institution (`GET /institution`, readable without signing in). Every field is public by
+         *     design, the student domains included: the sign-in screen tells students which address creates their account, and the
+         *     sign-up refusal already lists every allowed domain.
+         */
         InstitutionDto: {
             /** @description Full name. */
             name: string;
             /** @description Short name or acronym. */
             shortName: string;
-            /** @description Location of the logo, or null. */
+            /** @description Absolute https location of the logo (at most 2048 characters), or null. */
             logoUrl: null | string;
             /** @description E-mail domains that may sign in. */
             allowedEmailDomains: string[];
-            /** @description The subset of allowed domains whose holders are students. */
+            /** @description The subset of allowed domains whose holders are students; at least one allowed domain is not in it. */
             studentEmailDomains: string[];
         };
-        /** @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains. */
+        /**
+         * @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains, and at least one allowed
+         *     domain must be left for staff (one domain shared by staff and students is not supported).
+         */
         InstitutionUpdate: {
             /** @description Full name. */
             name: string;
             /** @description Short name or acronym. */
             shortName: string;
-            /** @description Location of the logo, or null. */
+            /** @description Absolute https location of the logo (at most 2048 characters), or null. */
             logoUrl: null | string;
             /** @description E-mail domains that may sign in (at least one). */
             allowedEmailDomains: string[];
-            /** @description The subset of allowed domains whose holders are students. */
+            /** @description The subset of allowed domains whose holders are students; not all of them. */
             studentEmailDomains: string[];
         };
         /** @description An invitation as listed. */

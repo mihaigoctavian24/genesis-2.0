@@ -29,7 +29,7 @@ Toate adresele sunt fictive. Fișierele reale pentru staging și producție **nu
 Reguli verificate înainte de orice scriere (la o eroare comanda se oprește cu codul 2 și nu modifică nimic):
 
 - câmpurile necunoscute sunt refuzate;
-- domeniile sunt scrise cu litere mici, fără `@` și fără spații; `studentEmailDomains` este inclus în `allowedEmailDomains`;
+- domeniile sunt scrise cu litere mici, fără `@` și fără spații; `studentEmailDomains` este inclus în `allowedEmailDomains` și rămâne cel puțin un domeniu de personal (un domeniu comun pentru personal și studenți nu este suportat);
 - adresele celor două invitații sunt scrise cu litere mici, pe un domeniu permis care nu este de student;
 - codurile facultăților sunt unice.
 

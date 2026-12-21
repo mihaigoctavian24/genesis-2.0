@@ -12,6 +12,9 @@ namespace Genesis.Api.Modules.Identity.Application;
 /// <summary>The institution record: the public read and the administrator's update (D-16).</summary>
 internal sealed class InstitutionService(IUnitOfWork unitOfWork, ICallerContext caller)
 {
+    /// <summary>Longest logo address accepted.</summary>
+    public const int MaxLogoUrlLength = 2048;
+
     /// <summary>An institution with the entity tag of its row.</summary>
     public sealed record View(InstitutionDto Institution, string ETag);
 
@@ -96,8 +99,38 @@ internal sealed class InstitutionService(IUnitOfWork unitOfWork, ICallerContext 
         {
             errors["studentEmailDomains"] = ["Every student domain must also be an allowed domain."];
         }
+        else if (!errors.ContainsKey("studentEmailDomains") && allowed.Length > 0 && !allowed.Except(students, StringComparer.Ordinal).Any())
+        {
+            // Staff are invited on a domain that is not a student one; a domain shared by staff and students would make
+            // every staff member a student and refuse every invitation.
+            errors["studentEmailDomains"] = ["Keep at least one allowed domain for staff; one domain shared by staff and students is not supported."];
+        }
+
+        if (LogoError(request.LogoUrl) is { } logo)
+        {
+            errors["logoUrl"] = [logo];
+        }
 
         return errors;
+    }
+
+    // The logo is the one free-form URL shown to anonymous visitors: an absolute https address of bounded length, nothing else.
+    private static string? LogoError(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        if (trimmed.Length > MaxLogoUrlLength)
+        {
+            return $"Use at most {MaxLogoUrlLength} characters.";
+        }
+
+        return Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && string.IsNullOrEmpty(uri.UserInfo)
+            ? null
+            : "Use an absolute https address.";
     }
 
     private static string[] Domains(IReadOnlyList<string>? values, string field, Dictionary<string, string[]> errors)
