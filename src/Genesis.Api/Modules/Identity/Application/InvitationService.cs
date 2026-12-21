@@ -126,6 +126,7 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
     {
         var now = clock.GetUtcNow();
         var context = await caller.GetRlsContextAsync(ct);
+        var secretariatFaculties = await caller.FacultyIdsForAsync(AppRoles.FacultySecretariat, ct);
         try
         {
             await using var scope = await unitOfWork.BeginAsync(context, ct);
@@ -137,6 +138,18 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
             if (invitation is null || (!SeesAll(context.Roles) && invitation.InvitedBy != caller.UserId))
             {
                 return IdentityResult<bool>.Failed(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "The invitation does not exist.");
+            }
+
+            // Whoever may not grant a role may not take it away either, also before the account exists. An invitation
+            // whose grants cannot be read is revocable only by an administrator.
+            var grants = ParseGrants(invitation.Grants);
+            var mayRevoke = grants is { Count: > 0 }
+                ? grants.All(g => RoleAssignability.Check(context.Roles, secretariatFaculties, g) is null)
+                : context.Roles.Contains(AppRoles.Admin, StringComparer.Ordinal);
+            if (!mayRevoke)
+            {
+                var refusal = RoleAssignability.Refusal();
+                return IdentityResult<bool>.Failed(refusal.Status, refusal.Code, refusal.Detail);
             }
 
             if (invitation.Status != "pending" || invitation.ExpiresAt <= now)
@@ -163,23 +176,27 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
     private static bool SeesAll(IReadOnlyCollection<string> roles) =>
         roles.Contains(AppRoles.Admin, StringComparer.Ordinal) || roles.Contains(AppRoles.GeneralSecretariat, StringComparer.Ordinal);
 
-    private static InvitationDto ToDto(UserInvitation invitation, DateTimeOffset now)
+    // Null when the stored grants are not a JSON list; entries without a role are dropped.
+    private static List<RoleGrantDto>? ParseGrants(string json)
     {
-        List<RoleGrantDto> grants;
         try
         {
-            grants = JsonSerializer.Deserialize<List<RoleGrantDto>>(invitation.Grants, GrantOptions) ?? [];
+            return [.. (JsonSerializer.Deserialize<List<RoleGrantDto>>(json, GrantOptions) ?? []).Where(g => g?.Role is not null)];
         }
         catch (JsonException)
         {
-            grants = [];
+            return null;
         }
+    }
 
+    private static InvitationDto ToDto(UserInvitation invitation, DateTimeOffset now)
+    {
+        var grants = ParseGrants(invitation.Grants) ?? [];
         var status = invitation.Status == "pending" && invitation.ExpiresAt <= now ? "expired" : invitation.Status;
         return new InvitationDto(
             invitation.Id,
             invitation.Email,
-            [.. grants.Where(g => g.Role is not null)],
+            grants,
             status,
             invitation.ExpiresAt,
             invitation.InvitedBy,

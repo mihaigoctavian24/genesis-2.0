@@ -182,7 +182,7 @@ Invitațiile sunt gestionate de aplicație, nu de furnizorul de identitate, pent
 
 - Un cont păstrează cel puțin un rol: înlocuirea rolurilor cu o mulțime goală este refuzată (`422`); eliminarea unui cont se face prin dezactivare.
 - Suspendarea, dezactivarea sau retragerea rolului `admin` de la ultimul administrator activ este refuzată (`409 identity.user.last_admin`); scrierile de conturi iau întâi un lacăt pe administratori, deci două cereri concurente nu pot lăsa instituția fără administrator.
-- SG poate gestiona doar conturi fără rolurile `admin` și `general_secretariat`: nu le poate atribui sau retrage și nu poate schimba nimic la un cont care le are (nici celelalte roluri ale lui, nici starea: suspendare, reactivare, dezactivare) (`403 identity.user.role_not_assignable`).
+- SG poate gestiona doar conturi fără rolurile `admin` și `general_secretariat`: nu le poate atribui sau retrage și nu poate schimba nimic la un cont care le are (nici celelalte roluri ale lui, nici starea: suspendare, reactivare, dezactivare); nu poate revoca nici invitațiile care acordă aceste roluri, pentru că cine nu poate acorda un rol nu îl poate nici retrage (`403 identity.user.role_not_assignable`).
 - Un cont de pe un domeniu de studenți este un cont de student: nu primește roluri de personal (`403 identity.user.role_not_assignable`).
 - O stare nu se poate schimba oricum: o tranziție nepermisă primește `409 identity.user.invalid_transition`, iar revocarea unei invitații care nu mai e în așteptare, `409 identity.invitation.not_pending`. Dezactivarea este definitivă: se poate ridica doar o suspendare.
 

@@ -289,6 +289,23 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
         (await sg.PostAsync($"/api/v1/users/invitations/{foreign}/revoke", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
+    [Theory]
+    [InlineData(AppRoles.Admin)]
+    [InlineData(AppRoles.GeneralSecretariat)]
+    public async Task The_general_secretariat_cannot_revoke_an_invitation_it_could_not_have_sent(string role)
+    {
+        var (adminId, admin) = await ActorAsync(AppRoles.Admin);
+        var (_, sg) = await ActorAsync(AppRoles.GeneralSecretariat);
+        var invitation = await ProvisioningSeed.InvitationAsync(_database, $"{Guid.CreateVersion7():N}@ura.example", $$"""[{"role":"{{role}}"}]""", adminId);
+
+        var refused = await sg.PostAsync($"/api/v1/users/invitations/{invitation}/revoke", null, Ct);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await refused.Content.ReadFromJsonAsync<GenesisProblem>(Ct))!.Code.Should().Be("identity.user.role_not_assignable");
+        (await ProvisioningSeed.ScalarAsync<string>(_database, "SELECT status FROM genesis.user_invitation WHERE id = $1", invitation)).Should().Be("pending");
+        (await admin.PostAsync($"/api/v1/users/invitations/{invitation}/revoke", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
     [Fact]
     public async Task Invitations_page_by_cursor_in_a_stable_order_and_filter_by_status()
     {
