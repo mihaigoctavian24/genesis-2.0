@@ -72,7 +72,7 @@ internal sealed class CalendarExceptions(IUnitOfWork unitOfWork, ICallerContext 
 
             var (create, note) = checkedBody.Value;
             var weeks = await db.TeachingWeeks.AsNoTracking().Where(w => w.SemesterId == semesterId).OrderBy(w => w.WeekNo).ToListAsync(ct);
-            if (new SemesterWeeks([.. weeks.Select(w => new ProposedWeek(w.WeekNo, w.Monday))]).WeekOf(create.Day) is null)
+            if (new SemesterWeeks([.. weeks.Select(w => new ProposedWeek(w.WeekNo, w.Monday))], loaded.Value.StartDate, loaded.Value.EndDate).WeekOf(create.Day) is null)
             {
                 return CalendarResult<CalendarExceptionDto>.Failed(
                     StatusCodes.Status422UnprocessableEntity,

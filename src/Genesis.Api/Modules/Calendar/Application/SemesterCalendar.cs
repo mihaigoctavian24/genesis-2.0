@@ -34,6 +34,7 @@ internal sealed class SemesterCalendar(IUnitOfWork unitOfWork, ICallerContext ca
 
         return new Snapshot(
             semesterId,
+            (loaded.Value.StartDate, loaded.Value.EndDate),
             [.. weeks.Select(w => new SemesterWeekView(w.WeekNo, w.Monday, w.Parity ?? (w.WeekNo % 2 == 1 ? "odd" : "even")))],
             periods.ToDictionary(p => p.Id, p => p.WeekMask),
             periods.ToDictionary(p => p.Code, p => p.WeekMask, StringComparer.Ordinal),
@@ -51,6 +52,7 @@ internal sealed class SemesterCalendar(IUnitOfWork unitOfWork, ICallerContext ca
 
         public Snapshot(
             Guid semesterId,
+            (DateOnly Start, DateOnly End) dates,
             IReadOnlyList<SemesterWeekView> weeks,
             IReadOnlyDictionary<Guid, WeekMask> byId,
             IReadOnlyDictionary<string, WeekMask> byCode,
@@ -59,7 +61,7 @@ internal sealed class SemesterCalendar(IUnitOfWork unitOfWork, ICallerContext ca
         {
             SemesterId = semesterId;
             Weeks = weeks;
-            _weeks = new SemesterWeeks([.. weeks.Select(w => new ProposedWeek(w.WeekNo, w.Monday))]);
+            _weeks = new SemesterWeeks([.. weeks.Select(w => new ProposedWeek(w.WeekNo, w.Monday))], dates.Start, dates.End);
             _byId = byId;
             _byCode = byCode;
             _days = days;

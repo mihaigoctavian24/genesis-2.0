@@ -8,12 +8,21 @@ public sealed class SemesterWeeks
 {
     private const int WeekDays = 7;
     private readonly int[] _mondays;
+    private readonly int _start;
+    private readonly int _end;
 
-    /// <summary>Builds the lookup from weeks numbered 1..N in increasing order of Monday.</summary>
+    /// <summary>
+    /// Builds the lookup from weeks numbered 1..N in increasing order of Monday, for the semester
+    /// [<paramref name="semesterStart"/>, <paramref name="semesterEnd"/>].
+    /// </summary>
     /// <exception cref="ArgumentException">The weeks are not numbered 1..N or exceed 63.</exception>
-    public SemesterWeeks(IReadOnlyList<ProposedWeek> weeks)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="semesterEnd"/> is before <paramref name="semesterStart"/>.</exception>
+    public SemesterWeeks(IReadOnlyList<ProposedWeek> weeks, DateOnly semesterStart, DateOnly semesterEnd)
     {
         ArgumentNullException.ThrowIfNull(weeks);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(semesterStart, semesterEnd);
+        _start = semesterStart.DayNumber;
+        _end = semesterEnd.DayNumber;
         if (weeks.Count > WeekMask.MaxWeeks)
         {
             throw new ArgumentException($"A semester has at most {WeekMask.MaxWeeks.ToString(CultureInfo.InvariantCulture)} weeks.", nameof(weeks));
@@ -53,13 +62,23 @@ public sealed class SemesterWeeks
     }
 
     /// <summary>
-    /// The weeks in which the ISO weekday is a holiday or a no-teaching day, either global or for
-    /// <paramref name="facultyId"/> (P10.3, H_d). Makeup days are not considered.
+    /// The weeks in which the ISO weekday is closed: a holiday or a no-teaching day, either global or for
+    /// <paramref name="facultyId"/> (P10.3, H_d), or a day of a partial first or last week that falls outside the
+    /// semester dates. Makeup days are not considered.
     /// </summary>
     public WeekMask HolidayMask(int isoDay, Guid? facultyId, IEnumerable<CalendarDay> days)
     {
         ArgumentNullException.ThrowIfNull(days);
         var mask = WeekMask.Empty;
+        for (var i = 0; i < _mondays.Length; i++)
+        {
+            var day = _mondays[i] + isoDay - 1;
+            if (day < _start || day > _end)
+            {
+                mask |= WeekMask.FromWeek(i + 1);
+            }
+        }
+
         foreach (var calendarDay in days)
         {
             var closes = calendarDay.Kind is CalendarDay.Holiday or CalendarDay.NoTeaching;
