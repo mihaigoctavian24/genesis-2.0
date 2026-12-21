@@ -58,7 +58,7 @@ chmod +x "$tmp/bin/curl"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 reset_log() { rm -rf "$tmp/log"; mkdir -p "$tmp/log"; }
 run() {
-  PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_GET="${STUB_GET:-$tmp/current.json}" \
+  CHECK_ATTEMPTS=1 PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" STUB_GET="${STUB_GET:-$tmp/current.json}" \
     bash "$pub/deploy/supabase/configure-auth.sh" --env-local "$repo/.env.local" --backup-dir "$tmp/backups" "$@"
 }
 

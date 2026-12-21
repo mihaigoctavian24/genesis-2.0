@@ -170,7 +170,22 @@ show_diff() { # <current> <body>
   ' "$2"
 }
 
+# A saved change reaches the read endpoint after a few seconds, so a failing check is repeated (6 times, 10 s apart;
+# CHECK_ATTEMPTS and CHECK_INTERVAL change that) and only the last attempt is reported.
 do_check() {
+  local attempt attempts="${CHECK_ATTEMPTS:-6}" interval="${CHECK_INTERVAL:-10}"
+  for ((attempt = 1; attempt <= attempts; attempt++)); do
+    if check_once > "$work/check.out"; then
+      cat "$work/check.out"
+      return 0
+    fi
+    [ "$attempt" -lt "$attempts" ] && sleep "$interval"
+  done
+  cat "$work/check.out"
+  return 1
+}
+
+check_once() {
   local cur="$work/current.json" failed=0
   fetch_current "$cur"
   assert() { # <description> <jq-expression>
