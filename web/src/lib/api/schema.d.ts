@@ -11,9 +11,28 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Returns the authenticated caller. */
+        /** Returns the authenticated caller, creating the account on the first sign-in when the institution's rules allow it. */
         get: operations["getMe"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the caller's language or display name. */
+        patch: operations["updateMe"];
+        trace?: never;
+    };
+    "/api/v1/institution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the institution's public record: names, logo and e-mail domains. Needs no sign-in. */
+        get: operations["getInstitution"];
+        /** Replaces the institution's record; needs an administrator in a second-factor session and If-Match. */
+        put: operations["updateInstitution"];
         post?: never;
         delete?: never;
         options?: never;
@@ -365,10 +384,74 @@ export interface components {
                 [key: string]: string[];
             };
         };
-        /** @description The authenticated caller, as identified by the `sub` claim of the access token. */
+        /** @description The public face of the institution (`GET /institution`, readable without signing in). */
+        InstitutionDto: {
+            /** @description Full name. */
+            name: string;
+            /** @description Short name or acronym. */
+            shortName: string;
+            /** @description Location of the logo, or null. */
+            logoUrl: null | string;
+            /** @description E-mail domains that may sign in. */
+            allowedEmailDomains: string[];
+            /** @description The subset of allowed domains whose holders are students. */
+            studentEmailDomains: string[];
+        };
+        /** @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains. */
+        InstitutionUpdate: {
+            /** @description Full name. */
+            name: string;
+            /** @description Short name or acronym. */
+            shortName: string;
+            /** @description Location of the logo, or null. */
+            logoUrl: null | string;
+            /** @description E-mail domains that may sign in (at least one). */
+            allowedEmailDomains: string[];
+            /** @description The subset of allowed domains whose holders are students. */
+            studentEmailDomains: string[];
+        };
+        /** @description The authenticated caller as the database knows them (P09 §3.1, `GET /me`). */
         MeDto: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The account id, the `sub` claim of the access token.
+             */
             id: string;
+            /** @description The account's e-mail address. */
+            email: string;
+            /** @description The name shown in the interface. */
+            displayName: string;
+            /** @description Interface language, `ro` or `en`. */
+            language: string;
+            /** @description Account status: `active`, `suspended` or `deactivated`. */
+            status: string;
+            /** @description Every role grant of the account, before second-factor filtering. */
+            roles: components["schemas"]["RoleGrantDto"][];
+            /**
+             * Format: uuid
+             * @description The teacher record linked to the account, or null when there is none.
+             */
+            teacherId: null | string;
+            /** @description The student groups the account belongs to. */
+            studentGroups: string[];
+            /** @description `active`, or `student_without_group` for a student who belongs to no group yet. */
+            state: string;
+            /** @description Whether the account needs a second factor and the assurance level of this session. */
+            mfa: components["schemas"]["MfaDto"];
+        };
+        /** @description Body of `PATCH /me`: only the fields present are changed. */
+        MeUpdate: {
+            /** @description Interface language, `ro` or `en`. */
+            language?: null | string;
+            /** @description The name shown in the interface, 1 to 120 characters. */
+            displayName?: null | string;
+        };
+        /** @description Second-factor state of the caller. */
+        MfaDto: {
+            /** @description True when the account holds `admin` or `general_secretariat`, which work only in an `aal2` session. */
+            required: boolean;
+            /** @description Assurance level of the current session: `aal1` or `aal2`. */
+            aal: string;
         };
         /** @description A planning phase of a semester with its date window. */
         PlanningPhaseDto: {
@@ -407,6 +490,21 @@ export interface components {
              * @description Last day of the phase.
              */
             endsOn: string;
+        };
+        /** @description A role granted to an account. */
+        RoleGrantDto: {
+            /** @description Role code: `admin`, `general_secretariat`, `faculty_secretariat`, `dean_office`, `teacher` or `student`. */
+            role: string;
+            /**
+             * Format: uuid
+             * @description The faculty the grant is scoped to, or null.
+             */
+            facultyId: null | string;
+            /**
+             * Format: uuid
+             * @description The program the grant is scoped to, or null.
+             */
+            programId: null | string;
         };
         /**
          * @description Body of `POST /semesters`. There is no copy member: copying exists only as `copyFrom` on
@@ -611,6 +709,191 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getInstitution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionDto"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    updateInstitution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstitutionUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstitutionDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };

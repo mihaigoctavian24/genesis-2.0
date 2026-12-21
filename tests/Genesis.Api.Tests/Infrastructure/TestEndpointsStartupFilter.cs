@@ -14,6 +14,10 @@ internal sealed partial class TestEndpointsStartupFilter : IStartupFilter
         next(app);
         app.UseEndpoints(endpoints =>
         {
+            // Any authenticated caller; hosts without a database cannot serve /me, which reads the account.
+            endpoints.MapGet("/api/v1/__test/whoami", (System.Security.Claims.ClaimsPrincipal user) =>
+                Results.Ok(new { id = user.FindFirst("sub")?.Value })).RequireAuthorization();
+
             endpoints.MapGet("/api/v1/__test/throw", (Func<IResult>)(() =>
                 throw new InvalidOperationException("secret internal failure detail"))).RequireAuthorization();
 

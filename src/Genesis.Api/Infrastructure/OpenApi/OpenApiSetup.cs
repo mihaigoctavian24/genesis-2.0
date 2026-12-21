@@ -20,6 +20,7 @@ public static class OpenApiSetup
             });
             options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
             options.AddOperationTransformer<ProblemSchemaTransformer>();
+            options.AddOperationTransformer<AnonymousOperationTransformer>();
         });
 
         return services;

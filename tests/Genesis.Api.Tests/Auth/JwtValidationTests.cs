@@ -9,7 +9,7 @@ namespace Genesis.Api.Tests.Auth;
 [Trait("TC", "TC-72")]
 public sealed class JwtValidationTests : IDisposable
 {
-    private const string MePath = "/api/v1/me";
+    private const string MePath = "/api/v1/__test/whoami";
 
     private readonly GenesisApiFactory _factory = new();
 

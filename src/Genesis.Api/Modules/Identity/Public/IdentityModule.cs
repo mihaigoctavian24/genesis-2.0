@@ -20,6 +20,8 @@ public static class IdentityModule
         services.TryAddSingleton<AccessChangeBus>();
         services.AddHttpContextAccessor();
         services.TryAddScoped<IdentityProvisioning>();
+        services.TryAddScoped<MeService>();
+        services.TryAddScoped<InstitutionService>();
         return services;
     }
 }

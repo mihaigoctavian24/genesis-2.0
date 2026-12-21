@@ -15,7 +15,7 @@ public sealed class CorrelationTests : IDisposable
     {
         var client = _factory.Client(_factory.Issuer.CreateToken());
 
-        var response = await client.GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await client.GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         var correlation = response.Headers.GetValues("X-Correlation-Id").Single();
         correlation.Should().MatchRegex("^[0-9a-f]{32}$");
@@ -26,7 +26,7 @@ public sealed class CorrelationTests : IDisposable
     [Fact]
     public async Task ProblemTraceIdEqualsTheCorrelationHeader()
     {
-        var response = await _factory.Client(null).GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await _factory.Client(null).GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
         problem.GetProperty("traceId").GetString().Should().Be(response.Headers.GetValues("X-Correlation-Id").Single());
@@ -72,7 +72,7 @@ public sealed class CorrelationTests : IDisposable
     public async Task InboundTraceparentDoesNotChooseTheTraceId()
     {
         const string clientTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
-        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/__test/whoami");
         request.Headers.Add("traceparent", $"00-{clientTraceId}-00f067aa0ba902b7-01");
         request.Headers.Add("tracestate", "vendor=attacker");
         request.Headers.Add("baggage", "user=attacker");

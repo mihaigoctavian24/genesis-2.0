@@ -52,6 +52,16 @@ public sealed class OpenApiDocumentTests
     }
 
     [Fact]
+    public void OnlyTheAnonymousOperationHasAnEmptySecurityRequirement()
+    {
+        var institution = Document["paths"]!["/api/v1/institution"]!;
+
+        institution["get"]!["security"]!.AsArray().Should().BeEmpty();
+        institution["put"]!["security"]!.AsArray().Should().ContainSingle();
+        Document["paths"]!["/api/v1/me"]!["get"]!["security"]!.AsArray().Should().ContainSingle();
+    }
+
+    [Fact]
     public void HealthEndpointsAreNotPartOfTheContract()
     {
         Document["paths"]!.AsObject().Select(p => p.Key).Should().NotContain(p => p.StartsWith("/health", StringComparison.Ordinal));

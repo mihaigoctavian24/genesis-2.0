@@ -3,7 +3,7 @@ using Microsoft.OpenApi;
 
 namespace Genesis.Api.Infrastructure.OpenApi;
 
-/// <summary>Declares the JWT bearer scheme, requires it on every <c>/api/v1</c> operation and keeps non-API paths out of the contract.</summary>
+/// <summary>Declares the JWT bearer scheme, requires it on every <c>/api/v1</c> operation that does not allow anonymous callers and keeps non-API paths out of the contract.</summary>
 internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransformer
 {
     private const string SchemeName = "Bearer";
@@ -27,7 +27,13 @@ internal sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransfor
 
         foreach (var operation in document.Paths.SelectMany(p => p.Value.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>()))
         {
-            operation.Security ??= [];
+            // An operation that allows anonymous callers already carries an empty requirement list and keeps it.
+            if (operation.Security is not null)
+            {
+                continue;
+            }
+
+            operation.Security = [];
             operation.Security.Add(new OpenApiSecurityRequirement
             {
                 [new OpenApiSecuritySchemeReference(SchemeName, document)] = [],

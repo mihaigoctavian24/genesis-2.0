@@ -32,7 +32,7 @@ public sealed class AnonymousEndpointsTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTheHealthEndpointsAreAnonymous()
+    public void OnlyTheHealthEndpointsAndTheInstitutionReadAreAnonymous()
     {
         var anonymous = Endpoints()
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
@@ -40,17 +40,25 @@ public sealed class AnonymousEndpointsTests : IDisposable
             .Order()
             .ToList();
 
-        anonymous.Should().Equal("/health/live", "/health/ready");
+        anonymous.Should().Equal("/api/v1/institution", "/health/live", "/health/ready");
     }
 
     [Fact]
-    public void EveryApiRouteRequiresAuthorization()
+    public void EveryApiRouteRequiresAuthorizationExceptTheInstitutionRead()
     {
-        var api = Endpoints().Where(e => e.RoutePattern.RawText!.StartsWith("/api/v1", StringComparison.Ordinal)).ToList();
+        var api = Endpoints()
+            .Where(e => e.RoutePattern.RawText!.StartsWith("/api/v1", StringComparison.Ordinal))
+            .Where(e => !IsInstitutionRead(e))
+            .ToList();
 
         api.Should().NotBeEmpty();
         api.Should().OnlyContain(e => RequiresAuthorization(e));
     }
+
+    // GET /institution is the one public API read; PUT on the same path still requires authorization.
+    private static bool IsInstitutionRead(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true
+        && endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "getInstitution";
 
     private static bool RequiresAuthorization(RouteEndpoint endpoint) =>
         endpoint.Metadata.GetMetadata<IAuthorizeData>() is not null

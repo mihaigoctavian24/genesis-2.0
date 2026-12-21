@@ -73,7 +73,7 @@ public sealed class ProblemDetailsTests : IDisposable
     [Fact]
     public async Task UnauthenticatedCallKeepsItsProblemShape()
     {
-        var response = await _factory.Client(null).GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await _factory.Client(null).GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         await AssertProblem(response, HttpStatusCode.Unauthorized, "auth.unauthenticated");
     }
@@ -81,7 +81,7 @@ public sealed class ProblemDetailsTests : IDisposable
     [Fact]
     public async Task ApiResponsesCarryHardeningHeaders()
     {
-        var response = await Authenticated().GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await Authenticated().GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         response.Headers.GetValues("X-Content-Type-Options").Should().ContainSingle().Which.Should().Be("nosniff");
         response.Headers.CacheControl.Should().NotBeNull();
@@ -91,7 +91,7 @@ public sealed class ProblemDetailsTests : IDisposable
     [Fact]
     public async Task ProblemResponsesAlsoCarryHardeningHeaders()
     {
-        var response = await _factory.Client(null).GetAsync("/api/v1/me", TestContext.Current.CancellationToken);
+        var response = await _factory.Client(null).GetAsync("/api/v1/__test/whoami", TestContext.Current.CancellationToken);
 
         response.Headers.GetValues("X-Content-Type-Options").Should().ContainSingle().Which.Should().Be("nosniff");
         response.Headers.CacheControl.Should().NotBeNull();

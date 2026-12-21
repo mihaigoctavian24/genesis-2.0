@@ -1,6 +1,5 @@
 using System.Net;
 using Genesis.Api.Infrastructure.Auth;
-using Genesis.Contracts.Identity;
 using Genesis.Database.Tests.Calendar.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -36,10 +35,10 @@ public sealed class CalendarApiFactoryTests(PostgresFixture fixture) : IAsyncLif
     {
         var user = Guid.CreateVersion7();
 
-        var response = await _data.Client(user, roles: null).GetAsync("/api/v1/me", Ct);
+        var response = await _data.Client(user, roles: null).GetAsync("/api/v1/__test/caller", Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<MeDto>(Ct))!.Id.Should().Be(user);
+        (await response.Content.ReadFromJsonAsync<CalendarApiFactory.CallerProbe>(Ct))!.UserId.Should().Be(user);
     }
 
     [Fact]
