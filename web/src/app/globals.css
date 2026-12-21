@@ -6,7 +6,21 @@
  */
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * The dark theme (P11 · Modul luminos și modul întunecat): a saved choice puts `dark` or `light` on the root
+ * (src/lib/theme); without one the system decides through `prefers-color-scheme`, with no script, so the first
+ * paint is right and an operating-system switch applies live.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+}
 
 :root {
   --c-canvas: #e7e6e2;
@@ -139,75 +153,79 @@
   --c-on-badge: #ffffff;
 }
 
-.dark {
-  color-scheme: dark;
-  --c-canvas: #0f0f11;
-  --c-surface: #17171a;
-  --c-raised: #202024;
-  --c-inset: #2a2a2f;
-  --c-line: #ffffff14;
-  --c-ink: #f1f0ec;
-  --c-text-2: #a6a5ab;
-  --c-text-3: #6c6b71;
-  --c-ok: #3fc48e;
-  --c-ok-soft: #183327;
-  --c-warn: #e3a640;
-  --c-warn-soft: #362a14;
-  --c-err: #f06a62;
-  --c-err-soft: #3a1f1d;
-  --c-contrast: #2c2c32;
-  --c-on-contrast: #f1f0ec;
-  --c-on-contrast-2: #ffffff73;
-  --c-highlight: #ffffff0f;
-  --c-shadow: #00000066;
-  --c-active-stroke: #ffffff1f;
-  --c-rail: #09090b;
-  --c-rail-sink: #000000cc;
-  --c-rail-lip: #ffffff14;
-  --c-rail-drop: #00000000;
-  --c-grain: 0.13;
-  --c-rail-drop-1: #00000000;
-  --c-grain-on: 1;
-  --c-well: #0000004d;
-  --c-well-sink: #000000d9;
-  --c-well-lip: #ffffff12;
-  --c-float: #2c2c33;
-  --c-float-top: #3a3a42;
-  --c-float-hi: #ffffff2e;
-  --c-float-shadow: #000000f2;
-  --c-float-ambient: #00000080;
-  --c-glass-tint: #ffffff0a;
-  --c-glass-glow: #ffffff12;
-  --c-glass-rim-hi: #ffffff66;
-  --c-glass-rim-mid: #ffffff0a;
-  --c-glass-rim-mid2: #ffffff05;
-  --c-glass-rim-lo: #ffffff33;
-  --c-glass-inner: #ffffff14;
-  --c-glass-shadow: #00000040;
-  --c-raised-a: #26262bf2;
-  --c-raised-b: #26262be6;
-  --c-sheen: #ffffff08;
-  --c-ledge: #00000066;
-  --c-ledge-pin: #00000066;
-  --c-inner-hi: #ffffff0d;
-  --c-scrim: #17171ab8;
-  --c-inset-0: #2a2a2f00;
-  --c-dot-lip: #ffffff1a;
-  --c-sink: #00000080;
-  --c-ok-ink: #2e9e72;
-  --c-warn-ink: #c98a1e;
-  --c-err-ink: #dd6761;
-  --c-text-3-hc: #a6a5ab;
-  --c-overlap-tint: #f06a6214;
-  --c-overlap-glow: #ffffff33;
-  --c-overlap-rim-hi: #ffb3ade6;
-  --c-overlap-rim-mid: #f06a6299;
-  --c-overlap-rim-mid2: #f06a6280;
-  --c-overlap-rim-lo: #f06a62cc;
-  --c-overlap-inner: #ffffff26;
-  --c-track: #00000040;
-  --c-track-sink: #000000a6;
-  --c-track-lip: #ffffff14;
+:root {
+  color-scheme: light;
+
+  @variant dark {
+    color-scheme: dark;
+    --c-canvas: #0f0f11;
+    --c-surface: #17171a;
+    --c-raised: #202024;
+    --c-inset: #2a2a2f;
+    --c-line: #ffffff14;
+    --c-ink: #f1f0ec;
+    --c-text-2: #a6a5ab;
+    --c-text-3: #6c6b71;
+    --c-ok: #3fc48e;
+    --c-ok-soft: #183327;
+    --c-warn: #e3a640;
+    --c-warn-soft: #362a14;
+    --c-err: #f06a62;
+    --c-err-soft: #3a1f1d;
+    --c-contrast: #2c2c32;
+    --c-on-contrast: #f1f0ec;
+    --c-on-contrast-2: #ffffff73;
+    --c-highlight: #ffffff0f;
+    --c-shadow: #00000066;
+    --c-active-stroke: #ffffff1f;
+    --c-rail: #09090b;
+    --c-rail-sink: #000000cc;
+    --c-rail-lip: #ffffff14;
+    --c-rail-drop: #00000000;
+    --c-grain: 0.13;
+    --c-rail-drop-1: #00000000;
+    --c-grain-on: 1;
+    --c-well: #0000004d;
+    --c-well-sink: #000000d9;
+    --c-well-lip: #ffffff12;
+    --c-float: #2c2c33;
+    --c-float-top: #3a3a42;
+    --c-float-hi: #ffffff2e;
+    --c-float-shadow: #000000f2;
+    --c-float-ambient: #00000080;
+    --c-glass-tint: #ffffff0a;
+    --c-glass-glow: #ffffff12;
+    --c-glass-rim-hi: #ffffff66;
+    --c-glass-rim-mid: #ffffff0a;
+    --c-glass-rim-mid2: #ffffff05;
+    --c-glass-rim-lo: #ffffff33;
+    --c-glass-inner: #ffffff14;
+    --c-glass-shadow: #00000040;
+    --c-raised-a: #26262bf2;
+    --c-raised-b: #26262be6;
+    --c-sheen: #ffffff08;
+    --c-ledge: #00000066;
+    --c-ledge-pin: #00000066;
+    --c-inner-hi: #ffffff0d;
+    --c-scrim: #17171ab8;
+    --c-inset-0: #2a2a2f00;
+    --c-dot-lip: #ffffff1a;
+    --c-sink: #00000080;
+    --c-ok-ink: #2e9e72;
+    --c-warn-ink: #c98a1e;
+    --c-err-ink: #dd6761;
+    --c-text-3-hc: #a6a5ab;
+    --c-overlap-tint: #f06a6214;
+    --c-overlap-glow: #ffffff33;
+    --c-overlap-rim-hi: #ffb3ade6;
+    --c-overlap-rim-mid: #f06a6299;
+    --c-overlap-rim-mid2: #f06a6280;
+    --c-overlap-rim-lo: #f06a62cc;
+    --c-overlap-inner: #ffffff26;
+    --c-track: #00000040;
+    --c-track-sink: #000000a6;
+    --c-track-lip: #ffffff14;
+  }
 }
 
 :root {
@@ -863,6 +881,16 @@
 :root[data-auth-morph="close"]::view-transition-old(root) {
   z-index: 1;
   animation: motion-fade-out var(--motion-exit) var(--motion-ease-in) both;
+}
+
+/*
+ * A saved theme change cross-fades the whole page once, in the entrance time (opacity only, so it holds under
+ * reduced motion too). The first load never animates: the theme is already right at the first paint.
+ */
+:root[data-theme-switch]::view-transition-old(root),
+:root[data-theme-switch]::view-transition-new(root) {
+  animation-duration: var(--motion-enter);
+  animation-timing-function: var(--motion-ease-out);
 }
 
 /* Continuous animations stop under reduced motion (WCAG 2.3.3). */
