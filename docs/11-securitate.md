@@ -494,7 +494,7 @@ Celelalte antete ale aplicației web: `Strict-Transport-Security: max-age=630720
 
 ### 6.2 CORS
 
-CORS pe API este limitat la originea exactă a aplicației web, printr-o listă permisă pe mediu (producție, preproducție), fără *wildcard* și fără domeniile de previzualizare, care folosesc API-ul de preproducție. Metodele permise sunt `GET`, `POST`, `PUT`, `PATCH`, `DELETE`; antetele permise `Authorization`, `Content-Type`, `If-Match`, `Idempotency-Key`; antetele expuse `ETag`, `Retry-After`, `Location`. `AllowCredentials` este dezactivat, pentru că API-ul nu folosește cookie-uri.
+CORS pe API este limitat la originea exactă a aplicației web, printr-o listă permisă pe mediu (producție, preproducție), fără *wildcard* și fără domeniile de previzualizare, care folosesc API-ul de preproducție. Metodele permise sunt `GET`, `POST`, `PUT`, `PATCH`, `DELETE`; antetele permise `Authorization`, `Content-Type`, `If-Match`, `Idempotency-Key`, plus `X-Requested-With` și `X-SignalR-User-Agent`, pe care clientul SignalR din browser le trimite la negociere; antetele expuse `ETag`, `Retry-After`, `Location`, `X-Correlation-Id`. `AllowCredentials` este dezactivat, pentru că API-ul nu folosește cookie-uri; de aceea clientul SignalR din aplicația web se construiește cu `withCredentials: false` (implicit, biblioteca cere `credentials: include`, pe care browserul l-ar bloca), cu tokenul dat prin `accessTokenFactory`.
 
 ### 6.3 Limitarea ratei
 

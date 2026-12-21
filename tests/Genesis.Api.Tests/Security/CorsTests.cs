@@ -42,7 +42,8 @@ public sealed class CorsTests : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Options, "/hubs/genesis/negotiate");
         request.Headers.Add("Origin", "https://web.test");
         request.Headers.Add("Access-Control-Request-Method", "POST");
-        request.Headers.Add("Access-Control-Request-Headers", "x-signalr-user-agent, authorization");
+        // What the browser client of @microsoft/signalr sends on negotiate (FetchHttpClient adds X-Requested-With).
+        request.Headers.Add("Access-Control-Request-Headers", "x-requested-with, x-signalr-user-agent, authorization");
 
         var response = await _factory.CreateClient().SendAsync(request, TestContext.Current.CancellationToken);
 
@@ -50,7 +51,10 @@ public sealed class CorsTests : IDisposable
         response.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle().Which.Should().Be("https://web.test");
         response.Headers.GetValues("Access-Control-Allow-Headers").Single()
             .Split(',', StringSplitOptions.TrimEntries)
-            .Should().Contain(["X-SignalR-User-Agent", "Authorization"]);
+            .Should().Contain(["X-Requested-With", "X-SignalR-User-Agent", "Authorization"]);
+
+        // No credentials: the web client connects with withCredentials: false.
+        response.Headers.Contains("Access-Control-Allow-Credentials").Should().BeFalse();
     }
 
     [Fact]
