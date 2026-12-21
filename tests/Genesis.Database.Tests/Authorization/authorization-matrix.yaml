@@ -41,3 +41,285 @@ endpoints:
       teacher: unauthenticated
       student: unauthenticated
       anonymous: unauthenticated
+
+  - id: getInstitution
+    request: { route: "GET /api/v1/institution" }
+    outcomes: *everyone
+
+  - id: updateInstitution
+    request:
+      route: "PUT /api/v1/institution"
+      body: "{body.institution}"
+      headers: { If-Match: "*" }
+    writes: [institution, audit_event]
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: deny
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getMe
+    request: { route: "GET /api/v1/me" }
+    outcomes: &authenticated
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: allow
+      anonymous: unauthenticated
+
+  - id: updateMe
+    request:
+      route: "PATCH /api/v1/me"
+      body: "{body.me}"
+    writes: [app_user, audit_event]
+    outcomes: *authenticated
+
+  # Accounts, roles and invitations
+  - id: listUsers
+    request: { route: "GET /api/v1/users" }
+    outcomes: &usersManage
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getUser
+    request: { route: "GET /api/v1/users/{rel.user}" }
+    relation: unrelated
+    outcomes: *usersManage
+
+  - id: replaceUserRoles
+    request:
+      route: "PUT /api/v1/users/{rel.user}/roles"
+      body: "{body.roles}"
+      headers: { If-Match: "*" }
+    writes: [app_user, role_assignment, audit_event]
+    relation: unrelated
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow, aal2.own: deny }
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: suspendUser
+    request: { route: "POST /api/v1/users/{rel.user}/suspend" }
+    writes: [app_user, role_assignment, audit_event]
+    relation: unrelated
+    outcomes: *usersManage
+
+  - id: reactivateUser
+    request: { route: "POST /api/v1/users/{rel.suspendedUser}/reactivate" }
+    writes: [app_user, role_assignment, audit_event]
+    outcomes: *usersManage
+
+  - id: deactivateUser
+    request: { route: "POST /api/v1/users/{rel.user}/deactivate" }
+    writes: [app_user, role_assignment, audit_event]
+    success: 204
+    relation: unrelated
+    outcomes: *usersManage
+
+  - id: inviteUsers
+    request:
+      route: "POST /api/v1/users/invitations"
+      body: "{body.invite}"
+    writes: [user_invitation, audit_event]
+    success: 202
+    outcomes: &invitations
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: listInvitations
+    request: { route: "GET /api/v1/users/invitations" }
+    outcomes: *invitations
+
+  - id: revokeInvitation
+    request: { route: "POST /api/v1/users/invitations/{rel.invitation}/revoke" }
+    writes: [user_invitation, audit_event]
+    success: 204
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, unrelated: hidden }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # Students of a group
+  - id: listGroupStudents
+    request: { route: "GET /api/v1/groups/{rel.group}/students" }
+    outcomes: &groupRead
+      admin: { aal1: mfa, aal2.own: allow, aal2.other_faculty: allow }
+      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.other_faculty: allow }
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: { own: allow, other_faculty: hidden }
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: addGroupStudent
+    request:
+      route: "POST /api/v1/groups/{rel.group}/students"
+      body: "{body.studentEmail}"
+    writes: [student_membership, pending_student_membership, audit_event]
+    outcomes: &groupWrite
+      admin: { aal1: mfa, aal2.own: allow, aal2.other_faculty: allow }
+      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.other_faculty: allow }
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: removeGroupStudent
+    request: { route: "DELETE /api/v1/groups/{rel.group}/students/{rel.member}" }
+    writes: [student_membership, pending_student_membership, audit_event]
+    success: 204
+    outcomes: *groupWrite
+
+  - id: removePendingGroupStudent
+    request:
+      route: "DELETE /api/v1/groups/{rel.group}/students/pending"
+      query: "email={rel.pendingEmail}"
+    writes: [student_membership, pending_student_membership, audit_event]
+    success: 204
+    outcomes: *groupWrite
+
+  # Academic calendar
+  - id: listAcademicYears
+    request: { route: "GET /api/v1/academic-years" }
+    outcomes: *authenticated
+
+  - id: createAcademicYear
+    request:
+      route: "POST /api/v1/academic-years"
+      body: "{body.academicYear}"
+    writes: [academic_year, semester, teaching_week, delivery_period, audit_event]
+    success: 201
+    outcomes: &calendarWrite
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: listSemesters
+    request: { route: "GET /api/v1/semesters" }
+    outcomes: *authenticated
+
+  - id: createSemester
+    request:
+      route: "POST /api/v1/semesters"
+      body: "{body.semester}"
+    writes: [semester, teaching_week, delivery_period, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: getSemester
+    request: { route: "GET /api/v1/semesters/{semester}" }
+    outcomes: *authenticated
+
+  - id: updateSemester
+    request:
+      route: "PATCH /api/v1/semesters/{semester}"
+      body: "{body.semesterPatch}"
+      headers: { If-Match: "*" }
+    writes: [semester, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listTeachingWeeks
+    request: { route: "GET /api/v1/semesters/{semester}/weeks" }
+    outcomes: *authenticated
+
+  - id: replaceTeachingWeeks
+    request:
+      route: "PUT /api/v1/semesters/{semester}/weeks"
+      body: "{body.weeks}"
+      headers: { If-Match: "*" }
+    writes: [teaching_week, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listDeliveryPeriods
+    request: { route: "GET /api/v1/semesters/{semester}/delivery-periods" }
+    outcomes: *authenticated
+
+  - id: replaceDeliveryPeriods
+    request:
+      route: "PUT /api/v1/semesters/{semester}/delivery-periods"
+      body: "{body.periods}"
+      headers: { If-Match: "*" }
+    writes: [delivery_period, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listPlanningPhases
+    request: { route: "GET /api/v1/semesters/{semester}/phases" }
+    outcomes: *authenticated
+
+  - id: replacePlanningPhases
+    request:
+      route: "PUT /api/v1/semesters/{semester}/phases"
+      body: "{body.phases}"
+      headers: { If-Match: "*" }
+    writes: [planning_phase, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listCalendarExceptions
+    request: { route: "GET /api/v1/semesters/{semester}/exceptions" }
+    outcomes: *authenticated
+
+  - id: createCalendarException
+    request:
+      route: "POST /api/v1/semesters/{semester}/exceptions"
+      body: "{body.exception}"
+    writes: [calendar_exception, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: deleteCalendarException
+    request: { route: "DELETE /api/v1/semesters/{semester}/exceptions/{exception}" }
+    writes: [calendar_exception, audit_event]
+    success: 204
+    outcomes: *calendarWrite
+
+  - id: listTimeGrids
+    request: { route: "GET /api/v1/time-grids" }
+    outcomes: *authenticated
+
+  - id: getTimeGrid
+    request: { route: "GET /api/v1/time-grids/{timeGrid}" }
+    outcomes: *authenticated
+
+  - id: createTimeGrid
+    request:
+      route: "POST /api/v1/time-grids"
+      body: "{body.timeGrid}"
+    writes: [time_grid, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: updateTimeGrid
+    request:
+      route: "PATCH /api/v1/time-grids/{timeGrid}"
+      body: "{body.timeGridPatch}"
+      headers: { If-Match: "*" }
+    writes: [time_grid, audit_event]
+    outcomes: *calendarWrite
