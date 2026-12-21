@@ -37,4 +37,24 @@ describe("mfa bus", () => {
 
     await expect(requestVerification()).resolves.toBe(false);
   });
+
+  it("settles an open verification as refused when the dialog unregisters, and serves the next dialog", async () => {
+    const first = registerVerifier(() => new Promise<boolean>(() => undefined));
+    const waiting = requestVerification();
+
+    first();
+
+    await expect(waiting).resolves.toBe(false);
+    unregister = registerVerifier(() => Promise.resolve(true));
+    await expect(requestVerification()).resolves.toBe(true);
+  });
+
+  it("ignores a stale unregister after a newer dialog registered", async () => {
+    const stale = registerVerifier(() => Promise.resolve(false));
+    unregister = registerVerifier(() => Promise.resolve(true));
+
+    stale();
+
+    await expect(requestVerification()).resolves.toBe(true);
+  });
 });

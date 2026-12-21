@@ -23,17 +23,21 @@ export function MfaDialog() {
   const [open, setOpen] = useState(false);
   const resolver = useRef<((verified: boolean) => void) | undefined>(undefined);
 
-  useEffect(
-    () =>
-      registerVerifier(
-        () =>
-          new Promise<boolean>((resolve) => {
-            resolver.current = resolve;
-            setOpen(true);
-          }),
-      ),
-    [],
-  );
+  useEffect(() => {
+    const unregister = registerVerifier(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolver.current = resolve;
+          setOpen(true);
+        }),
+    );
+    return () => {
+      // A dialog that goes away mid-verification answers "not verified", so the waiting request ends.
+      resolver.current?.(false);
+      resolver.current = undefined;
+      unregister();
+    };
+  }, []);
 
   function finish(verified: boolean) {
     if (verified) {

@@ -71,6 +71,22 @@ describe("MfaDialog", () => {
     unmount();
   });
 
+  it("resolves false when the dialog unmounts mid-verification, and a new dialog serves later requests (WR-01)", async () => {
+    const first = await render(createElement(MfaDialog));
+    const { result } = await ask();
+    first.unmount();
+    await expect(result).resolves.toBe(false);
+
+    mfa.verify.mockResolvedValue({ data: {}, error: null });
+    const second = await render(createElement(MfaDialog));
+    const { result: again } = await ask();
+    const dialog = document.querySelector<HTMLElement>("[role=dialog]")!;
+    await typeInto(byLabel(dialog, "Codul din aplicația de autentificare"), "123456");
+    await submit(dialog.querySelector("form")!);
+    await expect(again).resolves.toBe(true);
+    second.unmount();
+  });
+
   it("answers false when no dialog is mounted", async () => {
     await expect(requestVerification()).resolves.toBe(false);
   });
