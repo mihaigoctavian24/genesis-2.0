@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Genesis.Api.Modules.Audit.Public;
 
 /// <summary>A semantic audit event written explicitly, for changes that do not pass through an audited entity.</summary>
-/// <param name="Action">The verb, for example <c>publish</c>, <c>approve</c>, <c>insert</c>, <c>update</c> or <c>delete</c>.</param>
+/// <param name="Action">The verb of the P08.63 vocabulary, for example <c>create</c>, <c>update</c>, <c>delete</c>, <c>publish</c> or <c>approve</c>.</param>
 /// <param name="EntityType">The table the event concerns.</param>
 /// <param name="EntityId">The row the event concerns.</param>
 /// <param name="FacultyId">The faculty the event belongs to, when it belongs to one.</param>

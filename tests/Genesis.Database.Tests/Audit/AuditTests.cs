@@ -95,7 +95,7 @@ public sealed class AuditTests(PostgresFixture fixture)
         var audit = events.Should().ContainSingle().Subject;
         audit.ActorId.Should().Be(sc.User1);
         audit.ActorKind.Should().Be("user");
-        audit.Action.Should().Be("insert");
+        audit.Action.Should().Be("create");
         audit.Context.Should().Be("user");
         audit.Channel.Should().Be("app");
         audit.FacultyId.Should().Be(sc.F1);

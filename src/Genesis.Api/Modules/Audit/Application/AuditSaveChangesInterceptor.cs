@@ -168,7 +168,7 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
             var entityId = (Guid)entry.Property(keyProperty.Name).CurrentValue!;
             var action = entry.State switch
             {
-                EntityState.Added => "insert",
+                EntityState.Added => "create",
                 EntityState.Deleted => "delete",
                 _ => "update",
             };
