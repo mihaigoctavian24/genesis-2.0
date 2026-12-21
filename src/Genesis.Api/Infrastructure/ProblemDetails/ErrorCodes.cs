@@ -109,6 +109,24 @@ public static class ErrorCodes
     /// <summary>The semester lock was not granted in time; used with 409, the whole operation may be retried.</summary>
     public const string CalendarSemesterBusy = "calendar.semester_busy";
 
+    /// <summary>A room's features name a key that is not in the room-feature catalog; used with 422 (body) and 400 (search query).</summary>
+    public const string SpacesRoomUnknownFeature = "spaces.room.unknown_feature";
+
+    /// <summary>A room feature's type or an enum option is still used by rooms; used with 409.</summary>
+    public const string SpacesRoomFeatureInUse = "spaces.room_feature.in_use";
+
+    /// <summary>The room has published, current or future occurrences, so it cannot be deactivated, shrunk or retyped; used with 409.</summary>
+    public const string SpacesRoomHasPublishedOccurrences = "spaces.room.has_published_occurrences";
+
+    /// <summary>The parts given for a divisible room break a composition rule; used with 422.</summary>
+    public const string SpacesRoomCompositionInvalid = "spaces.room.composition_invalid";
+
+    /// <summary>The building already has a room with this number; used with 409.</summary>
+    public const string SpacesRoomDuplicate = "spaces.room.duplicate";
+
+    /// <summary>A building with this code already exists; used with 409.</summary>
+    public const string SpacesBuildingDuplicate = "spaces.building.duplicate";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {
