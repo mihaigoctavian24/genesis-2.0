@@ -4,6 +4,7 @@ using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Audit.Public;
+using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Api.Modules.Calendar.Endpoints;
 using Genesis.Api.Modules.Calendar.Public;
@@ -26,6 +27,7 @@ builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
     builder.Services.AddAuditModule();
+    builder.Services.AddAvailabilityModule();
     builder.Services.AddBookingsModule();
     builder.Services.AddCalendarModule();
 }
