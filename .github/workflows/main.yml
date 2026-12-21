@@ -407,22 +407,25 @@ jobs:
           redirect=$(curl -s -o /dev/null -w '%{http_code}' "http://${API_HOST}/health/live")
           case "$redirect" in 301|308) ;; *) echo "HTTP did not redirect (got $redirect)" >&2; exit 1 ;; esac
 
-          curl -sI "$base/health/live" | grep -qi '^strict-transport-security:' \
+          # grep -q reads from a here-string, never from a pipe: under pipefail an early grep exit can fail the
+          # writer with SIGPIPE and flip the result.
+          live_headers=$(curl -sI "$base/health/live" || true)
+          grep -qi '^strict-transport-security:' <<<"$live_headers" \
             || { echo "HSTS header missing" >&2; exit 1; }
 
           # The client must really offer TLS 1.1 (OpenSSL 3 refuses it at the default security level), so the
           # check fails on "no protocols available" and passes only on the server's protocol_version alert.
           tls11=$(openssl s_client -connect "${API_HOST}:443" -servername "$API_HOST" \
             -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' < /dev/null 2>&1 || true)
-          if echo "$tls11" | grep -qi 'no protocols available'; then
+          if grep -qi 'no protocols available' <<<"$tls11"; then
             echo "this OpenSSL cannot offer TLS 1.1; the check proves nothing" >&2; exit 1
           fi
           # s_client prints a session block ("Protocol : TLSv1.1") even after a refused handshake, so acceptance
           # is judged by the negotiated cipher: "(NONE)" means no TLS 1.1 session was established.
-          if ! echo "$tls11" | grep -q 'Cipher is (NONE)'; then
+          if ! grep -q 'Cipher is (NONE)' <<<"$tls11"; then
             echo "TLS 1.1 was accepted" >&2; exit 1
           fi
-          echo "$tls11" | grep -qi 'protocol version' \
+          grep -qi 'protocol version' <<<"$tls11" \
             || { echo "TLS 1.1 was not refused with a protocol_version alert:" >&2; echo "$tls11" >&2; exit 1; }
 
           # The genesis schema must not be exposed by the Supabase Data API (PGRST106: schema not in the allow-list).
@@ -433,9 +436,10 @@ jobs:
           grep -q 'PGRST106' "$RUNNER_TEMP/data-api.json" \
             || { echo "Data API 406 body does not carry PGRST106" >&2; exit 1; }
 
-          headers=$(curl -s -o /dev/null -D - "$base/api/v1/me")
-          echo "$headers" | head -1 | grep -q ' 401' || { echo "expected 401 on /api/v1/me" >&2; exit 1; }
-          echo "$headers" | grep -qi '^content-type: application/problem+json' \
+          headers=$(curl -s -o /dev/null -D - "$base/api/v1/me" || true)
+          status_line=${headers%%$'\n'*}
+          grep -q ' 401' <<<"$status_line" || { echo "expected 401 on /api/v1/me" >&2; exit 1; }
+          grep -qi '^content-type: application/problem+json' <<<"$headers" \
             || { echo "expected application/problem+json" >&2; exit 1; }
 
       - name: Log the VM out of GHCR
