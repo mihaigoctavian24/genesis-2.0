@@ -44,7 +44,7 @@ describe("session client factories", () => {
 
     createBrowserSupabase();
     await createServerSupabase();
-    createProxySupabase({ cookies: { getAll: () => [] } } as never, {} as never);
+    createProxySupabase({ cookies: { getAll: () => [] } } as never);
 
     for (const mock of [createBrowserClient, createServerClient]) {
       const { cookieOptions } = optionsOf(mock);

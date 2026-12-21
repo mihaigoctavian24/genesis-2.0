@@ -112,3 +112,18 @@ describe("institutionQuery", () => {
     expect(seen[0]?.headers.has("Authorization")).toBe(false);
   });
 });
+
+describe("retryUnlessDecided (IN-15)", () => {
+  it("does not retry 401 and 403, retries other failures twice", async () => {
+    const { ApiError } = await import("@/lib/api/client");
+    const { retryUnlessDecided } = await import("./resources");
+    const problem = (status: number) =>
+      new ApiError({ status, title: "x", code: "x", traceId: "t" }, status);
+
+    expect(retryUnlessDecided(0, problem(401))).toBe(false);
+    expect(retryUnlessDecided(0, problem(403))).toBe(false);
+    expect(retryUnlessDecided(0, new TypeError("Failed to fetch"))).toBe(true);
+    expect(retryUnlessDecided(1, problem(503))).toBe(true);
+    expect(retryUnlessDecided(2, problem(503))).toBe(false);
+  });
+});

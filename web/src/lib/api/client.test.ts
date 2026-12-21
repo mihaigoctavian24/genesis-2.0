@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { registerVerifier } from "@/lib/auth/mfa-bus";
 import { maskFromWeeks } from "@/lib/week-mask";
-import { ApiError, createApiClient, type DeliveryPeriodDto, type GenesisProblem } from "./client";
+import {
+  ApiError,
+  createApiClient,
+  createUnauthenticatedHandler,
+  refreshOutcome,
+  type DeliveryPeriodDto,
+  type GenesisProblem,
+} from "./client";
 
 const baseUrl = "https://api.test";
 const meId = "2f6c0a0e-0000-4000-8000-000000000001";
@@ -120,6 +127,14 @@ describe("week masks from the contract", () => {
   });
 });
 
+const institutionBody = {
+  name: "N",
+  shortName: "S",
+  logoUrl: null,
+  allowedEmailDomains: ["ura.example"],
+  studentEmailDomains: [],
+};
+
 describe("session recovery", () => {
   const problem = (code: string, status: number) =>
     jsonResponse({ status, title: code, code, traceId: "t" }, status, "application/problem+json");
@@ -142,7 +157,7 @@ describe("session recovery", () => {
       () => problem("auth.unauthenticated", 401),
       () => jsonResponse({ id: meId }, 200),
     );
-    const refresh = vi.fn(() => Promise.resolve("fresh"));
+    const refresh = vi.fn(() => Promise.resolve({ kind: "token" as const, token: "fresh" }));
     const onUnauthenticated = vi.fn();
     const client = createApiClient({
       baseUrl,
@@ -164,7 +179,7 @@ describe("session recovery", () => {
 
   it("retries at most once and then navigates to sign-in on a second 401", async () => {
     const { fetch, requests } = scripted(() => problem("auth.unauthenticated", 401));
-    const refresh = vi.fn(() => Promise.resolve("fresh"));
+    const refresh = vi.fn(() => Promise.resolve({ kind: "token" as const, token: "fresh" }));
     const onUnauthenticated = vi.fn();
     const client = createApiClient({
       baseUrl,
@@ -189,7 +204,7 @@ describe("session recovery", () => {
     const client = createApiClient({
       baseUrl,
       getAccessToken: () => "old",
-      refresh: () => Promise.resolve(null),
+      refresh: () => Promise.resolve({ kind: "gone" as const }),
       onUnauthenticated,
       fetch,
     });
@@ -202,7 +217,7 @@ describe("session recovery", () => {
 
   it("does not try to refresh a request that carried no token", async () => {
     const { fetch, requests } = scripted(() => problem("auth.unauthenticated", 401));
-    const refresh = vi.fn(() => Promise.resolve("fresh"));
+    const refresh = vi.fn(() => Promise.resolve({ kind: "token" as const, token: "fresh" }));
     const client = createApiClient({
       baseUrl,
       getAccessToken: () => null,
@@ -225,7 +240,7 @@ describe("session recovery", () => {
     const client = createApiClient({
       baseUrl,
       getAccessToken: () => "old",
-      refresh: () => Promise.resolve("fresh"),
+      refresh: () => Promise.resolve({ kind: "token" as const, token: "fresh" }),
       fetch,
     });
 
@@ -257,9 +272,9 @@ describe("session recovery", () => {
     });
     const client = createApiClient({ baseUrl, getAccessToken: () => token, fetch });
 
-    const { data } = await client.GET("/api/v1/me");
+    const { response } = await client.PUT("/api/v1/institution", { body: institutionBody });
 
-    expect(data?.id).toBe(meId);
+    expect(response.status).toBe(200);
     expect(requests).toHaveLength(2);
     expect(requests[1]?.headers.get("Authorization")).toBe("Bearer aal2");
   });
@@ -269,7 +284,9 @@ describe("session recovery", () => {
     unregister = registerVerifier(() => Promise.resolve(false));
     const client = createApiClient({ baseUrl, getAccessToken: () => "aal1", fetch });
 
-    const { error, response } = await client.GET("/api/v1/me");
+    const { error, response } = await client.PUT("/api/v1/institution", {
+      body: institutionBody,
+    });
 
     expect(requests).toHaveLength(1);
     expect(ApiError.from(response, error).problem.code).toBe("auth.mfa_required");
@@ -281,9 +298,139 @@ describe("session recovery", () => {
     unregister = registerVerifier(verifier);
     const client = createApiClient({ baseUrl, getAccessToken: () => "aal1", fetch });
 
-    await client.GET("/api/v1/me");
+    await client.PUT("/api/v1/institution", { body: institutionBody });
 
     expect(verifier).not.toHaveBeenCalled();
     expect(requests).toHaveLength(1);
+  });
+
+  it("does not open the dialog by itself for a read (IN-12)", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.mfa_required", 403));
+    const verifier = vi.fn(() => Promise.resolve(true));
+    unregister = registerVerifier(verifier);
+    const client = createApiClient({ baseUrl, getAccessToken: () => "aal1", fetch });
+
+    const { response } = await client.GET("/api/v1/me");
+
+    expect(verifier).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+    expect(response.status).toBe(403);
+  });
+
+  it("asks for the second factor after a refresh when the retried action needs it (IN-12)", async () => {
+    const { fetch, requests } = scripted(
+      () => problem("auth.unauthenticated", 401),
+      () => problem("auth.mfa_required", 403),
+      () => jsonResponse({}, 200),
+    );
+    let token = "old";
+    unregister = registerVerifier(() => {
+      token = "aal2";
+      return Promise.resolve(true);
+    });
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => token,
+      refresh: () => {
+        token = "fresh";
+        return Promise.resolve({ kind: "token" as const, token });
+      },
+      fetch,
+    });
+
+    const { response } = await client.PUT("/api/v1/institution", { body: institutionBody });
+
+    expect(response.status).toBe(200);
+    expect(requests.map((r) => r.headers.get("Authorization"))).toEqual([
+      "Bearer old",
+      "Bearer fresh",
+      "Bearer aal2",
+    ]);
+    const bodies = await Promise.all(requests.map((r) => r.text()));
+    expect(new Set(bodies).size).toBe(1);
+  });
+
+  it("keeps the session and surfaces the 401 when the refresh failed transiently (WR-06)", async () => {
+    const { fetch, requests } = scripted(() => problem("auth.unauthenticated", 401));
+    const onUnauthenticated = vi.fn();
+    const client = createApiClient({
+      baseUrl,
+      getAccessToken: () => "old",
+      refresh: () => Promise.resolve({ kind: "retry" as const }),
+      onUnauthenticated,
+      fetch,
+    });
+
+    const { response } = await client.GET("/api/v1/me");
+
+    expect(response.status).toBe(401);
+    expect(requests).toHaveLength(1);
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+});
+
+describe("refreshOutcome (WR-06)", () => {
+  it("returns the new token", () => {
+    expect(refreshOutcome("t", null)).toEqual({ kind: "token", token: "t" });
+  });
+
+  it("treats a refused refresh token or a missing session as gone", () => {
+    expect(refreshOutcome(undefined, null)).toEqual({ kind: "gone" });
+    expect(refreshOutcome(undefined, { name: "AuthSessionMissingError" })).toEqual({
+      kind: "gone",
+    });
+    expect(
+      refreshOutcome(undefined, {
+        name: "AuthApiError",
+        status: 400,
+        code: "refresh_token_not_found",
+      }),
+    ).toEqual({ kind: "gone" });
+    expect(refreshOutcome(undefined, { name: "AuthApiError", status: 401 })).toEqual({
+      kind: "gone",
+    });
+  });
+
+  it("treats network errors and server errors as transient", () => {
+    expect(refreshOutcome(undefined, { name: "AuthRetryableFetchError", status: 0 })).toEqual({
+      kind: "retry",
+    });
+    expect(refreshOutcome(undefined, { name: "AuthRetryableFetchError", status: 503 })).toEqual({
+      kind: "retry",
+    });
+    expect(refreshOutcome(undefined, { name: "AuthUnknownError" })).toEqual({ kind: "retry" });
+  });
+});
+
+describe("createUnauthenticatedHandler (WR-07)", () => {
+  it("ends the local session before navigating, once for concurrent 401s", async () => {
+    const order: string[] = [];
+    const signOut = vi.fn(() => {
+      order.push("signOut");
+      return Promise.resolve();
+    });
+    const navigate = vi.fn(() => {
+      order.push("navigate");
+      return true;
+    });
+    const handle = createUnauthenticatedHandler(signOut, navigate);
+
+    handle();
+    handle();
+    handle();
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(["signOut", "navigate"]);
+  });
+
+  it("still navigates when the local sign-out fails", async () => {
+    const navigate = vi.fn(() => true);
+    const handle = createUnauthenticatedHandler(() => Promise.reject(new Error("x")), navigate);
+
+    handle();
+
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
   });
 });

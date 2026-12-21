@@ -35,6 +35,10 @@ export interface RenderOptions {
   locale?: "ro" | "en";
   /** Seeds the public institution record, so nothing is fetched. Pass `null` to leave the cache empty. */
   institution?: typeof institution | null;
+  /** Other cache entries to seed, as `[queryKey, data]`. */
+  seed?: [readonly unknown[], unknown][];
+  /** The query client to use (to inspect the cache from the test). */
+  client?: QueryClient;
 }
 
 export interface Rendered {
@@ -44,10 +48,14 @@ export interface Rendered {
 
 export async function render(ui: ReactElement, options: RenderOptions = {}): Promise<Rendered> {
   const locale = options.locale ?? "ro";
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client =
+    options.client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const data = options.institution === undefined ? institution : options.institution;
   if (data !== null) {
     client.setQueryData(["institution"], data);
+  }
+  for (const [key, value] of options.seed ?? []) {
+    client.setQueryData(key, value);
   }
   const container = document.createElement("div");
   document.body.append(container);

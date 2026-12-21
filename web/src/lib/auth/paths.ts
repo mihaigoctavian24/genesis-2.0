@@ -16,11 +16,36 @@ export function isPublicPath(pathname: string): boolean {
   );
 }
 
-/** The path to open after signing in: a path of this site only, never another origin or a protocol-relative URL. */
+const BASE = "https://genesis.invalid";
+
+/** ASCII control characters (the URL parser drops tab, LF and CR before parsing) and backslashes. */
+const UNSAFE_CHARACTERS = /[\u0000-\u001F\u007F\\]/;
+
+/**
+ * The path to open after signing in: a path of this site only. The value is parsed with the same URL parser the
+ * router uses and re-serialised, so whatever it returns cannot leave the origin (tab, newline, backslash and
+ * dot-segment tricks that turn into a protocol-relative URL are refused), and it never points back to sign-in.
+ */
 export function safeNext(next: string | undefined, locale: string): string {
   const fallback = `/${locale}`;
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.includes("\\")) {
+  if (!next || !next.startsWith("/") || UNSAFE_CHARACTERS.test(next)) {
     return fallback;
   }
-  return next;
+  let url: URL;
+  try {
+    url = new URL(next, BASE);
+  } catch {
+    return fallback;
+  }
+  if (url.origin !== BASE || url.pathname.startsWith("//") || isLoginPath(url.pathname)) {
+    return fallback;
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+/** The sign-in page of any locale (with or without a trailing segment). */
+export function isLoginPath(pathname: string): boolean {
+  return locales.some(
+    (locale) => pathname === `/${locale}/login` || pathname.startsWith(`/${locale}/login/`),
+  );
 }

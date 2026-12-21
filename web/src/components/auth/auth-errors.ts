@@ -67,6 +67,16 @@ export function mapAuthError(error: AuthErrorLike, context: AuthContext): Mapped
   return { key: "generic" };
 }
 
+/**
+ * The per-address sending interval of Auth. It is stored on the account, so it applies only to addresses that have
+ * one: shown as an error, it would tell anyone which addresses exist. A request refused by it is answered like a sent
+ * code (the code e-mailed earlier is still valid), and the visible countdown stops repeated requests. Limits per
+ * client (`over_request_rate_limit`) say nothing about the address and keep their message.
+ */
+export function isPerAddressSendLimit(error: AuthErrorLike): boolean {
+  return error.code === "over_email_send_rate_limit";
+}
+
 /** Codes that mean "no account for this address" on a sign-in code request; answered as if the code was sent. */
 export function isUnknownAccount(error: AuthErrorLike): boolean {
   return (

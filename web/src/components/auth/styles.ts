@@ -1,15 +1,35 @@
-/* Class sets for the sign-in screens, composed only from the design tokens in globals.css. */
+/*
+ * Class sets of the sign-in screens (T1), composed from the design tokens and parts in globals.css. Every value
+ * comes from the T1 export of the approved frames (docs/design/export/T1).
+ */
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink";
+
+/** Text above a field: Inter 11 / 600, `text-2`. */
+export const fieldLabelClass = "font-ui text-11 font-semibold text-c-text-2";
+
+/** The field box: 40 high, radius 12, `surface`; 1 px `line` contour, 1.5 px `ink` when focused, `err` when invalid. */
+export const fieldBoxClass = "flex h-10 w-full items-center gap-2 rounded-12 bg-c-surface px-3";
+
+export const fieldContourClass = "contour focus-within:contour-ink";
+
+export const fieldContourInvalidClass = "contour-err";
 
 export const inputClass =
-  "w-full rounded-lg border border-c-line bg-c-inset px-3 py-2.5 text-c-ink placeholder:text-c-text-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink aria-[invalid=true]:border-c-err";
+  "h-full min-w-0 flex-1 bg-transparent font-ui text-13 text-c-ink outline-none placeholder:text-c-text-3";
 
-export const limeButtonClass =
-  "w-full rounded-lg bg-c-lime px-4 py-2.5 font-medium text-c-on-lime motion-safe:transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink disabled:opacity-60";
+/** The lime decision button, full width: label on the left, arrow circle on the right. */
+export const limeButtonClass = `lime-button rim w-full justify-between disabled:opacity-60 ${focusRing}`;
 
-export const secondaryButtonClass =
-  "w-full rounded-lg border border-c-line bg-c-raised px-4 py-2.5 font-medium text-c-ink motion-safe:transition hover:bg-c-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink disabled:opacity-60";
+/** The secondary pill ("Primește un cod pe email"): 42 high, `raised`, panel shadow, light rim. */
+export const pillButtonClass = `contour-hi flex h-10.5 items-center gap-2 rounded-full bg-c-raised px-4.5 font-ui text-13 font-medium text-c-ink shadow-panel motion-safe:transition hover:bg-c-surface disabled:opacity-60 ${focusRing}`;
 
-export const linkButtonClass =
-  "text-sm text-c-text-2 underline-offset-4 hover:text-c-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink disabled:no-underline disabled:opacity-60";
+/** A text action ("Ai uitat parola?", "Înapoi la parolă"): Inter 12 / 500, `ink`. */
+export const linkButtonClass = `rounded-sm font-ui text-12 font-medium text-c-ink underline-offset-4 hover:underline disabled:text-c-text-3 disabled:font-normal disabled:no-underline ${focusRing}`;
 
-export const errorTextClass = "text-sm text-c-err-ink";
+/** Explanatory text under the window title: Inter 12, `text-2`. */
+export const hintClass = "font-ui text-12 text-c-text-2";
+
+/** The column of a form inside the window: 14 between blocks. */
+export const formClass = "flex flex-col gap-3.5";

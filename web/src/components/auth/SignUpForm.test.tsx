@@ -54,4 +54,16 @@ describe("SignUpForm", () => {
     });
     expect(container.textContent).toContain("Ți-am trimis un cod de 6 cifre la ana@stud.rau.ro.");
   });
+
+  it("answers a recent sign-up of the same address like a new one (WR-05)", async () => {
+    auth.signUp.mockResolvedValue({
+      data: {},
+      error: { code: "over_email_send_rate_limit", status: 429 },
+    });
+    const { container } = await render(form());
+    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Parolă"), "Parola-de-test-2027A");
+    await submit(container.querySelector("form")!);
+    expect(container.textContent).toContain("Ți-am trimis un cod de 6 cifre la ana@stud.rau.ro.");
+  });
 });

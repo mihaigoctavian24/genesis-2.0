@@ -4,8 +4,8 @@
     "description": "University timetable generation and management platform."
   },
   "Home": {
-    "heading": "GENESIS 2.0",
-    "lead": "University timetable generation and management platform."
+    "greeting": "Hello, {name}",
+    "greetingNoName": "Hello"
   },
   "Offline": {
     "title": "You are offline",
@@ -13,10 +13,10 @@
   },
   "Auth": {
     "scene": {
-      "title": "GENESIS",
+      "title": "The university timetable,<br></br>built together.",
       "open": "Sign in to GENESIS",
       "invited": "You're invited to {institution}. Sign in with the address that received the invitation.",
-      "lead": "University timetable generation and management platform."
+      "lead": "For secretariats, teachers and students."
     },
     "dialog": {
       "title": "Sign in to GENESIS",
@@ -29,9 +29,9 @@
       "password": "Password",
       "newPassword": "New password",
       "showPassword": "Show password",
-      "hidePassword": "Hide password",
-      "code": "6-digit code",
-      "passwordRules": "At least 12 characters, with lowercase, uppercase and a digit."
+      "code": "Code from the email",
+      "passwordRules": "At least 12 characters, with lowercase, uppercase and a digit.",
+      "passwordPlaceholder": "Your password"
     },
     "action": {
       "signIn": "Sign in",
@@ -49,7 +49,9 @@
       "savePassword": "Save password",
       "verify": "Verify",
       "cancel": "Cancel",
-      "back": "Back"
+      "back": "Back",
+      "retry": "Try again",
+      "signInOther": "Sign in with another address"
     },
     "view": {
       "signUpTitle": "Create your student account",
@@ -58,20 +60,22 @@
       "recoveryTitle": "Forgot password",
       "recoveryHint": "We'll email you a 6-digit code.",
       "newPasswordTitle": "Choose a new password",
-      "codeSent": "We sent a 6-digit code to {email}."
+      "codeSent": "We sent a 6-digit code to {email}.",
+      "codeResent": "We sent a new code to {email}."
     },
     "error": {
       "invalidCredentials": "The email or password is not correct.",
       "domain": "Use your university email address ({domains}).",
       "domainGeneric": "Use your university email address.",
       "weakPassword": "The password needs at least 12 characters, with lowercase, uppercase and a digit.",
-      "rateLimit": "You asked for too many codes. Try again in {seconds} seconds.",
+      "rateLimit": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
       "emailNotConfirmed": "Confirm your email address with the code we sent, then sign in.",
       "invalidCode": "The code is not correct or has expired. Ask for a new one.",
       "generic": "Something went wrong. Try again.",
       "emailRequired": "Enter your email address.",
       "passwordRequired": "Enter your password.",
-      "codeRequired": "Enter all 6 digits of the code."
+      "codeRequired": "Enter all 6 digits of the code.",
+      "signOutFailed": "We couldn't sign you out. Check your connection and try again."
     },
     "second": {
       "title": "Second factor",
@@ -90,10 +94,10 @@
       "withoutGroupBody": "Your faculty secretariat will add you to your group. We'll email you when it's ready.",
       "inactive": "Your account is no longer active. Ask the secretariat to reactivate it.",
       "loadError": "We couldn't load your account. Try again.",
-      "loading": "Loading your account…"
+      "loading": "Loading your account…",
+      "checking": "Checking your account…"
     },
     "identity": {
-      "signedInAs": "Signed in as {name}",
       "welcome": "Welcome to {institution}.",
       "welcomeRoles": "You were added as {roles}.",
       "signOut": "Sign out",

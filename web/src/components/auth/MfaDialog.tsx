@@ -6,6 +6,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { registerVerifier } from "@/lib/auth/mfa-bus";
 import { meQuery } from "@/lib/query/resources";
 import { AuthDialog } from "./AuthDialog";
+import { ShieldCheckIcon } from "./icons";
+import { hintClass } from "./styles";
 
 // The step carries the Supabase client, so it loads when the dialog first opens.
 const SecondFactorStep = lazy(() =>
@@ -23,17 +25,21 @@ export function MfaDialog() {
   const [open, setOpen] = useState(false);
   const resolver = useRef<((verified: boolean) => void) | undefined>(undefined);
 
-  useEffect(
-    () =>
-      registerVerifier(
-        () =>
-          new Promise<boolean>((resolve) => {
-            resolver.current = resolve;
-            setOpen(true);
-          }),
-      ),
-    [],
-  );
+  useEffect(() => {
+    const unregister = registerVerifier(
+      () =>
+        new Promise<boolean>((resolve) => {
+          resolver.current = resolve;
+          setOpen(true);
+        }),
+    );
+    return () => {
+      // A dialog that goes away mid-verification answers "not verified", so the waiting request ends.
+      resolver.current?.(false);
+      resolver.current = undefined;
+      unregister();
+    };
+  }, []);
 
   function finish(verified: boolean) {
     if (verified) {
@@ -51,10 +57,12 @@ export function MfaDialog() {
   return (
     <AuthDialog
       title={t("second.dialogTitle")}
+      icon={<ShieldCheckIcon className="size-4" />}
       closeLabel={t("dialog.close")}
+      dismissOnVeil={false}
       onClose={() => finish(false)}
     >
-      <p className="text-sm text-c-text-2">{t("second.dialogHint")}</p>
+      <p className={hintClass}>{t("second.dialogHint")}</p>
       <Suspense fallback={null}>
         <SecondFactorStep onDone={() => finish(true)} onCancel={() => finish(false)} />
       </Suspense>

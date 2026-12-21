@@ -4,8 +4,8 @@
     "description": "Platforma de generare și gestionare a orarelor universitare."
   },
   "Home": {
-    "heading": "GENESIS 2.0",
-    "lead": "Platforma de generare și gestionare a orarelor universitare."
+    "greeting": "Bună ziua, {name}",
+    "greetingNoName": "Bună ziua"
   },
   "Offline": {
     "title": "Ești offline",
@@ -13,10 +13,10 @@
   },
   "Auth": {
     "scene": {
-      "title": "GENESIS",
+      "title": "Orarul universității,<br></br>construit împreună.",
       "open": "Intră în GENESIS",
       "invited": "Ai fost invitat în {institution}. Intră cu adresa la care ai primit invitația.",
-      "lead": "Platforma de generare și gestionare a orarelor universitare."
+      "lead": "Pentru secretariate, profesori și studenți."
     },
     "dialog": {
       "title": "Intră în GENESIS",
@@ -29,9 +29,9 @@
       "password": "Parolă",
       "newPassword": "Parolă nouă",
       "showPassword": "Arată parola",
-      "hidePassword": "Ascunde parola",
-      "code": "Cod de 6 cifre",
-      "passwordRules": "Cel puțin 12 caractere, cu litere mici, litere mari și cifre."
+      "code": "Codul din email",
+      "passwordRules": "Cel puțin 12 caractere, cu litere mici, litere mari și cifre.",
+      "passwordPlaceholder": "Parola ta"
     },
     "action": {
       "signIn": "Intră",
@@ -49,7 +49,9 @@
       "savePassword": "Salvează parola",
       "verify": "Verifică",
       "cancel": "Renunță",
-      "back": "Înapoi"
+      "back": "Înapoi",
+      "retry": "Încearcă din nou",
+      "signInOther": "Intră cu altă adresă"
     },
     "view": {
       "signUpTitle": "Creează-ți contul de student",
@@ -58,20 +60,22 @@
       "recoveryTitle": "Parolă uitată",
       "recoveryHint": "Îți trimitem pe email un cod de 6 cifre.",
       "newPasswordTitle": "Alege o parolă nouă",
-      "codeSent": "Ți-am trimis un cod de 6 cifre la {email}."
+      "codeSent": "Ți-am trimis un cod de 6 cifre la {email}.",
+      "codeResent": "Ți-am trimis un cod nou la {email}."
     },
     "error": {
       "invalidCredentials": "Emailul sau parola nu sunt corecte.",
       "domain": "Folosește adresa ta de email a universității ({domains}).",
       "domainGeneric": "Folosește adresa ta de email a universității.",
       "weakPassword": "Parola trebuie să aibă cel puțin 12 caractere, cu litere mici, litere mari și cifre.",
-      "rateLimit": "Ai cerut prea multe coduri. Încearcă din nou peste {seconds} secunde.",
+      "rateLimit": "Prea multe încercări. Încearcă din nou peste {seconds, plural, one {# secundă} few {# secunde} other {# de secunde}}.",
       "emailNotConfirmed": "Confirmă adresa de email cu codul primit, apoi intră.",
       "invalidCode": "Codul nu e corect sau a expirat. Cere un cod nou.",
       "generic": "Ceva nu a mers. Încearcă din nou.",
       "emailRequired": "Introdu adresa de email.",
       "passwordRequired": "Introdu parola.",
-      "codeRequired": "Introdu cele 6 cifre ale codului."
+      "codeRequired": "Introdu cele 6 cifre ale codului.",
+      "signOutFailed": "Nu te-am putut deconecta. Verifică conexiunea și încearcă din nou."
     },
     "second": {
       "title": "Al doilea factor",
@@ -90,10 +94,10 @@
       "withoutGroupBody": "Secretariatul facultății te adaugă la grupa ta. Te anunțăm pe email când e gata.",
       "inactive": "Contul tău nu mai e activ. Cere secretariatului să îl reactiveze.",
       "loadError": "Nu am putut încărca contul. Încearcă din nou.",
-      "loading": "Se încarcă contul…"
+      "loading": "Se încarcă contul…",
+      "checking": "Verificăm contul…"
     },
     "identity": {
-      "signedInAs": "Ai intrat ca {name}",
       "welcome": "Bine ai venit la {institution}.",
       "welcomeRoles": "Ai fost adăugat ca {roles}.",
       "signOut": "Ieși",
@@ -103,7 +107,7 @@
     "role": {
       "admin": "administrator",
       "general_secretariat": "secretariat general",
-      "faculty_secretariat": "secretariatul facultății",
+      "faculty_secretariat": "secretariat de facultate",
       "dean_office": "decanat",
       "teacher": "profesor",
       "student": "student"

@@ -19,6 +19,8 @@ export const auth = {
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
   signOut: vi.fn(),
+  getSession: vi.fn(),
+  onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
   mfa,
 };
 
@@ -30,4 +32,8 @@ export function resetSupabase(): void {
       (fn as ReturnType<typeof vi.fn>).mockReset();
     }
   }
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  auth.onAuthStateChange.mockImplementation(() => ({
+    data: { subscription: { unsubscribe: vi.fn() } },
+  }));
 }

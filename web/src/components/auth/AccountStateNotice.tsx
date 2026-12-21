@@ -1,50 +1,76 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
+import { LimeArrow } from "./AuthField";
+import { AlertIcon, UserXIcon, UsersIcon } from "./icons";
+import { limeButtonClass } from "./styles";
 
 export type AccountState = "notProvisioned" | "withoutGroup" | "inactive" | "loadError";
 
 interface AccountStateNoticeProps {
   state: AccountState;
   onRetry?: () => void;
+  /** An action under the text (for `notProvisioned`: sign in with another address). */
+  action?: ReactNode;
 }
 
-/** What an account sees when it is signed in but cannot work yet (ADR-0017 §4-§5, SRS-IAM-08). */
-export function AccountStateNotice({ state, onRetry }: AccountStateNoticeProps) {
+/**
+ * What an account sees when it is signed in but cannot work yet (ADR-0017 §4-§5, SRS-IAM-08): the card of the T1
+ * frame „student fără grupă”. The other states have no frame of their own and reuse that card.
+ */
+export function AccountStateNotice({ state, onRetry, action }: AccountStateNoticeProps) {
   const t = useTranslations("Auth");
-  if (state === "withoutGroup") {
-    return (
-      <section
-        aria-label={t("state.withoutGroup")}
-        className="flex max-w-md flex-col gap-2 rounded-2xl border border-c-line bg-c-raised p-6 shadow-panel"
-      >
-        <h2 className="font-display text-xl font-semibold text-c-ink">
-          {t("state.withoutGroupTitle")}
-        </h2>
-        <p className="text-c-text-2">{t("state.withoutGroupBody")}</p>
-      </section>
-    );
-  }
-  const text = {
-    notProvisioned: t("state.notProvisioned"),
-    inactive: t("state.inactive"),
-    loadError: t("state.loadError"),
+  const content = {
+    withoutGroup: {
+      icon: <UsersIcon className="size-5.5" />,
+      title: t("state.withoutGroupTitle"),
+      body: t("state.withoutGroupBody"),
+    },
+    notProvisioned: {
+      icon: <UserXIcon className="size-5.5" />,
+      title: t("state.notProvisioned"),
+      body: undefined,
+    },
+    inactive: {
+      icon: <UserXIcon className="size-5.5" />,
+      title: t("state.inactive"),
+      body: undefined,
+    },
+    loadError: {
+      icon: <AlertIcon className="size-5.5" />,
+      title: t("state.loadError"),
+      body: undefined,
+    },
   }[state];
   return (
     <section
       role={state === "loadError" ? "alert" : "status"}
-      className="flex max-w-md flex-col gap-3 rounded-2xl border border-c-line bg-c-raised p-6 shadow-panel"
+      className="flex w-full flex-col gap-6 rounded-24 bg-c-raised bg-[linear-gradient(0deg,var(--c-sheen-0)_45%,var(--c-sheen)_100%)] p-5 shadow-card md:w-120"
     >
-      <p className="text-c-ink">{text}</p>
-      {state === "loadError" && onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="w-fit rounded-lg border border-c-line bg-c-raised px-4 py-2 font-medium text-c-ink hover:bg-c-inset"
+      <div className="flex w-full flex-col items-center gap-2.5 py-1.5">
+        <span
+          aria-hidden="true"
+          className="contour flex size-12 items-center justify-center rounded-full bg-c-inset text-c-text-2"
         >
-          {t("action.back")}
+          {content.icon}
+        </span>
+        <h2 className="w-full text-center font-ui text-15 font-medium text-c-ink">
+          {content.title}
+        </h2>
+        {content.body ? (
+          <p className="w-65 max-w-full text-center font-ui text-12 leading-17 text-c-text-2">
+            {content.body}
+          </p>
+        ) : null}
+      </div>
+      {state === "loadError" && onRetry ? (
+        <button type="button" onClick={onRetry} className={limeButtonClass}>
+          {t("action.retry")}
+          <LimeArrow />
         </button>
       ) : null}
+      {action}
     </section>
   );
 }

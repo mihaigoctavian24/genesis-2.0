@@ -4,42 +4,54 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createBrowserSupabase } from "@/lib/supabase/client";
-import { secondaryButtonClass } from "./styles";
+import { intendSignOut } from "@/lib/auth/sign-out-intent";
+import { loadBrowserSupabase } from "@/lib/supabase/lazy";
+import { ErrorBanner } from "./AuthField";
+import { pillButtonClass } from "./styles";
 
-interface IdentityMenuProps {
-  displayName: string;
-  roles: readonly string[];
-}
-
-/** The signed-in identity with the two ways out: this device only, or every device (`scope: 'global'`). */
-export function IdentityMenu({ displayName, roles }: IdentityMenuProps) {
+/**
+ * The two ways out: this device only, or every device (`scope: 'global'`). A sign-out that failed says so and keeps
+ * the user here: with `global`, a failed call leaves every session valid, and the person who wanted a lost device
+ * signed out must not believe it was.
+ */
+export function IdentityMenu({ className = "" }: { className?: string }) {
   const t = useTranslations("Auth");
   const locale = useLocale();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
 
   async function signOut(options: { scope: "local" | "global" }) {
     setBusy(true);
-    await createBrowserSupabase().auth.signOut(options);
-    queryClient.clear();
-    router.replace(`/${locale}/login`);
-    router.refresh();
+    setError(undefined);
+    intendSignOut();
+    try {
+      const { error: failure } = await (await loadBrowserSupabase()).auth.signOut(options);
+      if (failure) {
+        intendSignOut(false);
+        setError(t("error.signOutFailed"));
+        return;
+      }
+      queryClient.clear();
+      router.replace(`/${locale}/login`);
+      router.refresh();
+    } catch {
+      intendSignOut(false);
+      setError(t("error.signOutFailed"));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="text-c-ink">
-        <span className="font-medium">{t("identity.signedInAs", { name: displayName })}</span>
-        {roles.length > 0 ? <span className="text-c-text-2"> · {roles.join(", ")}</span> : null}
-      </p>
-      <div className="flex flex-wrap gap-3">
+    <nav aria-label={t("identity.menu")} className={`flex flex-col gap-2 ${className}`}>
+      <div className="flex flex-wrap gap-2 md:justify-end">
         <button
           type="button"
           disabled={busy}
           onClick={() => void signOut({ scope: "local" })}
-          className={`${secondaryButtonClass} sm:w-auto`}
+          className={pillButtonClass}
         >
           {t("identity.signOut")}
         </button>
@@ -47,11 +59,12 @@ export function IdentityMenu({ displayName, roles }: IdentityMenuProps) {
           type="button"
           disabled={busy}
           onClick={() => void signOut({ scope: "global" })}
-          className={`${secondaryButtonClass} sm:w-auto`}
+          className={pillButtonClass}
         >
           {t("identity.signOutEverywhere")}
         </button>
       </div>
-    </div>
+      {error ? <ErrorBanner>{error}</ErrorBanner> : null}
+    </nav>
   );
 }

@@ -12,10 +12,17 @@ export const staleTime = {
   institution: 10 * 60_000,
 } as const satisfies Record<string, number>;
 
+/** 401 and 403 answers are decisions, not glitches: the screen reacts to them at once. Anything else is retried twice. */
+export function retryUnlessDecided(failureCount: number, error: unknown): boolean {
+  if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    return false;
+  }
+  return failureCount < 2;
+}
+
 export function meQuery() {
   return queryOptions({
-    // 401 and 403 answers are decisions, not glitches: the screen reacts to them at once.
-    retry: false,
+    retry: retryUnlessDecided,
     queryKey: ["me"],
     queryFn: async () => {
       const { data, error, response } = await api.GET("/api/v1/me");
