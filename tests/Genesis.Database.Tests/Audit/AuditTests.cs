@@ -294,6 +294,24 @@ public sealed class AuditTests(PostgresFixture fixture)
         audit.Diff!.RootElement.GetProperty("reason").GetString().Should().Be("weekly publication");
     }
 
+    [Theory]
+    [InlineData("worker_job", "system")]
+    [InlineData("system_job", "cron")]
+    public async Task TC77_an_unknown_context_kind_or_channel_is_refused_not_recorded_as_a_user_action(string kind, string channel)
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, "tc77_unknown_kind");
+        await using var dataSource = NpgsqlDataSource.Create(clone.Database.ConnectionString(DatabaseRoles.Api));
+        var context = TestRlsContextProvider.System with { Kind = kind, Channel = channel };
+
+        await using (var scope = await Uow(dataSource).BeginAsync(context, ct: Ct))
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Writer.WriteAsync(scope, new AuditEntry("expire", "institution", Institution.SingleId), Ct));
+            scope.IsFailed.Should().BeTrue();
+        }
+
+        (await EventsAsync(clone, "institution", Institution.SingleId)).Should().BeEmpty();
+    }
+
     [Fact]
     public async Task TC77_an_event_carries_its_semester_for_retention()
     {
