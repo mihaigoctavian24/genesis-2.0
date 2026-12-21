@@ -192,6 +192,9 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "semester" => context.ChangesData ? (await NewSemesterAsync()).Id.ToString() : await SharedSemesterAsync(),
             "exception" => await NewExceptionAsync(Guid.Parse(await ValueAsync("semester", context))),
             "timeGrid" => await NewTimeGridAsync(),
+            "building" => await NewBuildingAsync(),
+            "room" => await NewRoomAsync(),
+            "roomFeature" => "m" + Guid.CreateVersion7().ToString("N"),
             "body.academicYear" => AcademicYearBody(),
             "body.semester" => await SemesterBodyAsync(),
             "body.semesterPatch" => SemesterPatchBody(await SemesterOfAsync(context)),
@@ -200,6 +203,12 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "body.phases" => PhasesBody(await SemesterOfAsync(context)),
             "body.exception" => ExceptionBody(await SemesterOfAsync(context)),
             "body.timeGrid" => TimeGridBody(),
+            "body.building" => $$"""{"code":"M{{Guid.CreateVersion7().ToString("N")[^12..].ToUpperInvariant()}}","name":"Matrix building"}""",
+            "body.buildingPatch" => """{"name":"Matrix building renamed"}""",
+            "body.room" => $$"""{"buildingId":"{{await NewBuildingAsync()}}","number":"{{Guid.CreateVersion7().ToString("N")[^10..]}}","roomType":"seminar","floor":1,"capacity":30}""",
+            "body.roomPatch" => """{"name":"Matrix room renamed"}""",
+            "body.roomFeature" => """{"labelRo":"Dotare de probă","labelEn":"Matrix feature","valueType":"boolean"}""",
+            "body.composition" => """{"partRoomIds":[]}""",
             "body.timeGridPatch" => $$"""{"name":"Grid {{Guid.CreateVersion7():N}}"}""",
             "body.invite" => InviteBody(),
             "body.roles" => $$"""{"roles":[{"role":"teacher","facultyId":"{{Scenario.F1}}","programId":null}]}""",
@@ -284,6 +293,31 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         return json.RootElement.GetProperty("id").GetString()!;
+    }
+
+    /// <summary>Inserts a building through the owner connection and returns its id.</summary>
+    private async Task<string> NewBuildingAsync()
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.building (id, code, name) VALUES ($1, $2, 'Matrix building')",
+            id,
+            "T" + id.ToString("N")[^12..].ToUpperInvariant());
+        return id.ToString();
+    }
+
+    /// <summary>Inserts a room in a new building through the owner connection and returns its id.</summary>
+    private async Task<string> NewRoomAsync()
+    {
+        var building = Guid.Parse(await NewBuildingAsync());
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.room (id, building_id, number, floor, capacity, room_type) VALUES ($1, $2, '1', 1, 30, 'seminar')",
+            id,
+            building);
+        return id.ToString();
     }
 
     private static string TimeGridBody() =>

@@ -334,6 +334,76 @@ endpoints:
     writes: [time_grid, audit_event]
     outcomes: *calendarWrite
 
+  # Spaces (D-06): buildings, the room-feature catalog and rooms. Writes are for the general secretariat and administrators
+  # (second factor); the catalog and buildings are open to every signed-in user, rooms to staff and teachers.
+  - id: listBuildings
+    request: { route: "GET /api/v1/buildings" }
+    outcomes: *authenticated
+
+  - id: createBuilding
+    request:
+      route: "POST /api/v1/buildings"
+      body: "{body.building}"
+    writes: [building, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: patchBuilding
+    request:
+      route: "PATCH /api/v1/buildings/{building}"
+      body: "{body.buildingPatch}"
+      headers: { If-Match: "*" }
+    writes: [building, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listRoomFeatures
+    request: { route: "GET /api/v1/room-features" }
+    outcomes: *authenticated
+
+  - id: putRoomFeature
+    request:
+      route: "PUT /api/v1/room-features/{roomFeature}"
+      body: "{body.roomFeature}"
+      headers: { If-Match: "*" }
+    writes: [room_feature_definition, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: createRoom
+    request:
+      route: "POST /api/v1/rooms"
+      body: "{body.room}"
+    writes: [room, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: getRoom
+    request: { route: "GET /api/v1/rooms/{room}" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchRoom
+    request:
+      route: "PATCH /api/v1/rooms/{room}"
+      body: "{body.roomPatch}"
+      headers: { If-Match: "*" }
+    writes: [room, audit_event]
+    outcomes: *calendarWrite
+
+  - id: putRoomComposition
+    request:
+      route: "PUT /api/v1/rooms/{room}/composition"
+      body: "{body.composition}"
+      headers: { If-Match: "*" }
+    writes: [room_composition, audit_event]
+    outcomes: *calendarWrite
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate
