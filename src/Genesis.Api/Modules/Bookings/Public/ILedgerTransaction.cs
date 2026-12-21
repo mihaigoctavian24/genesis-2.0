@@ -20,7 +20,10 @@ public interface ILedgerTransaction : IAsyncDisposable
     /// <summary>Cancels the active commitments of a source; returns the rows changed.</summary>
     Task<int> CancelBySourceAsync(string sourceKind, Guid sourceId, CancellationToken ct = default);
 
-    /// <summary>The active commitments that overlap any of the probes on the same resource.</summary>
+    /// <summary>
+    /// The active commitments that overlap any of the probes on the same resource, including rows written
+    /// under a force-majeure override (<see cref="CommitmentOverlap.OverrideId"/>).
+    /// </summary>
     Task<IReadOnlyList<CommitmentOverlap>> FindOverlapsAsync(IReadOnlyList<CommitmentDraft> probes, CancellationToken ct = default);
 
     /// <summary>Commits; checks deferred to commit time (override coverage) are reported here.</summary>

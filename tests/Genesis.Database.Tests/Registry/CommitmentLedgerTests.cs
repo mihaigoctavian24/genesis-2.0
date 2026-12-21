@@ -206,6 +206,40 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Ledger_find_overlaps_reports_a_row_under_an_override_that_the_commit_would_refuse()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_find_overlaps_reports_a_row_under_an_override_that_the_commit_would_refuse));
+        var sc = clone.Data;
+        Guid group, covered, overrideId;
+        await using (var s = await Session.BeginAsync(clone.Database, DatabaseRoles.Migrator))
+        {
+            await s.LockAsync(sc.OpenSemester);
+            group = await sc.NewLeafGroupAsync(s);
+            var seriesA = await sc.NewSeriesAsync(s);
+            var seriesB = await sc.NewSeriesAsync(s);
+            var occurrenceA = await sc.NewOccurrenceAsync(s, seriesA, 3, SqlHelpers.At(10, 10, 0), SqlHelpers.At(10, 11, 20), sc.Room1);
+            var occurrenceB = await sc.NewOccurrenceAsync(s, seriesB, 3, SqlHelpers.At(10, 10, 30), SqlHelpers.At(10, 11, 50), sc.Room2);
+            overrideId = await sc.NewGroupOverrideAsync(s, seriesA, seriesB, 1L << 2, group, "approved");
+            await sc.InsertCommitmentAsync(s, "group", group, SqlHelpers.At(10, 10, 0), SqlHelpers.At(10, 11, 20), occurrence: occurrenceA);
+            covered = await sc.InsertCommitmentAsync(s, "group", group, SqlHelpers.At(10, 10, 30), SqlHelpers.At(10, 11, 50), occurrence: occurrenceB, overrideId: overrideId);
+            await s.CommitAsync();
+        }
+
+        // Overlaps only the overridden row, so the exclusion constraint lets it in; the deferred coverage check does not.
+        var probe = Draft(sc, "group", group, 11, source: "exam", sourceId: sc.ExamBooking, from: SqlHelpers.At(10, 11, 30));
+        await using var dataSource = ApiSource(clone);
+        await using var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct);
+
+        var overlap = (await tx.FindOverlapsAsync([probe], Ct)).Should().ContainSingle().Subject;
+        overlap.CommitmentId.Should().Be(covered);
+        overlap.OverrideId.Should().Be(overrideId);
+
+        await tx.InsertBatchAsync([probe], Ct);
+        var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.CommitAsync(Ct));
+        error.Code.Should().Be(ErrorCodes.CommitmentOverrideCoverage);
+    }
+
+    [Fact]
     public async Task Ledger_an_uncovered_group_overlap_is_refused_at_commit_as_override_coverage()
     {
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_an_uncovered_group_overlap_is_refused_at_commit_as_override_coverage));

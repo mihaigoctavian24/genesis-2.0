@@ -27,13 +27,15 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
     private const string CancelSql =
         "UPDATE genesis.commitment SET status = 'cancelled', cancelled_at = now() WHERE source_kind = $1 AND source_id = $2 AND status <> 'cancelled'";
 
+    // Rows under a force-majeure override are active too: the deferred coverage trigger refuses at commit any overlap
+    // with them that is not the approved pair, so the re-check reports them and lets the caller tell them apart.
     private const string OverlapSql =
         """
-        SELECT c.id, c.resource_kind, c.resource_id, lower(c.during), upper(c.during), c.status
+        SELECT c.id, c.resource_kind, c.resource_id, lower(c.during), upper(c.during), c.status, c.override_id
           FROM genesis.commitment c
           JOIN unnest($1::text[], $2::uuid[], $3::timestamptz[], $4::timestamptz[]) AS p(kind, resource_id, starts, ends)
             ON c.resource_kind = p.kind AND c.resource_id = p.resource_id AND c.during && tstzrange(p.starts, p.ends, '[)')
-         WHERE c.status <> 'cancelled' AND c.override_id IS NULL
+         WHERE c.status <> 'cancelled'
          ORDER BY c.id
         """;
 
@@ -108,7 +110,8 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
                     reader.GetGuid(2),
                     new DateTimeOffset(reader.GetDateTime(3), TimeSpan.Zero),
                     new DateTimeOffset(reader.GetDateTime(4), TimeSpan.Zero),
-                    reader.GetString(5)));
+                    reader.GetString(5),
+                    reader.IsDBNull(6) ? null : reader.GetGuid(6)));
             }
         }
         catch (Exception exception) when (LedgerErrors.Translate(exception) is { } conflict)
