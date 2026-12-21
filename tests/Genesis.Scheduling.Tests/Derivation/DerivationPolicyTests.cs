@@ -82,6 +82,18 @@ public sealed class DerivationPolicyTests
         SeriesDerivation.Derive(new DerivationRequest(n, Full, RecurrencePolicy.Derived)).Error!.Code
             .Should().Be("derivation.invalid_input");
 
+    [Theory]
+    [InlineData(RecurrencePolicy.Derived, 3)]
+    [InlineData(RecurrencePolicy.Derived, 4)]
+    [InlineData(RecurrencePolicy.Biweekly, 3)]
+    [InlineData(RecurrencePolicy.Weekly, 7)]
+    public void Undefined_parity_choice_is_refused_as_invalid_input(RecurrencePolicy policy, int n)
+    {
+        var r = SeriesDerivation.Derive(new DerivationRequest(n, M1, policy, (ParityChoice)7));
+        r.Error!.Code.Should().Be("derivation.invalid_input");
+        r.Series.Should().BeEmpty();
+    }
+
     [Fact]
     public void Empty_period_is_refused() =>
         SeriesDerivation.Derive(new DerivationRequest(3, WeekMask.Empty, RecurrencePolicy.Derived)).Error!.Code
