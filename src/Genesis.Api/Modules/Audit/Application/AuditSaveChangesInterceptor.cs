@@ -1,0 +1,194 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Infrastructure.Persistence.Auditing;
+using Genesis.Api.Modules.Audit.Public;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Metadata;
+
+namespace Genesis.Api.Modules.Audit.Application;
+
+/// <summary>
+/// Turns the changes of <see cref="AuditedAttribute"/> entities into audit events on the same connection and
+/// transaction as the change (D-16). One instance serves one unit of work; the events are written after the
+/// entity rows were saved and before the scope commits, so both become durable together or not at all.
+/// </summary>
+internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAuditWriter writer) : SaveChangesInterceptor
+{
+    private static readonly HashSet<string> Skipped = ["Version", "CreatedAt", "UpdatedAt"];
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    private readonly ConditionalWeakTable<DbContext, List<AuditEntry>> _pending = [];
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        if (eventData.Context is { } context && HasAuditedChanges(context))
+        {
+            throw new NotSupportedException("Audited entities must be saved with SaveChangesAsync so the audit event is written in the same transaction.");
+        }
+
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        if (eventData.Context is { } context)
+        {
+            var entries = Collect(context);
+            _pending.Remove(context);
+            if (entries.Count > 0)
+            {
+                _pending.Add(context, entries);
+            }
+        }
+
+        return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    {
+        if (eventData.Context is { } context && _pending.TryGetValue(context, out var entries))
+        {
+            _pending.Remove(context);
+            foreach (var entry in entries)
+            {
+                await writer.WriteAsync(scope, entry, cancellationToken);
+                entry.Diff?.Dispose();
+            }
+        }
+
+        return result;
+    }
+
+    public override void SaveChangesFailed(DbContextErrorEventData eventData)
+    {
+        Discard(eventData.Context);
+    }
+
+    public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Discard(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    public override void SaveChangesCanceled(DbContextEventData eventData)
+    {
+        Discard(eventData.Context);
+    }
+
+    public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+    {
+        Discard(eventData.Context);
+        return Task.CompletedTask;
+    }
+
+    private static bool HasAuditedChanges(DbContext context)
+    {
+        context.ChangeTracker.DetectChanges();
+        return context.ChangeTracker.Entries().Any(entry =>
+            entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
+            && entry.Metadata.ClrType.GetCustomAttribute<AuditedAttribute>() is not null);
+    }
+
+    private static List<AuditEntry> Collect(DbContext context)
+    {
+        var result = new List<AuditEntry>();
+        context.ChangeTracker.DetectChanges();
+        foreach (var entry in context.ChangeTracker.Entries())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                || entry.Metadata.ClrType.GetCustomAttribute<AuditedAttribute>() is not { } audited)
+            {
+                continue;
+            }
+
+            var key = entry.Metadata.FindPrimaryKey()?.Properties;
+            if (key is not [{ ClrType: var keyType } keyProperty] || keyType != typeof(Guid))
+            {
+                continue;
+            }
+
+            var entityId = (Guid)entry.Property(keyProperty.Name).CurrentValue!;
+            var action = entry.State switch
+            {
+                EntityState.Added => "insert",
+                EntityState.Deleted => "delete",
+                _ => "update",
+            };
+
+            var diff = Diff(entry);
+            if (action == "update" && diff.Count == 0)
+            {
+                continue;
+            }
+
+            var faculty = entry.Metadata.FindProperty("FacultyId") is { ClrType: var type } && type == typeof(Guid?)
+                ? entry.Property("FacultyId").CurrentValue as Guid?
+                : null;
+            result.Add(new AuditEntry(action, audited.Category, entityId, faculty, JsonSerializer.SerializeToDocument(diff, JsonOptions)));
+        }
+
+        return result;
+    }
+
+    private static SortedDictionary<string, DiffValue> Diff(EntityEntry entry)
+    {
+        var table = StoreObjectIdentifier.Create(entry.Metadata, StoreObjectType.Table);
+        var diff = new SortedDictionary<string, DiffValue>(StringComparer.Ordinal);
+        foreach (var property in entry.Properties)
+        {
+            var metadata = property.Metadata;
+            if (Skipped.Contains(metadata.Name)
+                || metadata.IsPrimaryKey()
+                || metadata.IsConcurrencyToken
+                || metadata.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null)
+            {
+                continue;
+            }
+
+            var column = table is { } id ? metadata.GetColumnName(id) : metadata.GetColumnName();
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    if (property.CurrentValue is not null)
+                    {
+                        diff[column ?? metadata.Name] = new DiffValue(null, property.CurrentValue);
+                    }
+
+                    break;
+                case EntityState.Deleted:
+                    diff[column ?? metadata.Name] = new DiffValue(property.OriginalValue, null);
+                    break;
+                default:
+                    if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue)
+                        && !ValueEquals(property.OriginalValue, property.CurrentValue))
+                    {
+                        diff[column ?? metadata.Name] = new DiffValue(property.OriginalValue, property.CurrentValue);
+                    }
+
+                    break;
+            }
+        }
+
+        return diff;
+    }
+
+    // Arrays compare by content, not reference.
+    private static bool ValueEquals(object? left, object? right) =>
+        left is Array a && right is Array b && a.Length == b.Length && a.Cast<object?>().SequenceEqual(b.Cast<object?>());
+
+    private void Discard(DbContext? context)
+    {
+        if (context is not null)
+        {
+            _pending.Remove(context);
+        }
+    }
+
+    private sealed record DiffValue(object? Old, object? New);
+}
