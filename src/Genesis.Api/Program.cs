@@ -18,6 +18,7 @@ builder.IgnoreInboundTraceContext();
 builder.Services.AddGenesisProblemDetails();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
+builder.AddGenesisAuthorization();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
