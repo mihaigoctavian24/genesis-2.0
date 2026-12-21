@@ -261,6 +261,250 @@
         ]
       }
     },
+    "/api/v1/users/invitations": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Invites one to 500 staff members with their roles; answers per row and sends no e-mail.",
+        "operationId": "inviteUsers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Lists invitations, newest first; a faculty secretariat sees only its own.",
+        "operationId": "listInvitations",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfInvitationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/users/invitations/{id}/revoke": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Revokes a pending invitation; a faculty secretariat may revoke only its own.",
+        "operationId": "revokeInvitation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/academic-years": {
       "get": {
         "tags": [
@@ -2272,6 +2516,173 @@
         "additionalProperties": false,
         "description": "Body of `PUT /institution`; the student domains must be a subset of the allowed domains."
       },
+      "InvitationDto": {
+        "required": [
+          "id",
+          "email",
+          "grants",
+          "status",
+          "expiresAt",
+          "invitedBy",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invitation id.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "description": "The invited address."
+          },
+          "grants": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleGrantDto"
+            },
+            "description": "The roles granted when the invitation is accepted."
+          },
+          "status": {
+            "type": "string",
+            "description": "`pending`, `accepted`, `expired` or `revoked`."
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When a pending invitation stops working.",
+            "format": "date-time"
+          },
+          "invitedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user who invited, or null for the first administrator.",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the invitation was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "An invitation as listed."
+      },
+      "InvitationRequest": {
+        "required": [
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationRow"
+            },
+            "description": "The invitations to create."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /users/invitations`: one to 500 rows."
+      },
+      "InvitationResultDto": {
+        "required": [
+          "signInUrl",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "signInUrl": {
+            "type": "string",
+            "description": "The address of the sign-in page to hand to the invited people; no e-mail is sent."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationRowResult"
+            },
+            "description": "One result per request row, in request order."
+          }
+        },
+        "description": "The answer to a bulk invitation: where invited people sign in, and what happened to each row."
+      },
+      "InvitationRow": {
+        "required": [
+          "email",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The institution e-mail address of the invited person."
+          },
+          "role": {
+            "type": "string",
+            "description": "Role code granted on acceptance."
+          },
+          "facultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty the role is scoped to; required for `faculty_secretariat` and `dean_office`.",
+            "format": "uuid"
+          },
+          "programId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The program the role is scoped to, which must belong to FacultyId.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "One person to invite and the role they receive on first sign-in."
+      },
+      "InvitationRowResult": {
+        "required": [
+          "index",
+          "email",
+          "outcome",
+          "invitationId",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "description": "Zero-based position of the row in the request.",
+            "format": "int32"
+          },
+          "email": {
+            "type": "string",
+            "description": "The normalised address of the row."
+          },
+          "outcome": {
+            "type": "string",
+            "description": "`created`, `already_invited`, `already_user` or `refused`."
+          },
+          "invitationId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The invitation created for the row, or null.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The problem code of a refused row, or null."
+          }
+        },
+        "description": "What happened to one invitation row."
+      },
       "MeDto": {
         "required": [
           "id",
@@ -2380,6 +2791,35 @@
           }
         },
         "description": "Second-factor state of the caller."
+      },
+      "PageOfInvitationDto": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvitationDto"
+            },
+            "description": "The items of this page, in the order of the list."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The opaque cursor of the next page, or null on the last page."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          }
+        },
+        "description": "A page of a cursor-paginated list (P09 §1)."
       },
       "PlanningPhaseDto": {
         "required": [
