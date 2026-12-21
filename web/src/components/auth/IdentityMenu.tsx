@@ -20,9 +20,9 @@ export function IdentityMenu({ displayName, roles }: IdentityMenuProps) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
 
-  async function signOut(scope: "local" | "global") {
+  async function signOut(options: { scope: "local" | "global" }) {
     setBusy(true);
-    await createBrowserSupabase().auth.signOut({ scope });
+    await createBrowserSupabase().auth.signOut(options);
     queryClient.clear();
     router.replace(`/${locale}/login`);
     router.refresh();
@@ -38,7 +38,7 @@ export function IdentityMenu({ displayName, roles }: IdentityMenuProps) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => void signOut("local")}
+          onClick={() => void signOut({ scope: "local" })}
           className={`${secondaryButtonClass} sm:w-auto`}
         >
           {t("identity.signOut")}
@@ -46,7 +46,7 @@ export function IdentityMenu({ displayName, roles }: IdentityMenuProps) {
         <button
           type="button"
           disabled={busy}
-          onClick={() => void signOut("global")}
+          onClick={() => void signOut({ scope: "global" })}
           className={`${secondaryButtonClass} sm:w-auto`}
         >
           {t("identity.signOutEverywhere")}
