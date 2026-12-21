@@ -23,6 +23,9 @@ public sealed class RateLimitSettings
 
     /// <summary>The identity provider's sign-up hook, per client address.</summary>
     public int HookPerMinute { get; set; } = 600;
+
+    /// <summary>The import routes, per signed-in user and per hour.</summary>
+    public int ImportsPerHour { get; set; } = 10;
 }
 
 public static class RateLimitSetup
@@ -31,8 +34,10 @@ public static class RateLimitSetup
     public const string AuthSensitive = "auth-sensitive";
     public const string Anon = "anon";
     public const string Hook = "hook";
+    public const string Imports = "imports";
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan ImportsWindow = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Adds the limiter policies. Signed-in callers are partitioned by their validated <c>sub</c> claim and everyone else by the
@@ -59,6 +64,7 @@ public static class RateLimitSetup
 
             options.AddPolicy(Default, http => BySubject(http, s => s.DefaultPerMinute));
             options.AddPolicy(AuthSensitive, http => BySubject(http, s => s.AuthSensitivePerMinute));
+            options.AddPolicy(Imports, http => BySubject(http, s => s.ImportsPerHour, ImportsWindow));
             options.AddPolicy(Anon, http => ByAddress(http, "anon", s => s.AnonPerMinute));
             options.AddPolicy(Hook, http => ByAddress(http, "hook", s => s.HookPerMinute));
         });
@@ -66,24 +72,24 @@ public static class RateLimitSetup
         return builder;
     }
 
-    private static RateLimitPartition<string> BySubject(HttpContext http, Func<RateLimitSettings, int> limit)
+    private static RateLimitPartition<string> BySubject(HttpContext http, Func<RateLimitSettings, int> limit, TimeSpan? window = null)
     {
         var subject = http.User.Identity?.IsAuthenticated == true ? http.User.FindFirstValue("sub") : null;
         return subject is null
-            ? ByAddress(http, "anon-default", limit)
-            : Sliding($"sub:{subject}", limit(Settings(http)));
+            ? ByAddress(http, "anon-default", limit, window)
+            : Sliding($"sub:{subject}", limit(Settings(http)), window);
     }
 
-    private static RateLimitPartition<string> ByAddress(HttpContext http, string policy, Func<RateLimitSettings, int> limit) =>
-        Sliding($"{policy}:{http.Connection.RemoteIpAddress}", limit(Settings(http)));
+    private static RateLimitPartition<string> ByAddress(HttpContext http, string policy, Func<RateLimitSettings, int> limit, TimeSpan? window = null) =>
+        Sliding($"{policy}:{http.Connection.RemoteIpAddress}", limit(Settings(http)), window);
 
     private static RateLimitSettings Settings(HttpContext http) => http.RequestServices.GetRequiredService<IOptions<RateLimitSettings>>().Value;
 
-    private static RateLimitPartition<string> Sliding(string key, int limit) =>
+    private static RateLimitPartition<string> Sliding(string key, int limit, TimeSpan? window = null) =>
         RateLimitPartition.GetSlidingWindowLimiter(key, _ => new SlidingWindowRateLimiterOptions
         {
             PermitLimit = Math.Max(1, limit),
-            Window = Window,
+            Window = window ?? Window,
             SegmentsPerWindow = 6,
             QueueLimit = 0,
             AutoReplenishment = true,

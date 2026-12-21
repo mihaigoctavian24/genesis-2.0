@@ -63,6 +63,16 @@ public sealed class ProblemDetailsTests : IDisposable
     }
 
     [Fact]
+    public async Task AnOversizedBodyReturnsAPayloadTooLargeProblemNotABadRequest()
+    {
+        using var content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await Authenticated().PostAsync("/api/v1/__test/too-large", content, TestContext.Current.CancellationToken);
+
+        await AssertProblem(response, HttpStatusCode.RequestEntityTooLarge, "request.payload_too_large");
+    }
+
+    [Fact]
     public async Task ServerSideJsonFailureIsAServerError()
     {
         var response = await Authenticated().GetAsync("/api/v1/__test/throw-json", TestContext.Current.CancellationToken);

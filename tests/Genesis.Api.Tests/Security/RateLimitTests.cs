@@ -45,6 +45,26 @@ public sealed class RateLimitTests : IDisposable
     }
 
     [Fact]
+    public async Task TheImportsPolicyAllowsItsHourlyQuotaPerUserAndThenAnswers429WithAnHourlyRetryAfter()
+    {
+        var first = ClientFor("22222222-2222-2222-2222-222222222222");
+        for (var i = 0; i < 2; i++)
+        {
+            (await GetAsync(first, "/api/v1/__rl/imports")).StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var limited = await GetAsync(first, "/api/v1/__rl/imports");
+
+        limited.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        var retryAfter = int.Parse(limited.Headers.GetValues("Retry-After").Single(), System.Globalization.CultureInfo.InvariantCulture);
+        retryAfter.Should().BeGreaterThan(60, "the imports window is one hour, not the one-minute window of the other policies");
+        var other = ClientFor("33333333-3333-3333-3333-333333333333");
+        (await GetAsync(other, "/api/v1/__rl/imports")).StatusCode.Should().Be(HttpStatusCode.OK);
+        // The one-minute default policy keeps its own, much larger budget for the same user.
+        (await GetAsync(first, "/api/v1/__rl/ping")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task TheFourthCallOfOneUserWithinAMinuteAnswers429ButAnotherUserIsUnaffected()
     {
         var first = ClientFor("11111111-1111-1111-1111-111111111111");
@@ -152,6 +172,7 @@ public sealed class RateLimitTests : IDisposable
                 {
                     ["RateLimiting:DefaultPerMinute"] = "3",
                     ["RateLimiting:AnonPerMinute"] = "3",
+                    ["RateLimiting:ImportsPerHour"] = "2",
                     ["ForwardedHeaders:KnownNetworks:0"] = "10.0.0.0/8",
                     ["ForwardedHeaders:KnownProxies:0"] = "192.0.2.50",
                 }));
@@ -179,6 +200,7 @@ public sealed class RateLimitTests : IDisposable
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapGet("/api/v1/__rl/ping", () => Results.Ok()).RequireAuthorization().RequireRateLimiting(RateLimitSetup.Default);
+                endpoints.MapGet("/api/v1/__rl/imports", () => Results.Ok()).RequireAuthorization().RequireRateLimiting(RateLimitSetup.Imports);
                 endpoints.MapGet("/api/v1/__rl/anon", () => Results.Ok()).AllowAnonymous().RequireRateLimiting(RateLimitSetup.Anon);
             });
         };
