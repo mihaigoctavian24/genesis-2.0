@@ -71,9 +71,11 @@ Limitarea folosește middleware-ul de limitare a ratei din ASP.NET Core, cu part
 | `ics` | fluxurile ICS | 60 pe oră pe token, 600 pe oră pe IP | token; IP |
 | `messages` | mesajele din discuții | 30 pe minut | utilizator |
 | `auth-sensitive` | atribuirea rolurilor, invitațiile | 30 pe minut | utilizator |
+| `anon` | rutele publice (datele instituției pentru ecranul de autentificare) | 120 pe minut | IP |
+| `hook` | hook-ul furnizorului de identitate | 600 pe minut | IP |
 | `default` | celelalte căi autentificate | 600 pe minut | utilizator |
 
-Limitele sunt ținute în memoria fiecărei instanțe API, ceea ce se potrivește unei instalări cu un singur nod API; dacă API-ul trece pe mai multe instanțe, limitele relevante pentru securitate trec pe un limitator cu stare în Redis.
+Utilizatorii autentificați sunt partiționați după revendicarea `sub` validată, ceilalți după adresa conexiunii, corectată din antetele `X-Forwarded-*` doar când vin de la o rețea de încredere. Limitele sunt ținute în memoria fiecărei instanțe API, ceea ce se potrivește unei instalări cu un singur nod API; dacă API-ul trece pe mai multe instanțe, limitele relevante pentru securitate trec pe un limitator cu stare în Redis.
 
 ### 1.7 Corelarea și observabilitatea
 
@@ -96,9 +98,9 @@ Orarul propriu al profesorului și al studentului se păstrează în plus local,
 
 Toate căile versionate cer `Authorization: Bearer <JWT>`, emis de furnizorul de identitate — Supabase Auth sau orice furnizor OpenID Connect. API-ul validează **local** semnătura asimetrică a tokenului [Jones et al., 2015] cu cheile publicate de furnizor (JWKS), ținute în cache, și verifică emitentul (`iss`), audiența (`aud = authenticated`) și expirarea (`exp`); nu apelează furnizorul la fiecare cerere.
 
-Tokenul identifică doar utilizatorul (`sub`). **Rolurile nu stau în token**, ci în baza aplicației, de unde se încarcă la fiecare cerere, cu un cache Redis de cel mult 60 de secunde, invalidat explicit la schimbarea rolurilor. O schimbare de rol are deci efect imediat, fără reautentificare. O identitate autentificată la furnizor, dar fără cont provizionat în aplicație (personal fără invitație validă, adresă din afara domeniilor permise, cont dezactivat), primește `403 identity.not_provisioned`. Personalul este invitat de aplicație; studenții de pe domeniul studenților primesc contul la prima autentificare, cu rolul `student` și fără grupă, iar până la legarea de o grupă `GET /me/schedule` nu întoarce niciun orar (ADR-0017; [Securitate](11-securitate.md)).
+Tokenul identifică doar utilizatorul (`sub`). **Rolurile nu stau în token**, ci în baza aplicației, de unde se încarcă la fiecare cerere, cu un cache Redis de cel mult 60 de secunde, invalidat explicit după commitul fiecărei schimbări de rol sau de stare. O schimbare de rol are deci efect imediat, fără reautentificare, iar conexiunile de timp real ale utilizatorului se închid (§5.1). O identitate autentificată la furnizor, dar fără cont provizionat în aplicație (personal fără invitație validă, adresă din afara domeniilor permise, cont suspendat sau dezactivat, email schimbat față de contul aplicației), primește `403 identity.not_provisioned`; emailul din token se compară cu domeniile permise la fiecare cerere. Personalul este invitat de aplicație; studenții de pe domeniul studenților primesc contul la prima autentificare, cu rolul `student` și fără grupă, iar până la legarea de o grupă nu vede niciun orar (`GET /me` raportează `state = student_without_group`; ADR-0017; [Securitate](11-securitate.md)).
 
-**Al doilea factor.** Pentru conturile administratorilor și ale secretariatului general, endpoint-urile de administrare, aprobarea forței majore și atribuirea rolurilor cer o sesiune cu al doilea factor (revendicarea `aal` = `aal2`); fără el, răspunsul este `403 auth.mfa_required`, iar interfața deschide dialogul de verificare a codului.
+**Al doilea factor.** Pentru conturile administratorilor și ale secretariatului general, endpoint-urile de administrare, aprobarea forței majore și atribuirea rolurilor cer o sesiune cu al doilea factor (revendicarea `aal` = `aal2`). Nivelul `aal2` ridică privilegiile: într-o sesiune `aal1`, rolurile `admin` și `general_secretariat` nu se numără printre rolurile efective, iar răspunsul este `403 auth.mfa_required`, nu `auth.forbidden`; interfața deschide dialogul de verificare a codului. `GET /me` raportează `mfa = { required, aal }`.
 
 **Căile fără JWT** sunt puține și au fiecare propriul mecanism:
 
@@ -107,6 +109,8 @@ Tokenul identifică doar utilizatorul (`sub`). **Rolurile nu stau în token**, c
 | `GET /ics/{token}.ics` | tokenul aleator al fluxului de calendar, revocabil (§8) |
 | `POST /action-tokens/inspect`, `POST /action-tokens/confirm` | tokenul de acțiune din email, în corpul cererii (§7.4) |
 | `POST /webhooks/resend` | semnătura furnizorului de email |
+| `POST /auth/hooks/before-user-created` | semnătura *Standard Webhooks* a furnizorului de identitate (hook intern, absent din contractul OpenAPI) |
+| `GET /institution` | — (anonim: numele instituției, sigla și domeniile permise, pentru ecranul de autentificare) |
 | `GET /health/live`, `GET /health/ready` | — (fără date) |
 
 Pentru SignalR, același JWT se transmite ca parametru `access_token` în adresa de conectare — singurul mod posibil pentru WebSocket în browser —, acceptat doar pe calea hubului și eliminat din jurnalele *reverse proxy*-ului și ale API-ului (§5.1).
@@ -203,7 +207,7 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 
 | Domeniu (modul) | Endpoint-uri principale | Roluri |
 |-----------------|-------------------------|--------|
-| Identitate (`Identity`) | `GET/PATCH /me`, `GET /me/schedule?from=&to=`, `GET /me/conflicts`; `GET /users`, `POST /users/invitations` (și `…/revoke`), `PUT /users/{id}/roles`, `POST /users/{id}/suspend`, `…/reactivate`, `…/deactivate`, `…/anonymize`; `GET/PUT /institution`; `GET /search` | toți (`/me`); AD și SG (utilizatori); SF invită doar profesori ai facultății proprii |
+| Identitate (`Identity`) | `GET/PATCH /me`, `GET /me/schedule?from=&to=`, `GET /me/conflicts`; `GET /users`, `GET /users/{id}`, `GET /users/invitations`, `POST /users/invitations` (1–500 de rânduri, cu rezultat pe rând și `signInUrl`; și `…/revoke`), `PUT /users/{id}/roles` (cu `If-Match`; cel puțin un rol rămâne), `POST /users/{id}/suspend`, `…/reactivate`, `…/deactivate`, `…/anonymize`; `GET /groups/{groupId}/students`, `POST /groups/{groupId}/students` (rezultat `linked`, `pending`, `already_linked` sau `already_pending`), `DELETE /groups/{groupId}/students/{userId}`, `DELETE /groups/{groupId}/students/pending?email=`; `GET /institution` (anonim), `PUT /institution`; `GET /search` | toți (`/me`); AD și SG (utilizatori; SG fără conturile `admin` și `general_secretariat`); SF invită doar profesori ai facultății proprii și gestionează studenții grupelor facultății proprii |
 | Calendar (`Calendar`) | `GET/POST /academic-years`, `GET/POST /semesters`, `GET/PATCH /semesters/{id}` (deschiderea planificării și datele), `GET/PUT /semesters/{id}/weeks`, `GET/PUT /semesters/{id}/delivery-periods`, `GET/POST /semesters/{id}/exceptions`, `DELETE /semesters/{id}/exceptions/{exceptionId}`, `GET/PUT /semesters/{id}/phases`, `GET/POST /time-grids`, `GET/PATCH /time-grids/{id}`, `GET /semesters/{id}/dashboard`, `GET /semesters/{id}/occupancy-heatmap`, `POST /semesters/{id}/reminders`, `POST /semesters/{id}/archive` | SG scrie; ceilalți citesc |
 | Spații (`Spaces`) | `GET/POST /buildings`, `GET/POST/PATCH /rooms`, `PUT /rooms/{id}/composition` (săli divizibile), `GET /rooms/availability?from=&to=&minCapacity=`, `GET /rooms/{id}/occupancy?week=`, `GET /room-features`, `PUT /room-features/{key}` | SG scrie; SF filtrează și citește |
 | Rezervări (`Bookings`) | `GET/POST /bookings`, `POST /bookings/{id}/confirm`, `…/reject`, `…/cancel` | SG; SF poate cere o rezervare |
@@ -246,6 +250,7 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 
 **Calendarul** are câteva reguli care nu se văd din formele cererilor.
 
+- `GET /academic-years` ascunde anii ale căror semestre sunt toate în pregătire (`setup`), sau care nu au încă semestre, pentru cei care nu sunt administratori sau secretariatul general.
 - `POST /academic-years` creează anul și semestrele lui într-o singură tranzacție (`{ label, startDate, endDate, copyFrom?, semesters[] }`, cu vacanțele fiecărui semestru): sistemul propune săptămânile didactice din luni în luni, omite o săptămână doar când toate zilele de luni până vineri sunt în vacanță și transformă zilele de vacanță din săptămânile parțiale în zile fără cursuri. `Location` arată spre `/semesters?academicYear={id}`. Datele sunt cuprinse între anii 1900 și 2200, iar un membru necunoscut în corp dă `400`.
 - Un semestru stă în interiorul anului său (altfel `422 validation.failed`), iar două semestre ale aceluiași an nu au nicio zi comună: crearea anului cu semestre care se suprapun, crearea unui semestru peste altul și mutarea datelor unui semestru peste altul dau `409 calendar.semester.overlaps`, fără nicio scriere. Același număr de semestru de două ori rămâne `409 calendar.semester.already_exists`. Ambele reguli sunt păzite și în baza de date, pentru scrierile concurente.
 - Un semestru are cel mult 63 de săptămâni (`422 calendar.semester.too_many_weeks`); perioadele implicite `FULL`, `M1` și `M2` (aceasta din urmă de la 8 săptămâni) se generează la creare, iar `FULL` nu se editează și nu apare în corpul `PUT …/delivery-periods`.
@@ -411,7 +416,8 @@ Insulele motorului scriu instantanee într-un canal mărginit în memorie, cu el
 
 Există un singur hub autentificat, `/hubs/genesis`, tipizat, cu protocolul JSON. Transportul este **exclusiv WebSocket** (clientul se conectează fără negociere), ceea ce permite mai multe instanțe API fără sesiuni lipicioase (*sticky sessions*) la distribuitorul de încărcare.
 
-- **Autentificarea**: același JWT ca la REST, transmis ca `access_token` în adresa de conectare, acceptat doar pe calea hubului și eliminat din jurnale.
+- **Autentificarea**: același JWT ca la REST, transmis ca `access_token` în adresa de conectare, acceptat doar pe calea hubului; valoarea nu ajunge în jurnalele API-ului sau ale proxy-ului și nici în urmele de telemetrie.
+- **Revocarea accesului**: la schimbarea rolurilor, la suspendarea sau dezactivarea contului, conexiunile utilizatorului se închid pe toate instanțele API (mesaj Redis); clientul se reconectează cu același token, iar reconectarea e refuzată (`403 identity.not_provisioned`) doar dacă contul nu mai e activ. Fără Redis, revocarea ajunge doar la instanța care a făcut schimbarea. A șasea conexiune a unui utilizator este închisă.
 - **Expirarea tokenului** închide conexiunea; clientul își reîmprospătează sesiunea și se reconectează (§5.6).
 - **Keep-alive**: serverul trimite un ping la 15 s; clientul consideră conexiunea pierdută după 30 s fără mesaje.
 - **Dimensiunea mesajelor**: cel mult 32 KB pe mesaj primit de server; cel mult 5 conexiuni pe utilizator. Evenimentele trimise sunt „subțiri” și rareori depășesc 1 KB, cu excepția progresului rulării (harta de căldură, aproximativ 4 KB).
@@ -826,7 +832,11 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 |-----|-------|--------------|
 | `validation.failed` | 422 | reguli de validare încălcate, cu `errors` pe câmp |
 | `auth.mfa_required` | 403 | acțiunea cere al doilea factor |
-| `identity.not_provisioned` | 403 | identitate fără cont provizionat |
+| `identity.not_provisioned` | 403 | identitate fără cont provizionat, cont suspendat sau dezactivat ori email schimbat |
+| `identity.invitation.domain_not_allowed` | 422 | invitația de personal pe un domeniu de student, sau adăugarea într-o grupă a unei adrese care nu e pe domeniul studenților |
+| `identity.invitation.not_pending` | 409 | revocarea unei invitații care nu mai e în așteptare |
+| `identity.user.invalid_transition` | 409 | tranziție de stare nepermisă pentru contul respectiv |
+| `identity.user.role_not_assignable` | 403 | rol sau cont pe care apelantul nu îl poate atribui, retrage sau gestiona (SG pentru `admin` și `general_secretariat`) |
 | `concurrency.precondition_required` / `concurrency.precondition_failed` | 428 / 412 | `If-Match` lipsă / depășit |
 | `idempotency.key_reused` / `idempotency.in_progress` | 422 / 409 | aceeași cheie cu alt corp / operație încă în curs |
 | `calendar.semester_archived` | 409 | semestrul este arhivat, doar citire |
@@ -861,7 +871,7 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `publishing.occurrence.in_past` | 409 | reprogramarea unei ocurențe deja ținute |
 | `notifications.action_token.*` | 404 / 410 | token invalid, expirat, folosit sau invalidat |
 | `exchange.import.invalid` | 422 | importul are erori pe rând, cu raportul |
-| `identity.user.last_admin` | 409 | suspendarea sau dezactivarea ultimului administrator activ |
+| `identity.user.last_admin` | 409 | suspendarea, dezactivarea sau retragerea rolului de la ultimul administrator activ |
 | `rate_limit.exceeded` | 429 | limita de rată a politicii respective |
 | `platform.dependency_unavailable` | 503 | o dependență critică este indisponibilă |
 

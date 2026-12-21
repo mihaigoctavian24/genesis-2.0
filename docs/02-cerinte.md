@@ -112,7 +112,7 @@ Specificația detaliată organizează cerințele funcționale pe optsprezece mod
 | `RSC` | indisponibilitățile punctuale, reprogramările, recuperările | 11 | 6 / 5 / 0 | R-13 … R-15 |
 | `NOT` | notificările în aplicație, emailul, acțiunile din email, notificările push | 14 | 10 / 3 / 1 | R-16, R-21; T-12 |
 | `EXC` | importul Excel/CSV; exporturile PDF, Excel, ICS, ITC-2019; importul CB-CTT | 10 | 7 / 3 / 0 | R-20; T-11 |
-| `IAM` | autentificarea, invitațiile, rolurile cu domeniu | 10 | 10 / 0 / 0 | R-18; T-04 |
+| `IAM` | autentificarea (email și parolă sau cod de 6 cifre, doar pe domeniile instituției), invitațiile personalului, înscrierea studenților, rolurile cu domeniu | 10 | 10 / 0 / 0 | R-18; T-04 |
 | `AUD` | jurnalul de audit | 5 | 4 / 1 / 0 | N-05 |
 | `ADM` | instalarea, setările instituției, tabloul de bord al semestrului, arhivarea | 9 | 6 / 2 / 1 | R-18, R-19, R-22 |
 | **Total** | | **200** | **155 / 40 / 5** | R-01 … R-22 |
@@ -333,7 +333,7 @@ Modelul are 51 de cazuri de utilizare ale actorilor și 7 subfuncții comune, re
 
 | ID | Caz | Rezumat | Cerințe |
 |----|-----|---------|---------|
-| UC-PR-01 | Prima autentificare | Deschide invitația, se autentifică cu emailul instituțional, prin parolă sau cu un cod primit pe email; contul se leagă de profilul existent, cu afilierile la toate facultățile. | R-18 |
+| UC-PR-01 | Prima autentificare | Deschide invitația, se autentifică cu emailul instituțional, prin parolă sau cu un cod primit pe email; contul se leagă de profilul existent, cu afilierile la toate facultățile. Personalul intră doar pe invitație (SG și administratorul invitează oricând, un SF doar profesori ai facultății lui); studenții de pe domeniul studenților se înscriu singuri și rămân fără grupă până îi leagă secretariatul. | R-18 |
 | UC-PR-02 | Își declară disponibilitatea | Pictează pe grila săptămânală intervalele „indisponibil”, „de evitat”, „preferat”; aceeași disponibilitate e folosită de toate facultățile. | R-03, R-08 |
 | UC-PR-03 | Își vede orarul la toate facultățile | Vede săptămâna curentă, cu activitățile colorate pe facultate, și tiparul semestrului. | R-08, R-18 |
 | UC-PR-04 | Declară o indisponibilitate punctuală | Alege intervalul; vede ocurențele afectate; la confirmare se deschide câte un thread cu propuneri pentru fiecare. | R-14, R-15 |
@@ -447,7 +447,7 @@ O parte din regulile domeniului — mai ales cele despre cuplaje și forța majo
 | IPZ-15 | Se presupune că sursele de date existente sunt fișiere Excel/CSV. | importurile |
 | IPZ-16 | Se presupune că studenții au conturi și își văd orarul doar din cont: își creează singuri contul, cu adresa de pe domeniul studenților, iar secretariatul facultății îi leagă de grupă, manual sau din importul grupelor (ADR-0017); abonarea la calendar folosește o adresă personală, secretă și revocabilă. Nu există orar public, fără cont. | autentificarea, datele personale |
 | IPZ-17 | Se presupune că mesajele din threaduri se anonimizează la 2 ani după arhivarea semestrului, iar jurnalul de audit se păstrează cât se păstrează semestrul arhivat. | politica de retenție |
-| IPZ-18 | Se presupune că universitatea pilot nu oferă autentificare unică (SSO): utilizatorii se autentifică cu emailul instituțional și parolă sau cu un cod de 6 cifre primit pe email, doar de pe domeniile permise (la universitatea pilot, `rau.ro` pentru personal și `stud.rau.ro` pentru studenți). SSO-ul cu Microsoft Entra ID sau Google Workspace rămâne o capacitate opțională, pentru instituțiile cu director propriu (ADR-0017). | configurarea autentificării |
+| IPZ-18 | Se presupune că universitatea pilot nu oferă autentificare unică (SSO): utilizatorii se autentifică cu emailul instituțional și parolă sau cu un cod de 6 cifre primit pe email, doar de pe domeniile permise (într-o instalare de demonstrație, `ura.example` pentru personal și `stud.ura.example` pentru studenți). SSO-ul cu Microsoft Entra ID sau Google Workspace rămâne o capacitate opțională, pentru instituțiile cu director propriu (ADR-0017). | configurarea autentificării |
 | IPZ-19 | Se presupune că găzduirea în cloud, în UE, este acceptabilă pentru pilot; varianta găzduită integral de universitate rămâne pregătită. | varianta de instalare |
 | IPZ-20 | Se presupune că pilotul se face cu o facultate cu program standard, una cu program modular în limba engleză și un master, cu cel puțin un cuplaj și profesori comuni între ele. | planul pilotului |
 | IPZ-21 | Se presupune că instanțele universității pot fi publicate anonimizat (identificatori în loc de nume, structura păstrată), după verificarea că persoanele nu pot fi reidentificate și cu aprobarea secretariatului general. | setul de date publicat |

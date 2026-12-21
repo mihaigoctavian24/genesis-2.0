@@ -47,7 +47,7 @@ Coada de joburi stă în PostgreSQL, nu în Redis: o repornire a lui Redis nu pi
 | Pilot | pilotul „în umbră” cu facultățile pilot | topologia preproducției, într-o instalare separată | date reale, cu DPA semnat |
 | Producție | o instalare per universitate | varianta A sau B | datele reale ale tuturor facultăților |
 
-Până la pilot, preproducția rulează pe planuri gratuite: aplicația web pe Vercel, un proiect Supabase în UE și o singură mașină virtuală cu Docker Compose și Caddy pentru API, worker și Redis, cu imaginile din GHCR etichetate `sha-<commit>`. Planurile plătite se adoptă înainte de pilot. Secretele stau doar în variabile de mediu sau în depozitele de secrete ale platformelor, niciodată în repository; cheia secretă a furnizorului de autentificare nu se dă niciodată API-ului sau aplicației web.
+Până la pilot, preproducția rulează pe planuri gratuite: aplicația web pe Vercel, un proiect Supabase în UE și o singură mașină virtuală cu Docker Compose și Caddy pentru API, worker și Redis, cu imaginile din GHCR etichetate `sha-<commit>`. Planurile plătite se adoptă înainte de pilot. Preproducția are adrese proprii: aplicația web la `https://genesis-schedule.app` (`www` redirecționează la domeniul simplu) și API-ul la `https://api.genesis-schedule.app`, cu certificat Let's Encrypt obținut de Caddy; vechiul alias Vercel mai e acceptat doar ca origine secundară în lista CORS și în lista de redirecționări a furnizorului de autentificare. Emailurile de autentificare (coduri, confirmări, resetarea parolei) pleacă prin SMTP-ul Resend, de la `no-reply@genesis-schedule.app`, nu prin serviciul de email încorporat al furnizorului. Secretele stau doar în variabile de mediu sau în depozitele de secrete ale platformelor, niciodată în repository; cheia secretă a furnizorului de autentificare nu se dă niciodată API-ului sau aplicației web.
 
 Pentru că pilotul primește date reale, el rulează într-o instalare proprie, ca preproducția să rămână doar cu date anonimizate. Preproducția diferă de producție doar prin dimensiune și prin date; orice diferență de configurație între ele (altă versiune de PostgreSQL, alt mod de conexiune, alt furnizor de email) este tratată ca defect de infrastructură, pentru că invalidează testele end-to-end.
 
@@ -206,7 +206,7 @@ flowchart TD
 3. În setările API-ului de date al furnizorului, schema `genesis` **nu** se expune. Aplicația nu folosește schema `public`, iar cheia `service_role` nu se configurează în niciun container.
 4. Conexiunile folosesc fie *pooler*-ul furnizorului (Supavisor) în *session mode* (portul 5432), fie conexiunea directă. *Transaction mode* (portul 6543) **nu** se folosește: reutilizează conexiunea serverului între tranzacțiile unor clienți diferiți, ceea ce este incompatibil cu instrucțiunile pregătite automat de Npgsql [Npgsql, f.a.] și cu interogările de durată ale cozii de joburi [Hangfire, f.a.-b].
 5. Conexiunile folosesc TLS cu verificarea completă a certificatului (`SSL Mode=VerifyFull`), cu certificatul rădăcină al furnizorului.
-6. În setările de autentificare: metodele email și parolă și cod pe email activate; parole de minimum 12 caractere, cu respingerea celor compromise; confirmarea emailului obligatorie; *hook*-ul de dinaintea creării utilizatorului, care refuză adresele din afara domeniilor permise ale instituției (înscrierea rămâne posibilă doar pe ele, ADR-0017); limitele de rată pentru autentificare și pentru trimiterea codurilor; durata maximă a sesiunii de 7 zile, timpul de inactivitate de 12 ore, adresa aplicației web în lista de redirecționări permise, factorul secundar TOTP activat.
+6. În setările de autentificare: metodele email și parolă și cod pe email activate; parole de minimum 12 caractere, cu litere mici, mari și cifre; confirmarea emailului obligatorie; *hook*-ul HTTP de dinaintea creării utilizatorului, care refuză adresele din afara domeniilor permise ale instituției (înscrierea rămâne posibilă doar pe ele, ADR-0017); limitele de rată pentru autentificare și pentru trimiterea codurilor; adresa aplicației web în lista de redirecționări permise; factorul secundar TOTP activat. Respingerea parolelor compromise, durata maximă a sesiunii (7 zile) și timpul de inactivitate (12 ore) sunt funcții ale planului plătit al furnizorului: se activează la trecerea pe el. Toate setările de mai sus se aplică reversibil, cu scriptul `deploy/supabase/configure-auth.sh` (§6.6).
 
 În varianta B, se pornește containerul PostgreSQL cu depozitul pgBackRest, se configurează `shared_buffers` și `max_connections` ca în Tabelul 12.4 și se alege furnizorul de identitate, configurat apoi prin variabilele `Auth__*` (§7.1).
 
@@ -252,9 +252,11 @@ Rulat a doua oară, utilitarul refuză crearea unei a doua instituții și nu du
 
 Metodele de autentificare sunt emailul instituțional cu parolă, ca metodă principală, și codul de 6 cifre trimis pe email, ca variantă secundară (ADR-0017). Configurarea are trei pași:
 
-1. în setările instituției se trec domeniile de email permise (`allowed_email_domains`) și, dintre ele, domeniile studenților (`student_email_domains`); la universitatea pilot, `rau.ro` și `stud.rau.ro`;
-2. în furnizorul de identitate se activează *hook*-ul care refuză crearea unui utilizator din afara acestor domenii; API-ul repetă verificarea la legarea contului;
+1. în setările instituției se trec domeniile de email permise (`allowed_email_domains`) și, dintre ele, domeniile studenților (`student_email_domains`); într-o instalare de demonstrație, `ura.example` și `stud.ura.example`;
+2. în furnizorul de identitate se activează *hook*-ul HTTP care refuză crearea unui utilizator din afara acestor domenii; API-ul repetă verificarea la fiecare cerere, pentru că hook-ul nu rulează la conturile create din administrare sau la schimbarea adresei;
 3. se verifică livrarea emailurilor de autentificare (codurile și confirmările), care trec prin același domeniu de trimitere ca restul emailurilor (§6.7).
+
+**Scriptul de configurare a furnizorului.** `deploy/supabase/configure-auth.sh` aplică prin API-ul de management al furnizorului adresele de site și de redirecționare, regulile parolei, codul de 6 cifre cu expirare de 10 minute, TOTP, șabloanele de email cu cod, SMTP-ul Resend (gazda `smtp.resend.com`, portul 465, expeditorul `no-reply@genesis-schedule.app`, cu limita de emailuri ridicată în consecință) și hook-ul. Înainte de orice modificare salvează configurația curentă într-un fișier local, în afara oricărui repository; `--restore <fișier>` o reface, `--dry-run` arată diferențele fără să scrie, `--check` verifică invarianții (de câteva ori, pentru că furnizorul citește configurația cu întârziere după o salvare), iar `--without-hook` lasă hook-ul neatins până când API-ul care îl servește e livrat. Jetonul de management, cheia SMTP (o cheie Resend doar pentru trimitere, restrânsă la domeniu) și secretul hook-ului se citesc dintr-un fișier local de secrete și nu apar în ieșire, în repository sau în loguri. Secretul hook-ului ajunge la API ca `Auth__HookSecret`, dintr-un fișier de mediu al mașinii cu drepturi restrânse. Un student înscris cu o adresă din afara domeniilor trebuie refuzat chiar de furnizor; aceeași verificare se repetă în API.
 
 **SSO-ul** este opțional, pentru o instituție care are director propriu; universitatea pilot nu îl folosește. Dacă se activează:
 
@@ -269,7 +271,7 @@ Metodele de autentificare sunt emailul instituțional cu parolă, ca metodă pri
 1. La furnizorul de email se adaugă domeniul de trimitere (domeniul universității sau un subdomeniu dedicat), în regiunea UE.
 2. În zona DNS se adaugă exact înregistrările afișate de furnizor: SPF, DKIM și, dacă se cere, adresa de retur.
 3. Se adaugă o politică DMARC pentru domeniu, începând cu o politică de monitorizare și trecând apoi la una restrictivă.
-4. Se creează o cheie API restrânsă la trimitere și la domeniul verificat și se configurează *webhookul* pentru respingeri (*bounce*) și reclamații spre API, cu secretul lui de semnare.
+4. Se creează o cheie API restrânsă la trimitere și la domeniul verificat (o a doua cheie, tot doar pentru trimitere, servește SMTP-ul furnizorului de autentificare) și se configurează *webhookul* pentru respingeri (*bounce*) și reclamații spre API, cu secretul lui de semnare.
 5. Se trimite un email de test din setările administratorului.
 
 Emailurile pleacă printr-un *outbox*: o eroare temporară a furnizorului nu pierde mesaje, iar reîncercările nu le dublează (cheia de idempotență este identificatorul din outbox).
@@ -299,9 +301,14 @@ API-ul și workerul citesc configurarea standard .NET (fișierul `appsettings.js
 | `Redis__Configuration` | api, worker | `redis:6379,ssl=true,abortConnect=false` (cu parola) | progres, anulare, *backplane* SignalR, cache | da |
 | `Auth__Authority`, `Auth__Audience`, `Auth__JwksUrl` | api | emitentul OIDC, `authenticated`, adresa JWKS | validarea JWT | nu |
 | `Cors__AllowedOrigins` | api | originea exactă a aplicației web | CORS limitat la frontend | nu |
+| `Web__BaseUrl` | api | adresa publică a aplicației web (în preproducție, `https://genesis-schedule.app`) | adresa paginii de autentificare din răspunsul invitațiilor | nu |
+| `Auth__HookSecret` | api | secretul *Standard Webhooks* al hook-ului de dinaintea creării utilizatorului | semnătura hook-ului; fără el, hook-ul refuză orice apel | da |
+| `ForwardedHeaders__KnownNetworks__0` | api | rețeaua Docker a proxy-ului (de exemplu `172.31.240.0/24`) | antetele `X-Forwarded-*` sunt acceptate doar de la ea; limitele de rată partiționează după adresa corectată | nu |
+| `RateLimiting__DefaultPerMinute`, `…__AuthSensitivePerMinute`, `…__AnonPerMinute`, `…__HookPerMinute` | api | `600`, `30`, `120`, `600` | limitele politicilor de limitare a ratei | nu |
 | `App__PublicBaseUrl` | api | adresa publică a aplicației | linkurile din emailuri și din fluxurile ICS | nu |
 | `Email__From`, `Email__ReplyTo` | api | adresa de trimitere a universității | domeniul de trimitere cu SPF, DKIM, DMARC | nu |
 | cheia API a furnizorului de email, secretul webhookului | api | — | trimiterea și primirea evenimentelor de livrare | da |
+| cheia SMTP a furnizorului de email | furnizorul de autentificare | — | emailurile de autentificare (coduri, confirmări); doar în setările furnizorului și în fișierul local de secrete | da |
 | cheia de semnare a tokenurilor de acțiune (cu identificator de versiune) | api | — | linkurile de vot din email | da |
 | `Push__VapidPublicKey`, `Push__VapidSubject` | api | cheia publică VAPID; `mailto:` spre echipa IT a universității | identificarea instalării la serviciile de push; cheia publică e servită clienților prin `GET /push/vapid-public-key` (planificat) | nu |
 | `Push__VapidPrivateKey` | api | — | semnarea cererilor Web Push (planificat) | da |
@@ -702,6 +709,9 @@ curl -fsS https://api.<domeniu>/health/ready
 |---------|-----------------|-----------|
 | Toate cererile API răspund 401 | emitentul sau audiența greșite; JWKS inaccesibil | verificarea `Auth__Authority`, `Auth__Audience`, `Auth__JwksUrl` și a alertei JWKS |
 | Utilizatorii văd mesajul că nu au încă acces | lipsa invitației (personal), email neverificat de furnizor sau adresă din afara domeniilor permise | trimiterea invitației; verificarea domeniilor de email din setări și a *hook*-ului de autentificare |
+| Un cont autentificat primește brusc 403 `identity.not_provisioned` | contul a fost suspendat sau dezactivat, ori emailul din token nu mai corespunde celui al contului | starea contului în lista de utilizatori; reactivarea sau corectarea adresei de către administrator |
+| Hook-ul refuză orice înscriere (503 în jurnalul furnizorului) | `Auth__HookSecret` lipsește din API sau diferă de secretul din furnizor | același secret în ambele locuri (`configure-auth.sh --check`) |
+| Invitațiile au adresa de autentificare greșită | `Web__BaseUrl` nesetat | adresa publică a aplicației web în `Web__BaseUrl` |
 | Studenții nu își văd orarul după înscriere | contul nu e încă legat de o grupă | legarea de grupă de către secretariatul facultății, manual sau din importul grupelor |
 | Erori de tip *prepared statement* sau joburi blocate | conexiune prin *transaction mode* | *session mode* sau conexiune directă |
 | Generările durează mult mai mult decât de obicei | vCPU partajate; `DOTNET_PROCESSOR_COUNT` greșit; colectorul *Server* activat | verificarea tipului mașinii și a variabilelor workerului |

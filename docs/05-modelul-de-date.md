@@ -121,7 +121,7 @@ Decizia conceptuală cu cele mai multe consecințe este separarea dintre **versi
 
 ### 2.3 Zonele modelului
 
-Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai multor module ale API-ului, dar fiecare tabel are cel mult un modul proprietar, singurul care îl scrie. Schema documentată are 62 de tabele și 83 de politici RLS.
+Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai multor module ale API-ului, dar fiecare tabel are cel mult un modul proprietar, singurul care îl scrie. Schema documentată are 63 de tabele și 85 de politici RLS (dintre care 56 sunt politicile permisive `api_all` ale rolului API-ului).
 
 | Zonă | Module proprietare | Secțiune |
 |------|--------------------|----------|
@@ -132,7 +132,7 @@ Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai mult
 | Restricții și forță majoră | `Rules` (`scheduling_rule`), `Overrides` (`constraint_override`, `override_approval`) | §7 |
 | Profesori și disponibilitate | `Availability` | §8 |
 | Conflicte | `Conflicts` | §9 |
-| Identitate, notificări, audit, schimb de date (14 tabele) | `Identity`, `Notifications`, `Audit`, `Exchange`; `idempotency_request` aparține infrastructurii API-ului | §10 |
+| Identitate, notificări, audit, schimb de date (15 tabele) | `Identity`, `Notifications`, `Audit`, `Exchange`; `idempotency_request` aparține infrastructurii API-ului | §10 |
 
 Diagramele din secțiunile următoare omit coloanele comune (`created_at`, `updated_at`, `created_by`).
 
@@ -753,6 +753,7 @@ erDiagram
     app_user ||--o{ role_assignment : "are"
     faculty |o--o{ role_assignment : "domeniu"
     app_user ||--o{ student_membership : "student in"
+    student_group ||--o{ pending_student_membership : "adrese in asteptare"
     app_user ||--o{ notification : "primeste"
     app_user ||--o{ notification_preference : "seteaza"
     app_user |o--o{ email_outbox : "destinatar"
@@ -788,6 +789,7 @@ erDiagram
 | `user_invitation` | Invitațiile trimise personalului de aplicație, până la prima autentificare: emailul, rolurile acordate, cine a invitat, starea, termenul. |
 | `role_assignment` | Rolurile unui utilizator (`admin`, `general_secretariat`, `faculty_secretariat`, `dean_office`, `teacher`, `student`), fiecare cu domeniul lui opțional (facultate, program). Un utilizator poate avea mai multe roluri. |
 | `student_membership` | Grupa studentului, pentru „orarul meu”; o leagă secretariatul facultății, manual sau din importul grupelor, potrivind emailul. Un student fără rând aici nu vede niciun orar. |
+| `pending_student_membership` | Legăturile student–grupă făcute pe email înainte ca studentul să aibă cont: adresa (în litere mici), grupa, cine a făcut legătura și când. La prima autentificare a studentului, rândul devine `student_membership` și se șterge, în aceeași tranzacție; rândurile se inserează și se șterg, nu se modifică. Tabelul are RLS activ și drepturi doar pentru rolul API-ului, iar adresa nu apare în jurnalul de audit. |
 | `notification`, `notification_preference` | Notificările în aplicație și preferințele pe tip: în aplicație (da sau nu) și email (`immediate`, `digest`, `off`); tipurile obligatorii nu pot fi oprite. |
 | `email_outbox` | Outbox-ul tranzacțional al emailurilor: șablonul, destinatarul, datele, starea, încercările, identificatorul mesajului la furnizor. |
 | `action_token` | Tokenurile de unică folosință pentru acțiunile din email, cu un singur scop, termen și starea discuției la emitere; se stochează doar amprenta lor. |
