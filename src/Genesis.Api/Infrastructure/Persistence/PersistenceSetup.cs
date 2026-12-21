@@ -23,8 +23,16 @@ public static class PersistenceSetup
         }
 
         builder.Services.AddSingleton(_ => new NpgsqlDataSourceBuilder(connectionString).Build());
-        builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-        builder.Services.AddSingleton<IRlsContextProvider, SystemRlsContextProvider>();
+        builder.Services.AddOptions<PersistenceOptions>()
+            .BindConfiguration(PersistenceOptions.SectionName)
+            .Validate(options => options.IsValid(), "Persistence:LockTimeout must be between zero and int.MaxValue milliseconds.")
+            .ValidateOnStart();
+        builder.Services.AddScoped<UnitOfWork>();
+        builder.Services.AddScoped<IUnitOfWork>(services => services.GetRequiredService<UnitOfWork>());
+        builder.Services.AddScoped<ILedgerUnitOfWork>(services => services.GetRequiredService<UnitOfWork>());
+
+        // No IRlsContextProvider here: in the API every unit of work acts for the request's user, and a default system
+        // provider would let request work be audited as system work. See IRlsContextProvider.
         builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
             DatabaseHealthCheck.Name,
             failureStatus: HealthStatus.Unhealthy,

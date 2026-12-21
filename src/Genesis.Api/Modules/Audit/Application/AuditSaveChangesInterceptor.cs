@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -14,9 +15,11 @@ namespace Genesis.Api.Modules.Audit.Application;
 /// <summary>
 /// Turns the changes of <see cref="AuditedAttribute"/> entities into audit events on the same connection and
 /// transaction as the change (D-16). One instance serves one unit of work; the events are written after the
-/// entity rows were saved and before the scope commits, so both become durable together or not at all.
+/// entity rows were saved and before the scope commits, so both become durable together or not at all: when an event
+/// cannot be written the scope is marked failed and refuses to commit. As a command interceptor it refuses writes to
+/// audited tables that do not come from SaveChanges (<see cref="AuditBypassGuard"/>).
 /// </summary>
-internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAuditWriter writer) : SaveChangesInterceptor
+internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAuditWriter writer) : SaveChangesInterceptor, IDbCommandInterceptor
 {
     private static readonly HashSet<string> Skipped = ["Version", "CreatedAt", "UpdatedAt"];
 
@@ -55,14 +58,63 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
         if (eventData.Context is { } context && _pending.TryGetValue(context, out var entries))
         {
             _pending.Remove(context);
-            foreach (var entry in entries)
+            try
             {
-                await writer.WriteAsync(scope, entry, cancellationToken);
-                entry.Diff?.Dispose();
+                foreach (var entry in entries)
+                {
+                    await writer.WriteAsync(scope, entry, cancellationToken);
+                    entry.Diff?.Dispose();
+                }
+            }
+            catch
+            {
+                // The entity rows are already in the transaction, and EF rolled back only to the savepoint around the
+                // audit insert: committing now would keep the change without its event, so the scope may only roll back.
+                scope.MarkFailed();
+                throw;
             }
         }
 
         return result;
+    }
+
+    public InterceptionResult<int> NonQueryExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<int> result)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    public InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return ValueTask.FromResult(result);
+    }
+
+    public InterceptionResult<object> ScalarExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<object> result)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return result;
+    }
+
+    public ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<object> result, CancellationToken cancellationToken = default)
+    {
+        AuditBypassGuard.Check(command, eventData);
+        return ValueTask.FromResult(result);
     }
 
     public override void SaveChangesFailed(DbContextErrorEventData eventData)
@@ -116,7 +168,7 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
             var entityId = (Guid)entry.Property(keyProperty.Name).CurrentValue!;
             var action = entry.State switch
             {
-                EntityState.Added => "insert",
+                EntityState.Added => "create",
                 EntityState.Deleted => "delete",
                 _ => "update",
             };
@@ -127,48 +179,51 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 continue;
             }
 
-            var faculty = entry.Metadata.FindProperty("FacultyId") is { ClrType: var type } && type == typeof(Guid?)
-                ? entry.Property("FacultyId").CurrentValue as Guid?
-                : null;
-            result.Add(new AuditEntry(action, audited.Category, entityId, faculty, JsonSerializer.SerializeToDocument(diff, JsonOptions)));
+            result.Add(new AuditEntry(
+                action,
+                audited.Category,
+                entityId,
+                GuidOf(entry, "FacultyId"),
+                JsonSerializer.SerializeToDocument(diff, JsonOptions),
+                SemesterId: GuidOf(entry, "SemesterId")));
         }
 
         return result;
     }
 
-    private static SortedDictionary<string, DiffValue> Diff(EntityEntry entry)
+    // [AuditIgnore] values (personal data) never enter the diff; a change to one is still recorded, as a redacted marker,
+    // so an update that touches only such fields (an e-mail address, for instance) still leaves an event.
+    private static SortedDictionary<string, object> Diff(EntityEntry entry)
     {
         var table = StoreObjectIdentifier.Create(entry.Metadata, StoreObjectType.Table);
-        var diff = new SortedDictionary<string, DiffValue>(StringComparer.Ordinal);
+        var diff = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var property in entry.Properties)
         {
             var metadata = property.Metadata;
-            if (Skipped.Contains(metadata.Name)
-                || metadata.IsPrimaryKey()
-                || metadata.IsConcurrencyToken
-                || metadata.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null)
+            if (Skipped.Contains(metadata.Name) || metadata.IsPrimaryKey() || metadata.IsConcurrencyToken)
             {
                 continue;
             }
 
-            var column = table is { } id ? metadata.GetColumnName(id) : metadata.GetColumnName();
+            var ignored = metadata.PropertyInfo?.GetCustomAttribute<AuditIgnoreAttribute>() is not null;
+            var column = (table is { } id ? metadata.GetColumnName(id) : metadata.GetColumnName()) ?? metadata.Name;
             switch (entry.State)
             {
-                case EntityState.Added:
+                case EntityState.Added when !ignored:
                     if (property.CurrentValue is not null)
                     {
-                        diff[column ?? metadata.Name] = new DiffValue(null, property.CurrentValue);
+                        diff[column] = new DiffValue(null, property.CurrentValue);
                     }
 
                     break;
-                case EntityState.Deleted:
-                    diff[column ?? metadata.Name] = new DiffValue(property.OriginalValue, null);
+                case EntityState.Deleted when !ignored:
+                    diff[column] = new DiffValue(property.OriginalValue, null);
                     break;
-                default:
+                case EntityState.Modified:
                     if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue)
                         && !ValueEquals(property.OriginalValue, property.CurrentValue))
                     {
-                        diff[column ?? metadata.Name] = new DiffValue(property.OriginalValue, property.CurrentValue);
+                        diff[column] = ignored ? RedactedChange.Instance : new DiffValue(property.OriginalValue, property.CurrentValue);
                     }
 
                     break;
@@ -177,6 +232,12 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
 
         return diff;
     }
+
+    // The faculty and the semester an event belongs to, read from the entity when it has such a property.
+    private static Guid? GuidOf(EntityEntry entry, string propertyName) =>
+        entry.Metadata.FindProperty(propertyName) is { ClrType: var type } && (type == typeof(Guid?) || type == typeof(Guid))
+            ? entry.Property(propertyName).CurrentValue as Guid?
+            : null;
 
     // Arrays compare by content, not reference.
     private static bool ValueEquals(object? left, object? right) =>
@@ -191,4 +252,10 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
     }
 
     private sealed record DiffValue(object? Old, object? New);
+
+    /// <summary>Serialized as <c>{"changed": true}</c>: the field changed, its values are not recorded.</summary>
+    private sealed record RedactedChange(bool Changed)
+    {
+        public static RedactedChange Instance { get; } = new(true);
+    }
 }

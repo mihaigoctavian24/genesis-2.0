@@ -17,41 +17,54 @@ internal sealed class AuditWriter : IAuditWriter
             throw new ArgumentException("An audit event needs the id of the entity it concerns.", nameof(entry));
         }
 
-        var context = scope.Context;
-        var auditEvent = new AuditEvent
+        try
         {
-            Id = Guid.CreateVersion7(),
-            ActorId = context.UserId,
-            ActorKind = context.ActorKind,
-            OnBehalfOf = context.OnBehalfOf,
-            Context = ContextOf(context.Kind),
-            ContextRef = context.ContextRef,
-            Channel = ChannelOf(context.Channel),
-            Entity = entry.EntityType,
-            EntityId = entityId,
-            Action = entry.Action,
-            Diff = WithReason(entry),
-            FacultyId = entry.FacultyId,
-            CorrelationId = CorrelationIds.Current(),
-        };
+            var context = scope.Context;
+            var auditEvent = new AuditEvent
+            {
+                Id = Guid.CreateVersion7(),
+                ActorId = context.UserId,
+                ActorKind = context.ActorKind,
+                OnBehalfOf = context.OnBehalfOf,
+                Context = ContextOf(context.Kind),
+                ContextRef = context.ContextRef,
+                Channel = ChannelOf(context.Channel),
+                Entity = entry.EntityType,
+                EntityId = entityId,
+                Action = entry.Action,
+                Diff = WithReason(entry),
+                FacultyId = entry.FacultyId,
+                SemesterId = entry.SemesterId ?? scope.LedgerSemesterId,
+                CorrelationId = CorrelationIds.Current(),
+            };
 
-        await using var db = scope.CreateDbContext<AuditDbContext>();
-        db.AuditEvents.Add(auditEvent);
-        await db.SaveChangesAsync(ct);
+            await using var db = scope.CreateDbContext<AuditDbContext>();
+            db.AuditEvents.Add(auditEvent);
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            // The change the event records stays in the transaction; it must not commit without its event.
+            scope.MarkFailed();
+            throw;
+        }
     }
 
-    // The unit-of-work context kind names the transport of the request; the audit trail names the cause.
+    // The unit-of-work context kind names the transport of the request; the audit trail names the cause. An unknown kind
+    // or channel (a typo such as "worker_job") is refused rather than recorded as an ordinary user action in the app.
     private static string ContextOf(string kind) => kind switch
     {
+        "api" or "user" => "user",
         "apply_proposal" or "escalation" or "override" or "run" or "system_job" or "retention" => kind,
-        _ => "user",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown context kind; the audit trail cannot attribute the change."),
     };
 
     private static string ChannelOf(string channel) => channel switch
     {
+        "api" or "app" => "app",
         "email_token" => "email_token",
         "system" or "worker" => "system",
-        _ => "app",
+        _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, "Unknown channel; the audit trail cannot attribute the change."),
     };
 
     private static JsonDocument? WithReason(AuditEntry entry)

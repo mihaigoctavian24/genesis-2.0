@@ -5,6 +5,7 @@ using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Bookings.Application;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Database.Tests.Infrastructure;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Genesis.Database.Tests.Registry;
@@ -88,6 +89,35 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Ledger_after_a_caught_refusal_the_transaction_cannot_commit_and_nothing_persists()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_after_a_caught_refusal_the_transaction_cannot_commit_and_nothing_persists));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+        var ledger = LedgerOver(dataSource);
+
+        await using (var first = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            await first.InsertBatchAsync([Draft(sc, "room", sc.Room1, 9)], Ct);
+            await first.CommitAsync(Ct);
+        }
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            await tx.InsertBatchAsync([Draft(sc, "teacher", sc.Teacher1, 9) with { Title = "Lost write" }], Ct);
+            var conflict = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.InsertBatchAsync([Draft(sc, "room", sc.Room1, 9)], Ct));
+            conflict.Code.Should().Be(ErrorCodes.CommitmentOverlap);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tx.FindOverlapsAsync([Draft(sc, "room", sc.Room2, 9)], Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tx.Scope.CommitAsync(Ct));
+        }
+
+        (await RowsAsync(clone, "SELECT 1 FROM commitment WHERE title = 'Lost write'")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Ledger_another_faculty_is_refused_as_forbidden_not_as_an_overlap()
     {
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_another_faculty_is_refused_as_forbidden_not_as_an_overlap));
@@ -110,6 +140,63 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
         await using var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct);
         var foreign = Draft(sc, "room", sc.Room1, 10) with { SemesterId = sc.ArchivedSemester };
         await Assert.ThrowsAsync<ArgumentException>(() => tx.InsertBatchAsync([foreign], Ct));
+    }
+
+    [Fact]
+    public async Task Ledger_malformed_drafts_are_refused_before_any_sql()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_malformed_drafts_are_refused_before_any_sql));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var valid = Draft(sc, "room", sc.Room1, 15);
+        CommitmentDraft[] malformed =
+        [
+            valid with { End = valid.Start },
+            valid with { End = valid.Start.AddMinutes(-10) },
+            valid with { SourceKind = "booking" },
+            valid with { ExpiresAt = DateTimeOffset.UtcNow.AddDays(1) },
+            valid with { SourceKind = "proposal" },
+            valid with { OverrideId = Guid.CreateVersion7() },
+            valid with { ResourceKind = "building" },
+        ];
+
+        await using var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct);
+        foreach (var draft in malformed)
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => tx.InsertBatchAsync([draft], Ct));
+        }
+
+        await Assert.ThrowsAsync<ArgumentException>(() => tx.FindOverlapsAsync([valid with { End = valid.Start.AddMinutes(-10) }], Ct));
+
+        // Nothing reached the server, so the transaction is still healthy.
+        (await tx.InsertBatchAsync([valid], Ct)).Should().Be(1);
+        await tx.CommitAsync(Ct);
+    }
+
+    [Fact]
+    public async Task Ledger_a_check_or_foreign_key_refusal_of_the_registry_is_a_typed_invalid_conflict()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_a_check_or_foreign_key_refusal_of_the_registry_is_a_typed_invalid_conflict));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var ledger = LedgerOver(dataSource);
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.InsertBatchAsync([Draft(sc, "group", sc.YearGroup, 15)], Ct));
+            error.Code.Should().Be(ErrorCodes.CommitmentInvalid);
+            error.SqlState.Should().Be("23514");
+            error.ConstraintName.Should().Be("commitment_leaf_group");
+        }
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.InsertBatchAsync([Draft(sc, "room", Guid.CreateVersion7(), 15)], Ct));
+            error.Code.Should().Be(ErrorCodes.CommitmentInvalid);
+            error.SqlState.Should().Be("23503");
+            error.ConstraintName.Should().StartWith("commitment_");
+        }
     }
 
     [Fact]
@@ -141,6 +228,32 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
         await first.CommitAsync(Ct);
         await using var second = await blocked.WaitAsync(TimeSpan.FromSeconds(10), Ct);
         second.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Ledger_a_lock_wait_past_the_lock_timeout_is_a_retryable_semester_busy_conflict()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_a_lock_wait_past_the_lock_timeout_is_a_retryable_semester_busy_conflict));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var options = Options.Create(new PersistenceOptions { LockTimeout = TimeSpan.FromMilliseconds(300) });
+        var ledger = new CommitmentLedger(new UnitOfWork(dataSource, [], options));
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+
+        await using var holder = await ledger.BeginAsync(sc.OpenSemester, context, Ct);
+        var started = DateTimeOffset.UtcNow;
+        var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => ledger.BeginAsync(sc.OpenSemester, context, Ct));
+
+        error.Code.Should().Be(ErrorCodes.CommitmentSemesterBusy);
+        error.SqlState.Should().Be("55P03");
+        error.IsRetryable.Should().BeTrue();
+        (DateTimeOffset.UtcNow - started).Should().BeLessThan(TimeSpan.FromSeconds(5), "the wait is bounded by the lock timeout");
+
+        // The holder is unaffected and the waiter's connection went back to the pool.
+        await holder.InsertBatchAsync([Draft(sc, "room", sc.Room1, 14)], Ct);
+        await holder.CommitAsync(Ct);
+        await using var next = await ledger.BeginAsync(sc.OpenSemester, context, Ct);
+        next.Should().NotBeNull();
     }
 
     [Fact]
@@ -176,6 +289,94 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
 
         var cancelled = await RowsAsync(clone, "SELECT status, cancelled_at FROM commitment WHERE source_id = $1", sc.EventBooking);
         cancelled.Should().OnlyContain(r => (string)r[0]! == "cancelled" && r[1] != null);
+    }
+
+    [Fact]
+    public async Task Ledger_find_overlaps_reports_a_row_under_an_override_that_the_commit_would_refuse()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_find_overlaps_reports_a_row_under_an_override_that_the_commit_would_refuse));
+        var sc = clone.Data;
+        Guid group, covered, overrideId;
+        await using (var s = await Session.BeginAsync(clone.Database, DatabaseRoles.Migrator))
+        {
+            await s.LockAsync(sc.OpenSemester);
+            group = await sc.NewLeafGroupAsync(s);
+            var seriesA = await sc.NewSeriesAsync(s);
+            var seriesB = await sc.NewSeriesAsync(s);
+            var occurrenceA = await sc.NewOccurrenceAsync(s, seriesA, 3, SqlHelpers.At(10, 10, 0), SqlHelpers.At(10, 11, 20), sc.Room1);
+            var occurrenceB = await sc.NewOccurrenceAsync(s, seriesB, 3, SqlHelpers.At(10, 10, 30), SqlHelpers.At(10, 11, 50), sc.Room2);
+            overrideId = await sc.NewGroupOverrideAsync(s, seriesA, seriesB, 1L << 2, group, "approved");
+            await sc.InsertCommitmentAsync(s, "group", group, SqlHelpers.At(10, 10, 0), SqlHelpers.At(10, 11, 20), occurrence: occurrenceA);
+            covered = await sc.InsertCommitmentAsync(s, "group", group, SqlHelpers.At(10, 10, 30), SqlHelpers.At(10, 11, 50), occurrence: occurrenceB, overrideId: overrideId);
+            await s.CommitAsync();
+        }
+
+        // Overlaps only the overridden row, so the exclusion constraint lets it in; the deferred coverage check does not.
+        var probe = Draft(sc, "group", group, 11, source: "exam", sourceId: sc.ExamBooking, from: SqlHelpers.At(10, 11, 30));
+        await using var dataSource = ApiSource(clone);
+        await using var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct);
+
+        var overlap = (await tx.FindOverlapsAsync([probe], Ct)).Should().ContainSingle().Subject;
+        overlap.CommitmentId.Should().Be(covered);
+        overlap.OverrideId.Should().Be(overrideId);
+
+        await tx.InsertBatchAsync([probe], Ct);
+        var error = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.CommitAsync(Ct));
+        error.Code.Should().Be(ErrorCodes.CommitmentOverrideCoverage);
+    }
+
+    [Fact]
+    public async Task Ledger_an_expired_hold_is_not_confirmed()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_an_expired_hold_is_not_confirmed));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+        var ledger = LedgerOver(dataSource);
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            await tx.InsertBatchAsync([Draft(sc, "room", sc.Room2, 16, "held") with { ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-5) }], Ct);
+            await tx.CommitAsync(Ct);
+        }
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            (await tx.ConfirmHeldAsync("event", sc.EventBooking, Ct)).Should().Be(0);
+            await tx.CommitAsync(Ct);
+        }
+
+        var rows = await RowsAsync(clone, "SELECT status FROM commitment WHERE source_id = $1", sc.EventBooking);
+        rows.Should().ContainSingle().Which[0].Should().Be("held");
+    }
+
+    [Fact]
+    public async Task Ledger_cancel_and_confirm_leave_the_rows_of_another_semester_alone()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_cancel_and_confirm_leave_the_rows_of_another_semester_alone));
+        var sc = clone.Data;
+        var other = Guid.CreateVersion7();
+        await using (var s = await Session.BeginAsync(clone.Database, DatabaseRoles.Migrator))
+        {
+            await s.ExecAsync(
+                "INSERT INTO semester (id, academic_year_id, number, start_date, end_date, status) " +
+                "SELECT $1, academic_year_id, 1, '2026-10-01', '2027-02-15', 'teaching' FROM semester WHERE id = $2",
+                other, sc.OpenSemester);
+            await s.LockAsync(other);
+            await sc.InsertCommitmentAsync(s, "room", sc.Room2, SqlHelpers.At(17, 8, 0), SqlHelpers.At(17, 9, 20), "held", semester: other);
+            await s.CommitAsync();
+        }
+
+        await using var dataSource = ApiSource(clone);
+        await using (var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct))
+        {
+            (await tx.ConfirmHeldAsync("event", sc.EventBooking, Ct)).Should().Be(0);
+            (await tx.CancelBySourceAsync("event", sc.EventBooking, Ct)).Should().Be(0);
+            await tx.CommitAsync(Ct);
+        }
+
+        var rows = await RowsAsync(clone, "SELECT status FROM commitment WHERE semester_id = $1", other);
+        rows.Should().ContainSingle().Which[0].Should().Be("held");
     }
 
     [Fact]
@@ -250,6 +451,7 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
         }
 
         (await RowsAsync(clone, "SELECT 1 FROM commitment WHERE title = 'Ledger test'")).Should().HaveCount(1);
-        (await RowsAsync(clone, "SELECT 1 FROM audit_event WHERE action = 'publish'")).Should().HaveCount(1);
+        var audit = (await RowsAsync(clone, "SELECT semester_id FROM audit_event WHERE action = 'publish'")).Should().ContainSingle().Subject;
+        audit[0].Should().Be(sc.OpenSemester, "an event written in a ledger scope belongs to the ledger's semester");
     }
 }

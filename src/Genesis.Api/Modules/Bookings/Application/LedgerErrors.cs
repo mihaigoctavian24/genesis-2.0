@@ -10,6 +10,14 @@ internal static class LedgerErrors
     private const string ExclusionViolation = "23P01";
     private const string SemesterLockMissing = "GN001";
     private const string InsufficientPrivilege = "42501";
+    private const string CheckViolation = "23514";
+    private const string ForeignKeyViolation = "23503";
+    private const string DataException = "22000";
+    private const string CommitmentConstraintPrefix = "commitment_";
+
+    // The server's text for a row refused by a policy's WITH CHECK (PostgreSQL has no dedicated SQLSTATE or field for it;
+    // the API's connections use the default English messages).
+    private const string RowSecurityViolation = "new row violates row-level security policy";
     private const string NoOverlapConstraint = "commitment_no_overlap";
     private const string OverrideCoverageConstraint = "commitment_override_coverage";
 
@@ -33,12 +41,21 @@ internal static class LedgerErrors
             ExclusionViolation when postgres.ConstraintName == OverrideCoverageConstraint => ErrorCodes.CommitmentOverrideCoverage,
             SemesterLockMissing => ErrorCodes.CommitmentSemesterLockMissing,
             PostgresErrors.DeadlockDetected => ErrorCodes.CommitmentDeadlock,
-            InsufficientPrivilege => ErrorCodes.CommitmentForbidden,
+            PostgresErrors.LockNotAvailable => ErrorCodes.CommitmentSemesterBusy,
+            // Only a row the actor may not write; a missing grant is a deployment defect and stays unexpected.
+            InsufficientPrivilege when postgres.MessageText.StartsWith(RowSecurityViolation, StringComparison.Ordinal) => ErrorCodes.CommitmentForbidden,
+            CheckViolation or ForeignKeyViolation when IsCommitmentConstraint(postgres.ConstraintName) => ErrorCodes.CommitmentInvalid,
+
+            // tstzrange(starts, ends) with ends before starts: the only plain data exception the ledger's statements raise.
+            DataException => ErrorCodes.CommitmentInvalid,
             _ => null,
         };
 
         return code is null
             ? null
-            : new CommitmentConflictException(code, postgres.SqlState, postgres.ConstraintName, postgres.SqlState == PostgresErrors.DeadlockDetected, exception);
+            : new CommitmentConflictException(code, postgres.SqlState, postgres.ConstraintName, postgres.SqlState is PostgresErrors.DeadlockDetected or PostgresErrors.LockNotAvailable, exception);
     }
+
+    private static bool IsCommitmentConstraint(string? constraintName) =>
+        constraintName is not null && constraintName.StartsWith(CommitmentConstraintPrefix, StringComparison.Ordinal);
 }

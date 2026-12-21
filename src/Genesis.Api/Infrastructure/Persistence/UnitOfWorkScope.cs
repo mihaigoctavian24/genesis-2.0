@@ -7,6 +7,7 @@ internal sealed class UnitOfWorkScope(
     NpgsqlConnection connection,
     NpgsqlTransaction transaction,
     RlsContext context,
+    Guid? ledgerSemesterId,
     IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories) : IUnitOfWorkScope
 {
     private readonly IUnitOfWorkInterceptorFactory[] _interceptorFactories = [.. interceptorFactories];
@@ -16,6 +17,8 @@ internal sealed class UnitOfWorkScope(
     public NpgsqlTransaction Transaction { get; } = transaction;
 
     public RlsContext Context { get; } = context;
+
+    public Guid? LedgerSemesterId { get; } = ledgerSemesterId;
 
     public TContext CreateDbContext<TContext>()
         where TContext : DbContext
@@ -31,8 +34,17 @@ internal sealed class UnitOfWorkScope(
         return dbContext;
     }
 
+    public bool IsFailed { get; private set; }
+
+    public void MarkFailed() => IsFailed = true;
+
     public async Task CommitAsync(CancellationToken ct = default)
     {
+        if (IsFailed)
+        {
+            throw new InvalidOperationException("A step of this unit of work failed; it can only be rolled back.");
+        }
+
         await Transaction.CommitAsync(ct);
     }
 

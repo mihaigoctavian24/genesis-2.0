@@ -29,6 +29,16 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
     private NpgsqlDataSource ApiDataSource(int maxPoolSize = 20) =>
         new NpgsqlDataSourceBuilder(new NpgsqlConnectionStringBuilder(fixture.Database.ConnectionString(DatabaseRoles.Api)) { MaxPoolSize = maxPoolSize }.ConnectionString).Build();
 
+    // One physical connection that Npgsql hands back as is: without NoResetOnClose it would run DISCARD ALL (or RESET ALL
+    // and pg_advisory_unlock_all) on reuse and wipe session state however it was set, so only transaction scoping
+    // (is_local = true, pg_advisory_xact_lock) can leave the reused connection clean.
+    private NpgsqlDataSource UnresetPooledDataSource() =>
+        new NpgsqlDataSourceBuilder(new NpgsqlConnectionStringBuilder(fixture.Database.ConnectionString(DatabaseRoles.Api))
+        {
+            MaxPoolSize = 1,
+            NoResetOnClose = true,
+        }.ConnectionString).Build();
+
     private static UnitOfWork Uow(NpgsqlDataSource dataSource) => new(dataSource, []);
 
     private static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, NpgsqlTransaction? transaction, string sql, params object?[] args)
@@ -90,8 +100,8 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
     public async Task A_ledger_scope_holds_the_semester_lock_and_may_write_a_commitment()
     {
         await using var dataSource = ApiDataSource();
-        await using var scope = await Uow(dataSource).BeginAsync(
-            TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), Sc.OpenSemester, TestContext.Current.CancellationToken);
+        await using var scope = await Uow(dataSource).BeginLedgerAsync(
+            Sc.OpenSemester, TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), TestContext.Current.CancellationToken);
 
         (await ScalarAsync<long>(scope.Connection, scope.Transaction, HoldsSemesterLock, Sc.OpenSemester)).Should().Be(1);
         await InsertCommitmentAsync(scope, Sc.F1);
@@ -115,9 +125,9 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
         await using var dataSource = ApiDataSource();
         var uow = Uow(dataSource);
         var context = TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1);
-        var first = await uow.BeginAsync(context, Sc.OpenSemester, TestContext.Current.CancellationToken);
+        var first = await uow.BeginLedgerAsync(Sc.OpenSemester, context, TestContext.Current.CancellationToken);
 
-        var secondOpening = uow.BeginAsync(context, Sc.OpenSemester, TestContext.Current.CancellationToken);
+        var secondOpening = uow.BeginLedgerAsync(Sc.OpenSemester, context, TestContext.Current.CancellationToken);
         await Task.Delay(750, TestContext.Current.CancellationToken);
         secondOpening.IsCompleted.Should().BeFalse(because: "the first scope still holds the semester lock");
 
@@ -129,10 +139,10 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
     [Fact]
     public async Task A_reused_pooled_connection_carries_neither_context_nor_lock_after_commit()
     {
-        await using var dataSource = ApiDataSource(maxPoolSize: 1);
+        await using var dataSource = UnresetPooledDataSource();
         int firstPid;
-        await using (var scope = await Uow(dataSource).BeginAsync(
-                         TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), Sc.OpenSemester, TestContext.Current.CancellationToken))
+        await using (var scope = await Uow(dataSource).BeginLedgerAsync(
+                         Sc.OpenSemester, TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), TestContext.Current.CancellationToken))
         {
             firstPid = await ScalarAsync<int>(scope.Connection, scope.Transaction, "SELECT pg_backend_pid()");
             (await ScalarAsync<long>(scope.Connection, scope.Transaction, HoldsSemesterLock, Sc.OpenSemester)).Should().Be(1);
@@ -150,7 +160,7 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
     [Fact]
     public async Task A_rolled_back_scope_leaves_no_context_on_the_pooled_connection()
     {
-        await using var dataSource = ApiDataSource(maxPoolSize: 1);
+        await using var dataSource = UnresetPooledDataSource();
         await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), ct: TestContext.Current.CancellationToken))
         {
             (await ScalarAsync<string>(scope.Connection, scope.Transaction, "SELECT current_setting('genesis.faculty_ids', true)")).Should().NotBeEmpty();
@@ -158,6 +168,28 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
 
         await using var plain = await dataSource.OpenConnectionAsync(TestContext.Current.CancellationToken);
         (await ScalarAsync<string>(plain, null, "SELECT COALESCE(current_setting('genesis.faculty_ids', true), '')")).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Negative_control_session_scoped_context_and_lock_survive_on_the_unreset_pooled_connection()
+    {
+        // Proves the two tests above can fail: what is set for the session, not the transaction, is still there on reuse.
+        await using var dataSource = UnresetPooledDataSource();
+        int firstPid;
+        await using (var first = await dataSource.OpenConnectionAsync(TestContext.Current.CancellationToken))
+        {
+            await using var transaction = await first.BeginTransactionAsync(TestContext.Current.CancellationToken);
+            firstPid = await ScalarAsync<int>(first, transaction, "SELECT pg_backend_pid()");
+            await ScalarAsync<string>(first, transaction, "SELECT set_config('genesis.faculty_ids', $1, false)", $"{{{Sc.F1}}}");
+            await ScalarAsync<object>(first, transaction, "SELECT pg_advisory_lock(7, 7)");
+            await transaction.CommitAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using var plain = await dataSource.OpenConnectionAsync(TestContext.Current.CancellationToken);
+        (await ScalarAsync<int>(plain, null, "SELECT pg_backend_pid()")).Should().Be(firstPid, because: "the pool holds one connection");
+        (await ScalarAsync<string>(plain, null, "SELECT COALESCE(current_setting('genesis.faculty_ids', true), '')")).Should().Be($"{{{Sc.F1}}}");
+        (await ScalarAsync<long>(plain, null, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()")).Should().Be(1);
+        await ScalarAsync<object>(plain, null, "SELECT pg_advisory_unlock_all()");
     }
 
     [Fact]
@@ -177,5 +209,16 @@ public sealed class UnitOfWorkTests(ScenarioFixture fixture) : IClassFixture<Sce
         await using var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), ct: TestContext.Current.CancellationToken);
 
         await ExecAsync(scope, InsertPlacement, Sc.Version1, Sc.Series1, Sc.F1, Sc.Room1);
+    }
+
+    [Fact]
+    public async Task Every_scope_bounds_its_lock_waits_with_a_transaction_scoped_lock_timeout()
+    {
+        await using var dataSource = ApiDataSource();
+        await using var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.ForFaculties(Sc.User1, Sc.F1), ct: TestContext.Current.CancellationToken);
+
+        (await ScalarAsync<string>(scope.Connection, scope.Transaction, "SELECT current_setting('lock_timeout')")).Should().Be("10s");
+        await scope.CommitAsync(TestContext.Current.CancellationToken);
+        (await ScalarAsync<string>(scope.Connection, null, "SELECT current_setting('lock_timeout')")).Should().NotBe("10s", because: "the setting ends with the transaction");
     }
 }
