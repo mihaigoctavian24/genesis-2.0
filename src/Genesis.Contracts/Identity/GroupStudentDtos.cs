@@ -18,6 +18,11 @@ public sealed record GroupMemberDto(Guid UserId, string Email, string DisplayNam
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record GroupStudentAdd(string Email);
 
+/// <summary>Body of <c>POST /groups/{groupId}/students/pending/remove</c>.</summary>
+/// <param name="Email">The pending address to remove from the group.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record GroupStudentPendingRemove(string Email);
+
 /// <summary>What adding a student to a group did.</summary>
 /// <param name="Outcome"><c>linked</c>, <c>pending</c>, <c>already_linked</c> or <c>already_pending</c>.</param>
 public sealed record GroupStudentAddResult(string Outcome);

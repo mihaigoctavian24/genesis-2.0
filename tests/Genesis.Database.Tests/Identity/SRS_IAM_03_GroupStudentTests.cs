@@ -249,7 +249,7 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         (await otherFaculty.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await otherFaculty.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await otherFaculty.DeleteAsync($"{Students(Group)}/{student}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await otherFaculty.DeleteAsync($"{Students(Group)}/pending?email={email}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await otherFaculty.PostAsync($"{Students(Group)}/pending/remove", Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await MembershipCountAsync(student, Group)).Should().Be(1);
 
         (await otherFaculty.GetAsync(Students(Guid.CreateVersion7()), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -309,12 +309,12 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         var email = $"p{Guid.CreateVersion7():N}@{ProvisioningSeed.StudentDomain}";
         await ProvisioningSeed.PendingAsync(_database, email, Group);
 
-        var response = await secretary.DeleteAsync($"{Students(Group)}/pending?email={Uri.EscapeDataString(email.ToUpperInvariant())}", Ct);
+        var response = await secretary.PostAsync($"{Students(Group)}/pending/remove", Body(email.ToUpperInvariant()), Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await PendingCountAsync(email, Group)).Should().Be(0);
-        (await secretary.DeleteAsync($"{Students(Group)}/pending?email={Uri.EscapeDataString(email)}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await secretary.DeleteAsync($"{Students(Group)}/pending", Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await secretary.PostAsync($"{Students(Group)}/pending/remove", Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await secretary.PostAsync($"{Students(Group)}/pending/remove", Body(string.Empty), Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
     }
 
     // Starts the secretary's request inside the provisioning transaction and keeps that transaction open for a while, the

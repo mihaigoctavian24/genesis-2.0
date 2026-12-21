@@ -212,7 +212,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/groups/{groupId}/students/pending": {
+    "/api/v1/groups/{groupId}/students/pending/remove": {
         parameters: {
             query?: never;
             header?: never;
@@ -221,9 +221,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /** Removes an address that is waiting for a first sign-in from a group. */
-        delete: operations["removePendingGroupStudent"];
+        /** Removes an address that is waiting for a first sign-in from a group; the address is sent in the body. */
+        post: operations["removePendingGroupStudent"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -594,6 +594,11 @@ export interface components {
         GroupStudentAddResult: {
             /** @description `linked`, `pending`, `already_linked` or `already_pending`. */
             outcome: string;
+        };
+        /** @description Body of `POST /groups/{groupId}/students/pending/remove`. */
+        GroupStudentPendingRemove: {
+            /** @description The pending address to remove from the group. */
+            email: string;
         };
         /** @description The students of one group: the accounts that belong to it and the addresses waiting for a first sign-in. */
         GroupStudentsDto: {
@@ -2093,16 +2098,18 @@ export interface operations {
     };
     removePendingGroupStudent: {
         parameters: {
-            query?: {
-                email?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 groupId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStudentPendingRemove"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

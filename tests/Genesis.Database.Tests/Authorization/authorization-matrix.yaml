@@ -196,8 +196,8 @@ endpoints:
 
   - id: removePendingGroupStudent
     request:
-      route: "DELETE /api/v1/groups/{rel.group}/students/pending"
-      query: "email={rel.pendingEmail}"
+      route: "POST /api/v1/groups/{rel.group}/students/pending/remove"
+      body: '{"email":"{rel.pendingEmail}"}'
     writes: [student_membership, pending_student_membership, audit_event]
     success: 204
     outcomes: *groupWrite

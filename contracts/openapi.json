@@ -1398,12 +1398,12 @@
         ]
       }
     },
-    "/api/v1/groups/{groupId}/students/pending": {
-      "delete": {
+    "/api/v1/groups/{groupId}/students/pending/remove": {
+      "post": {
         "tags": [
           "Identity"
         ],
-        "summary": "Removes an address that is waiting for a first sign-in from a group.",
+        "summary": "Removes an address that is waiting for a first sign-in from a group; the address is sent in the body.",
         "operationId": "removePendingGroupStudent",
         "parameters": [
           {
@@ -1414,15 +1414,18 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "email",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupStudentPendingRemove"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No Content"
@@ -3461,6 +3464,20 @@
           }
         },
         "description": "What adding a student to a group did."
+      },
+      "GroupStudentPendingRemove": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The pending address to remove from the group."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /groups/{groupId}/students/pending/remove`."
       },
       "GroupStudentsDto": {
         "required": [
