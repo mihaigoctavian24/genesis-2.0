@@ -40,7 +40,7 @@ public static class CorsSetup
                 .WithOrigins([.. origins.Select(o => o.TrimEnd('/'))])
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
                 .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key", "X-Requested-With", "X-SignalR-User-Agent")
-                .WithExposedHeaders("ETag", "Retry-After", "Location", CorrelationIdMiddleware.HeaderName);
+                .WithExposedHeaders("ETag", "Retry-After", "Location", "Idempotent-Replayed", CorrelationIdMiddleware.HeaderName);
 
             options.AddPolicy(PolicyName, Configure);
             options.AddDefaultPolicy(Configure);

@@ -21,6 +21,7 @@ public static class OpenApiSetup
             options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
             options.AddOperationTransformer<ProblemSchemaTransformer>();
             options.AddOperationTransformer<AnonymousOperationTransformer>();
+            options.AddOperationTransformer<IdempotencyKeyOperationTransformer>();
         });
 
         return services;

@@ -9,6 +9,12 @@ public static class ErrorCodes
 
     public const string MalformedRequest = "request.malformed";
 
+    /// <summary>The request body exceeds the limit of the endpoint; used with 413.</summary>
+    public const string PayloadTooLarge = "request.payload_too_large";
+
+    /// <summary>The <c>Idempotency-Key</c> was already used for a different request; used with 422.</summary>
+    public const string IdempotencyKeyReused = "idempotency.key_reused";
+
     public const string NotFound = "resource.not_found";
 
     public const string RateLimitExceeded = "rate_limit.exceeded";

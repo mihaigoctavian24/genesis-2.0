@@ -1,6 +1,7 @@
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
+using Genesis.Api.Infrastructure.Idempotency;
 using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -38,6 +39,7 @@ builder.AddGenesisRealtime();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
+    builder.Services.AddGenesisIdempotency();
     builder.Services.AddAuditModule();
     builder.Services.AddAvailabilityModule();
     builder.Services.AddBookingsModule();
@@ -59,6 +61,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseActiveCallerGate();
 app.UseAuthorization();
+app.UseGenesisIdempotency();
 
 if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
 {
