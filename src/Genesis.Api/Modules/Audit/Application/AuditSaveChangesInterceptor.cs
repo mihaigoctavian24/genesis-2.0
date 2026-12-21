@@ -159,13 +159,12 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 continue;
             }
 
-            var key = entry.Metadata.FindPrimaryKey()?.Properties;
-            if (key is not [{ ClrType: var keyType } keyProperty] || keyType != typeof(Guid))
+            if (EntityKey(entry.Metadata) is not var (idProperty, rowKey))
             {
                 continue;
             }
 
-            var entityId = (Guid)entry.Property(keyProperty.Name).CurrentValue!;
+            var entityId = (Guid)entry.Property(idProperty).CurrentValue!;
             var action = entry.State switch
             {
                 EntityState.Added => "create",
@@ -173,8 +172,10 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 _ => "update",
             };
 
-            var diff = Diff(entry);
-            if (action == "update" && diff.Count == 0)
+            var diff = Diff(entry, rowKey);
+
+            // The key parts that locate the row are listed on an update too, so they do not count as a change.
+            if (action == "update" && diff.Count == rowKey.Count)
             {
                 continue;
             }
@@ -185,22 +186,39 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 entityId,
                 GuidOf(entry, "FacultyId"),
                 JsonSerializer.SerializeToDocument(diff, JsonOptions),
-                SemesterId: GuidOf(entry, "SemesterId")));
+                SemesterId: GuidOf(entry, audited.SemesterKey ?? "SemesterId")));
         }
 
         return result;
     }
 
+    // The audit event's entity id and the key parts that stay in the diff. A single Guid key is the entity id. A composite
+    // key whose first part is the Guid SemesterId (the rows owned by a semester, such as its weeks) uses the semester as
+    // the entity id and keeps the remaining parts in the diff, since they identify the row inside the semester.
+    // Any other key shape is not audited.
+    private static (string IdProperty, HashSet<string> RowKey)? EntityKey(IEntityType type)
+    {
+        var key = type.FindPrimaryKey()?.Properties;
+        return key switch
+        {
+            [{ ClrType: var keyType } single] when keyType == typeof(Guid) => (single.Name, []),
+            [{ ClrType: var firstType, Name: "SemesterId" } first, _, ..] when firstType == typeof(Guid) =>
+                (first.Name, [.. key.Skip(1).Select(part => part.Name)]),
+            _ => null,
+        };
+    }
+
     // [AuditIgnore] values (personal data) never enter the diff; a change to one is still recorded, as a redacted marker,
     // so an update that touches only such fields (an e-mail address, for instance) still leaves an event.
-    private static SortedDictionary<string, object> Diff(EntityEntry entry)
+    private static SortedDictionary<string, object> Diff(EntityEntry entry, HashSet<string> rowKey)
     {
         var table = StoreObjectIdentifier.Create(entry.Metadata, StoreObjectType.Table);
         var diff = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var property in entry.Properties)
         {
             var metadata = property.Metadata;
-            if (Skipped.Contains(metadata.Name) || metadata.IsPrimaryKey() || metadata.IsConcurrencyToken)
+            var isRowKey = rowKey.Contains(metadata.Name);
+            if (Skipped.Contains(metadata.Name) || (metadata.IsPrimaryKey() && !isRowKey) || metadata.IsConcurrencyToken)
             {
                 continue;
             }
@@ -218,6 +236,9 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                     break;
                 case EntityState.Deleted when !ignored:
                     diff[column] = new DiffValue(property.OriginalValue, null);
+                    break;
+                case EntityState.Modified when isRowKey:
+                    diff[column] = new DiffValue(property.OriginalValue, property.CurrentValue);
                     break;
                 case EntityState.Modified:
                     if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue)
