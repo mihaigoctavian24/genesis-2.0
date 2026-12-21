@@ -146,6 +146,32 @@ public sealed class SemesterWeeksTests
         act.Should().Throw<ArgumentException>();
     }
 
+    [Fact]
+    public void SRS_CAL_02_a_week_that_does_not_start_on_a_monday_is_refused()
+    {
+        var act = () => new SemesterWeeks([new ProposedWeek(1, new DateOnly(2026, 9, 29))], new DateOnly(2026, 9, 28), new DateOnly(2026, 10, 4));
+        act.Should().Throw<ArgumentException>().WithMessage("weeks[0]: 2026-09-29 is not a Monday*");
+    }
+
+    [Fact]
+    public void SRS_CAL_02_overlapping_or_unordered_weeks_are_refused()
+    {
+        var start = new DateOnly(2026, 9, 28);
+        var same = () => new SemesterWeeks([new ProposedWeek(1, start), new ProposedWeek(2, start)], start, start.AddDays(13));
+        var back = () => new SemesterWeeks([new ProposedWeek(1, start.AddDays(7)), new ProposedWeek(2, start)], start, start.AddDays(13));
+        same.Should().Throw<ArgumentException>().WithMessage("weeks[1]:*must be after*");
+        back.Should().Throw<ArgumentException>().WithMessage("weeks[1]:*must be after*");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void SRS_CAL_06_an_iso_day_outside_1_to_7_is_a_programming_error(int isoDay)
+    {
+        var act = () => Semester().HolidayMask(isoDay, null, []);
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
     private static readonly DateOnly Start = new(2026, 9, 28);
     private static readonly DateOnly End = new(2026, 12, 20);
 

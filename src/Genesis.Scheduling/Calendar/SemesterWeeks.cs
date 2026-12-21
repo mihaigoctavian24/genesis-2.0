@@ -15,7 +15,9 @@ public sealed class SemesterWeeks
     /// Builds the lookup from weeks numbered 1..N in increasing order of Monday, for the semester
     /// [<paramref name="semesterStart"/>, <paramref name="semesterEnd"/>].
     /// </summary>
-    /// <exception cref="ArgumentException">The weeks are not numbered 1..N or exceed 63.</exception>
+    /// <exception cref="ArgumentException">
+    /// The weeks are not numbered 1..N, exceed 63, or their Mondays are not Mondays in strictly increasing order.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="semesterEnd"/> is before <paramref name="semesterStart"/>.</exception>
     public SemesterWeeks(IReadOnlyList<ProposedWeek> weeks, DateOnly semesterStart, DateOnly semesterEnd)
     {
@@ -31,9 +33,20 @@ public sealed class SemesterWeeks
         _mondays = new int[weeks.Count];
         for (var i = 0; i < weeks.Count; i++)
         {
+            var label = $"weeks[{i.ToString(CultureInfo.InvariantCulture)}]";
             if (weeks[i].WeekNo != i + 1)
             {
-                throw new ArgumentException($"weeks[{i.ToString(CultureInfo.InvariantCulture)}] must be week {(i + 1).ToString(CultureInfo.InvariantCulture)}.", nameof(weeks));
+                throw new ArgumentException($"{label} must be week {(i + 1).ToString(CultureInfo.InvariantCulture)}.", nameof(weeks));
+            }
+
+            if (weeks[i].Monday.DayOfWeek != DayOfWeek.Monday)
+            {
+                throw new ArgumentException($"{label}: {Format(weeks[i].Monday)} is not a Monday.", nameof(weeks));
+            }
+
+            if (i > 0 && weeks[i].Monday <= weeks[i - 1].Monday)
+            {
+                throw new ArgumentException($"{label}: {Format(weeks[i].Monday)} must be after {Format(weeks[i - 1].Monday)}.", nameof(weeks));
             }
 
             _mondays[i] = weeks[i].Monday.DayNumber;
@@ -66,8 +79,11 @@ public sealed class SemesterWeeks
     /// <paramref name="facultyId"/> (P10.3, H_d), or a day of a partial first or last week that falls outside the
     /// semester dates. Makeup days are not considered.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="isoDay"/> is outside 1..7.</exception>
     public WeekMask HolidayMask(int isoDay, Guid? facultyId, IEnumerable<CalendarDay> days)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(isoDay, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(isoDay, WeekDays);
         ArgumentNullException.ThrowIfNull(days);
         var mask = WeekMask.Empty;
         for (var i = 0; i < _mondays.Length; i++)
