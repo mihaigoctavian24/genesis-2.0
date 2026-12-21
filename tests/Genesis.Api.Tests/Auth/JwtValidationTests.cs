@@ -59,7 +59,13 @@ public sealed class JwtValidationTests : IDisposable
     [Fact]
     public async Task TokenExpiredWithinTheClockSkewIsAccepted()
     {
-        var token = _factory.Issuer.CreateToken(expiresIn: TimeSpan.FromSeconds(-20));
+        // The host and its signing keys are warmed up first, so the 30 s skew is not eaten by the first request's start-up.
+        using (var warmUp = await _factory.Client(_factory.Issuer.CreateToken()).GetAsync(MePath, TestContext.Current.CancellationToken))
+        {
+            warmUp.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        var token = _factory.Issuer.CreateToken(expiresIn: TimeSpan.FromSeconds(-15));
 
         var response = await _factory.Client(token).GetAsync(MePath, TestContext.Current.CancellationToken);
 
