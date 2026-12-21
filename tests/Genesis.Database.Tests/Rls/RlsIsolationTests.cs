@@ -118,11 +118,14 @@ public sealed class RlsIsolationTests(ScenarioFixture fixture) : IClassFixture<S
     {
         // A data source of its own with a single connection, so the second open must return the very connection the first used.
         // Test databases being dropped in parallel call ClearAllPools, which empties the pools of plain connection strings
-        // but not those of an explicitly built data source.
+        // but not those of an explicitly built data source. NoResetOnClose: Npgsql would otherwise reset the session on
+        // reuse (DISCARD ALL) and hide a context set for the session; only the transaction scoping may clear it here.
+        // UnitOfWorkTests holds the negative control that a session-scoped value does survive this pool.
         var pooled = new NpgsqlConnectionStringBuilder(fixture.Database.ConnectionString(DatabaseRoles.Api))
         {
             Pooling = true,
             MaxPoolSize = 1,
+            NoResetOnClose = true,
             ApplicationName = "tc74_pooled_reuse",
         }.ConnectionString;
         await using var dataSource = NpgsqlDataSource.Create(pooled);
