@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useLoginParams } from "@/lib/auth/login-params";
 import { safeNext } from "@/lib/auth/paths";
 import { institutionQuery } from "@/lib/query/resources";
@@ -14,6 +15,7 @@ import { LimeArrow } from "./AuthField";
 import type { Heading, View } from "./AuthViews";
 import { Brand } from "./Brand";
 import { KeyIcon, ShieldCheckIcon, UserPlusIcon } from "./icons";
+import { canMorph, morph, MORPH_NAME } from "./motion";
 
 const loadViews = () => import("./AuthViews");
 const AuthViews = lazy(loadViews);
@@ -41,6 +43,11 @@ interface AuthWindowProps {
  * scene with the cover illustration, the brand mark, the hero text and the single lime button, which opens the
  * sign-in window over the blurred veil (a sheet on a phone). The window switches between sign-in, e-mail code,
  * student sign-up, password recovery and the second-factor step.
+ *
+ * Motion (P11 · Mișcare): the brand, the heading, the lead and the button rise in, staggered by 60 ms, over a cover
+ * that settles from a 2% zoom (the heading is the LCP element and never starts invisible). On a wide screen the
+ * window grows out of the button through a view transition and shrinks back into it on close; elsewhere it enters
+ * on its own (AuthDialog). Each step of the window fades in.
  */
 export function AuthWindow({ locale }: AuthWindowProps) {
   const { next: nextPath, step, invitation } = useLoginParams();
@@ -94,10 +101,42 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     setView(target);
   }
 
-  function close() {
+  function openWindow() {
+    const button = opener.current;
+    if (!button || !canMorph()) {
+      setOpen(true);
+      return;
+    }
+    // The button holds the shared name in the old picture and hands it to the window in the new one.
+    button.style.viewTransitionName = MORPH_NAME;
+    morph("open", () => {
+      button.style.viewTransitionName = "";
+      flushSync(() => setOpen(true));
+    });
+  }
+
+  function reset() {
     setOpen(false);
     setView("signIn");
     setHeading(undefined);
+  }
+
+  function close() {
+    const button = opener.current;
+    if (!button || !canMorph()) {
+      reset();
+      return;
+    }
+    morph(
+      "close",
+      () => {
+        flushSync(reset);
+        button.style.viewTransitionName = MORPH_NAME;
+      },
+      () => {
+        button.style.viewTransitionName = "";
+      },
+    );
   }
 
   const titles: Record<View, string> = {
@@ -118,7 +157,7 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     <>
       <div className="relative min-h-dvh bg-c-canvas md:h-dvh md:min-h-0 md:p-4">
         <main className="relative h-dvh overflow-hidden md:frame md:h-full">
-          <div className="absolute inset-x-0 bottom-0 h-[125%] md:inset-0 md:h-auto">
+          <div className="enter-settle absolute inset-x-0 bottom-0 h-[125%] md:inset-0 md:h-auto">
             <Image
               src="/images/login-cover.jpg"
               alt=""
@@ -141,12 +180,12 @@ export function AuthWindow({ locale }: AuthWindowProps) {
             <div className="flex flex-col gap-2 px-1 md:px-0">
               {logo && isServedLogo(logo) ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logo} alt="" className="mb-2 h-12 w-auto self-start" />
+                <img src={logo} alt="" className="enter-fade mb-2 h-12 w-auto self-start" />
               ) : null}
-              <h1 className="font-display text-26 font-semibold tracking-[-0.4px] whitespace-nowrap text-c-ink md:text-44 md:font-medium md:tracking-[-1px]">
+              <h1 className="enter-rise-soft font-display text-26 font-semibold tracking-[-0.4px] whitespace-nowrap text-c-ink md:text-44 md:font-medium md:tracking-[-1px]">
                 {t.rich("scene.title", { br: () => <br /> })}
               </h1>
-              <p className="max-w-[min(100%,36rem)] font-ui text-13 text-c-text-2 md:text-14">
+              <p className="enter-rise max-w-[min(100%,36rem)] [--motion-order:1] font-ui text-13 text-c-text-2 md:text-14">
                 {invitation && institution
                   ? t("scene.invited", { institution: institution.name })
                   : t("scene.lead")}
@@ -155,17 +194,17 @@ export function AuthWindow({ locale }: AuthWindowProps) {
             <button
               ref={opener}
               type="button"
-              onClick={() => setOpen(true)}
+              onClick={openWindow}
               onPointerEnter={() => void loadViews()}
               onFocus={() => void loadViews()}
-              className="lime-button rim mt-7 w-full justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink md:mt-8 md:w-fit md:justify-start"
+              className="enter-rise lime-button rim mt-7 [--motion-order:2] w-full justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink md:mt-8 md:w-fit md:justify-start"
             >
               {t("scene.open")}
               <LimeArrow />
             </button>
           </div>
         </main>
-        <header className="absolute top-[calc(0.75rem+max(2.875rem,env(safe-area-inset-top)))] left-5 md:top-8 md:left-10 md:z-50">
+        <header className="enter-fade absolute top-[calc(0.75rem+max(2.875rem,env(safe-area-inset-top)))] left-5 md:top-8 md:left-10 md:z-50">
           <Brand label={tMeta("title")} />
         </header>
       </div>
@@ -175,16 +214,19 @@ export function AuthWindow({ locale }: AuthWindowProps) {
           icon={heading?.icon ?? icons[view]}
           closeLabel={t("dialog.close")}
           dismissOnVeil={view === "signIn" && heading === undefined}
+          morph
           onClose={close}
         >
           <Suspense fallback={null}>
-            <AuthViews
-              view={view}
-              email={email}
-              onShow={show}
-              onHeading={setHeading}
-              onSignedIn={finish}
-            />
+            <div key={view} className="enter-fade">
+              <AuthViews
+                view={view}
+                email={email}
+                onShow={show}
+                onHeading={setHeading}
+                onSignedIn={finish}
+              />
+            </div>
           </Suspense>
         </AuthDialog>
       ) : null}

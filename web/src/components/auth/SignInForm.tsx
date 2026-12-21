@@ -33,6 +33,8 @@ export function SignInForm({
   const [emailError, setEmailError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // Which request is pending: the spinner shows in the button that started it.
+  const [signingIn, setSigningIn] = useState(false);
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
 
@@ -62,11 +64,13 @@ export function SignInForm({
       return;
     }
     setBusy(true);
+    setSigningIn(true);
     const { error } = await createBrowserSupabase().auth.signInWithPassword({
       email: email.trim(),
       password,
     });
     setBusy(false);
+    setSigningIn(false);
     if (error) {
       setFormError(errorText(mapAuthError(error, "signIn")));
       setPassword("");
@@ -126,7 +130,7 @@ export function SignInForm({
       </div>
       <button type="submit" disabled={busy} className={limeButtonClass}>
         {t("action.signIn")}
-        <LimeArrow />
+        <LimeArrow busy={signingIn} />
       </button>
       <OrDivider label={t("action.or")} />
       <button

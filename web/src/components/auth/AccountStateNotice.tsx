@@ -46,7 +46,7 @@ export function AccountStateNotice({ state, onRetry, action }: AccountStateNotic
   return (
     <section
       role={state === "loadError" ? "alert" : "status"}
-      className="flex w-full flex-col gap-6 rounded-24 bg-c-raised bg-[linear-gradient(0deg,var(--c-sheen-0)_45%,var(--c-sheen)_100%)] p-5 shadow-card md:w-120"
+      className="enter-pop flex w-full flex-col gap-6 rounded-24 bg-c-raised bg-[linear-gradient(0deg,var(--c-sheen-0)_45%,var(--c-sheen)_100%)] p-5 shadow-card md:w-120"
     >
       <div className="flex w-full flex-col items-center gap-2.5 py-1.5">
         <span

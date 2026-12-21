@@ -89,6 +89,30 @@ describe("AuthDialog (IN-08)", () => {
     unmount();
     expect(document.activeElement).toBe(opener);
   });
+
+  it("plays the exit before closing, with the page and the focus given back at once", async () => {
+    let finish: () => void = () => {};
+    const finished = new Promise<void>((resolve) => (finish = resolve));
+    const exit = { effect: { getComputedTiming: () => ({ endTime: 160 }) }, finished };
+    const proto = HTMLElement.prototype as unknown as { getAnimations?: () => unknown[] };
+    proto.getAnimations = () => [exit];
+    try {
+      const onClose = vi.fn();
+      const { page, opener } = mount({ onClose });
+      press("Escape");
+      expect(dialog().parentElement?.hasAttribute("data-closing")).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(page.hasAttribute("inert")).toBe(false);
+      expect(document.activeElement).toBe(opener);
+      press("Escape");
+      finish();
+      await finished;
+      await Promise.resolve();
+      expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      delete proto.getAnimations;
+    }
+  });
 });
 
 describe("PasswordField (IN-07)", () => {
