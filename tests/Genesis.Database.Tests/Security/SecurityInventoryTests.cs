@@ -52,6 +52,38 @@ public sealed class SecurityInventoryTests(PostgresFixture fixture)
         output.Should().Contain($"FAIL {invariant}").And.Contain(evidence);
     }
 
+    [Theory]
+    [InlineData("ALTER ROLE genesis_api BYPASSRLS")]
+    [InlineData("ALTER ROLE genesis_worker SUPERUSER")]
+    public async Task A_genesis_role_with_BYPASSRLS_or_superuser_makes_verify_fail_and_name_the_invariant(string mutation)
+    {
+        // Roles are cluster-wide: the mutation runs in a container of its own so it cannot weaken the shared one under parallel tests.
+        await using var isolated = new PostgresFixture();
+        await isolated.InitializeAsync();
+        try
+        {
+            await using var database = await isolated.CloneAsync("verify_role_mutation");
+            await using (var superuser = new NpgsqlConnection(isolated.SuperuserConnectionString("postgres")))
+            {
+                await superuser.OpenAsync(TestContext.Current.CancellationToken);
+                await using var command = new NpgsqlCommand(mutation, superuser);
+                await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+            }
+
+            var log = new StringWriter(CultureInfo.InvariantCulture);
+            var exit = await MigratorApp.RunAsync(
+                ["verify", "--connection", database.ConnectionString(DatabaseRoles.Migrator)], environment: null, log, TestContext.Current.CancellationToken);
+
+            var role = mutation.Split(' ')[2];
+            exit.Should().Be(1, because: log.ToString());
+            log.ToString().Should().Contain("FAIL genesis_roles_are_not_superuser_or_bypassrls").And.Contain(role);
+        }
+        finally
+        {
+            await isolated.DisposeAsync();
+        }
+    }
+
     [Fact]
     public async Task An_object_of_another_owner_in_an_application_schema_makes_verify_fail()
     {
