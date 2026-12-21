@@ -437,6 +437,49 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
             Guid.CreateVersion7(), Sc.ArchivedSemester, Sc.F1);
     }
 
+    private async Task<Guid> ArchivedBookingAsync()
+    {
+        // Only the migrator in the retention context may write into an archived semester.
+        await using var s = await Owner();
+        await s.SetContextAsync(context: "retention");
+        var id = Guid.CreateVersion7();
+        await s.ExecAsync(
+            "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, requested_by) " +
+            "VALUES ($1, $2, $3, 'event', 'archived', 'single', '2026-04-01T10:00:00Z', '2026-04-01T11:00:00Z', $4)",
+            id, Sc.ArchivedSemester, Sc.Room1, Sc.User1);
+        await s.CommitAsync();
+        return id;
+    }
+
+    [Fact]
+    public async Task A_row_cannot_be_moved_out_of_an_archived_semester()
+    {
+        // A-WR-07: on UPDATE the guard checks the old semester as well as the new one.
+        var booking = await ArchivedBookingAsync();
+        await using var s = await Owner();
+        await s.ExpectErrorAsync(
+            "23514", "semester_archived", "UPDATE booking SET semester_id = $2, title = 'moved' WHERE id = $1", booking, Sc.OpenSemester);
+    }
+
+    [Fact]
+    public async Task The_retention_context_exempts_only_the_migrator_role()
+    {
+        // A-WR-08: genesis_api holds UPDATE and DELETE on the guarded tables, so the self-set context alone must not open them.
+        var booking = await ArchivedBookingAsync();
+        await using (var api = await fixture.BeginAsync(DatabaseRoles.Api))
+        {
+            await api.SetContextAsync(Sc.User1, [Sc.F1], ["general_secretariat"], context: "retention");
+            await api.ExpectErrorAsync("23514", "semester_archived", "UPDATE booking SET title = 'rewritten' WHERE id = $1", booking);
+            await api.ExpectErrorAsync("23514", "semester_archived", "DELETE FROM booking WHERE id = $1", booking);
+            (await api.ScalarAsync<bool>("SELECT ctx_retention_exempt()")).Should().BeFalse();
+        }
+
+        await using var owner = await Owner();
+        await owner.SetContextAsync(context: "retention");
+        (await owner.ScalarAsync<bool>("SELECT ctx_retention_exempt()")).Should().BeTrue();
+        (await owner.ExecAsync("DELETE FROM booking WHERE id = $1", booking)).Should().Be(1);
+    }
+
     // ---- reference rows ----------------------------------------------------------------------------------------
 
     [Fact]

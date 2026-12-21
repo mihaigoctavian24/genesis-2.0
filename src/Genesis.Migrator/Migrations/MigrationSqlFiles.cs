@@ -56,6 +56,7 @@ public static class MigrationSqlFiles
         "0040_override_subject_frozen.sql",
         "0050_student_group_leaf_guard.sql",
         "0060_placement_version_fixed.sql",
+        "0070_semester_archive_guard.sql",
     ];
 
     /// <summary>The closed list for each resource prefix.</summary>

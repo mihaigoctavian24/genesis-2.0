@@ -31,6 +31,9 @@ function-acl|genesis.ctx_proposal_id()|genesis_worker|EXECUTE
 function-acl|genesis.ctx_receives_series(p_series uuid)|genesis_api|EXECUTE
 function-acl|genesis.ctx_receives_series(p_series uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_receives_series(p_series uuid)|genesis_worker|EXECUTE
+function-acl|genesis.ctx_retention_exempt()|genesis_api|EXECUTE
+function-acl|genesis.ctx_retention_exempt()|genesis_migrator|EXECUTE
+function-acl|genesis.ctx_retention_exempt()|genesis_worker|EXECUTE
 function-acl|genesis.ctx_roles()|genesis_api|EXECUTE
 function-acl|genesis.ctx_roles()|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_roles()|genesis_worker|EXECUTE
@@ -43,6 +46,9 @@ function-acl|genesis.ctx_user_id()|genesis_worker|EXECUTE
 function-acl|genesis.ctx_writable_proposal()|genesis_api|EXECUTE
 function-acl|genesis.ctx_writable_proposal()|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_writable_proposal()|genesis_worker|EXECUTE
+function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_api|EXECUTE
+function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_migrator|EXECUTE
+function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_worker|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_api|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_worker|EXECUTE
@@ -87,10 +93,12 @@ function|genesis.ctx_kind()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_override_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_proposal_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_receives_series(p_series uuid)|owner=genesis_migrator|secdef=false|config=
+function|genesis.ctx_retention_exempt()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.ctx_roles()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_run_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_user_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_writable_proposal()|owner=genesis_migrator|secdef=false|config=
+function|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_audit_event_append_only()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_commitment_leaf_group()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_commitment_no_truncate()|owner=genesis_migrator|secdef=false|config=
@@ -100,7 +108,7 @@ function|genesis.tg_commitment_semester_lock()|owner=genesis_migrator|secdef=tru
 function|genesis.tg_commitment_source_consistent()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_override_revoke_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_placement_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
-function|genesis.tg_semester_writable()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.tg_semester_writable()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_set_updated_at()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_student_group_parent_uncommitted()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 policy|genesis.academic_year|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
