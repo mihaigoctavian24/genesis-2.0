@@ -27,6 +27,7 @@ public sealed class CalendarErrorsTests(PostgresFixture fixture) : IAsyncLifetim
     [InlineData("23505", "delivery_period_code_uk", 422, "validation.failed")]
     [InlineData("23505", "teaching_week_monday_uk", 422, "validation.failed")]
     [InlineData("23514", "semester_archived", 409, "calendar.semester_archived")]
+    [InlineData("23514", "delivery_period_in_use", 409, "calendar.delivery_period.in_use")]
     [InlineData("23514", "delivery_period_mask_ck", 422, "validation.failed")]
     [InlineData("23514", "academic_year_dates_ck", 422, "validation.failed")]
     [InlineData("23503", "course_offering_period_fk", 409, "calendar.delivery_period.in_use")]

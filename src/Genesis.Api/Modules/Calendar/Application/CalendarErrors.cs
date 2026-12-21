@@ -14,6 +14,7 @@ internal static class CalendarErrors
     private const string ForeignKeyViolation = "23503";
     private const string ArchivedConstraint = "semester_archived";
     private const string OfferingPeriodForeignKey = "course_offering_period_fk";
+    private const string PeriodInUseConstraint = "delivery_period_in_use";
 
     private static readonly string[] CalendarTablePrefixes =
     [
@@ -46,6 +47,8 @@ internal static class CalendarErrors
             },
             CheckViolation when constraint == ArchivedConstraint =>
                 Conflict<T>(ErrorCodes.CalendarSemesterArchived, "The semester is archived and no longer accepts changes."),
+            CheckViolation when constraint == PeriodInUseConstraint =>
+                Conflict<T>(ErrorCodes.CalendarDeliveryPeriodInUse, "The delivery period is used by course offerings and cannot lose weeks."),
             CheckViolation when IsCalendarConstraint(constraint) => Invalid<T>("The request violates a rule of the academic calendar."),
             ForeignKeyViolation when constraint == OfferingPeriodForeignKey =>
                 Conflict<T>(ErrorCodes.CalendarDeliveryPeriodInUse, "The delivery period is still used by course offerings."),

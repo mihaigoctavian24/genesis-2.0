@@ -74,6 +74,8 @@ function-acl|genesis.tg_commitment_semester_lock()|genesis_worker|EXECUTE
 function-acl|genesis.tg_commitment_source_consistent()|genesis_api|EXECUTE
 function-acl|genesis.tg_commitment_source_consistent()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_commitment_source_consistent()|genesis_worker|EXECUTE
+function-acl|genesis.tg_course_offering_period_share()|genesis_migrator|EXECUTE
+function-acl|genesis.tg_delivery_period_shrink_guard()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_api|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_worker|EXECUTE
@@ -112,6 +114,8 @@ function|genesis.tg_commitment_override_coverage()|owner=genesis_migrator|secdef
 function|genesis.tg_commitment_semester_immutable()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_commitment_semester_lock()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_commitment_source_consistent()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.tg_course_offering_period_share()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.tg_delivery_period_shrink_guard()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_override_revoke_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_placement_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_semester_writable()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
@@ -1016,8 +1020,10 @@ trigger|genesis.conflict_thread|conflict_thread_updated_at|enabled=O|deferrable=
 trigger|genesis.constraint_override|constraint_override_revoke_guard|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.constraint_override|constraint_override_semester_writable|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.constraint_override|constraint_override_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.course_offering|course_offering_period_share|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.course_offering|course_offering_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.course|course_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.delivery_period|delivery_period_shrink_guard|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.delivery_period|delivery_period_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.department|department_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.email_outbox|email_outbox_updated_at|enabled=O|deferrable=false|initially_deferred=false

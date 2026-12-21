@@ -82,7 +82,7 @@ public sealed class CalendarGuardsMigrationTests(PostgresFixture fixture)
             secondOutput.Should().Contain("No pending migrations.");
 
             await using var s = await Session.BeginAsync(database, DatabaseRoles.Migrator);
-            (await s.ScalarAsync<long>("SELECT count(*) FROM genesis_meta.\"__EFMigrationsHistory\"")).Should().Be(3);
+            (await s.ScalarAsync<long>("SELECT count(*) FROM genesis_meta.\"__EFMigrationsHistory\" WHERE \"MigrationId\" <= '20261223090000_CalendarGuards'")).Should().Be(3);
             (await s.ScalarAsync<long>(
                 "SELECT count(*) FROM pg_proc p WHERE p.pronamespace = 'genesis'::regnamespace " +
                 "AND p.proname IN ('semester_has_published_timetable', 'delivery_period_in_use') " +
