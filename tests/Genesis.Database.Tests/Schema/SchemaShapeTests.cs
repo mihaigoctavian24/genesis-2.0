@@ -17,6 +17,10 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     public static TheoryData<string> CalendarTables() =>
         ["academic_year", "semester", "teaching_week", "delivery_period", "calendar_exception", "planning_phase", "time_grid"];
 
+    public static TheoryData<string> AcademicStructureTables() =>
+        ["department", "program", "student_group", "course", "course_offering", "offering_audience",
+         "offering_component", "component_section", "section_group", "section_teacher"];
+
     private async Task<T> ScalarAsync<T>(string sql)
     {
         await using var connection = await _db.OpenAsync(DatabaseRoles.Admin);
@@ -36,6 +40,10 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Theory]
     [MemberData(nameof(CalendarTables))]
     public Task CalendarTableExists(string table) => AssertTableExistsAsync(table);
+
+    [Theory]
+    [MemberData(nameof(AcademicStructureTables))]
+    public Task AcademicStructureTableExists(string table) => AssertTableExistsAsync(table);
 
     [Fact]
     public async Task NoApplicationRelationInPublicSchema()
