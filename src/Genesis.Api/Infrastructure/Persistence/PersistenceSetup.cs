@@ -28,7 +28,9 @@ public static class PersistenceSetup
             .Validate(options => options.IsValid(), "Persistence:LockTimeout must be between zero and int.MaxValue milliseconds.")
             .ValidateOnStart();
         builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-        builder.Services.AddSingleton<IRlsContextProvider, SystemRlsContextProvider>();
+
+        // No IRlsContextProvider here: in the API every unit of work acts for the request's user, and a default system
+        // provider would let request work be audited as system work. See IRlsContextProvider.
         builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
             DatabaseHealthCheck.Name,
             failureStatus: HealthStatus.Unhealthy,
