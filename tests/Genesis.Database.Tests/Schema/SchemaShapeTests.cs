@@ -29,6 +29,11 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
         ["room", "room_composition", "timetable", "generation_run", "timetable_version", "generation_snapshot",
          "job_outbox", "reconciliation_item", "meeting_series", "placement", "session_occurrence", "booking"];
 
+    public static TheoryData<string> ConflictRuleAndCommitmentTables() =>
+        ["conflict_thread", "conflict_proposal", "conflict_item", "conflict_participant", "conflict_message",
+         "conflict_proposal_vote", "conflict_thread_watcher", "constraint_override", "override_approval",
+         "scheduling_rule", "commitment"];
+
     private async Task<T> ScalarAsync<T>(string sql)
     {
         await using var connection = await _db.OpenAsync(DatabaseRoles.Admin);
@@ -61,10 +66,24 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [MemberData(nameof(RoomsTimetablesAndBookingTables))]
     public Task RoomsTimetablesAndBookingTableExists(string table) => AssertTableExistsAsync(table);
 
+    [Theory]
+    [MemberData(nameof(ConflictRuleAndCommitmentTables))]
+    public Task ConflictRuleAndCommitmentTableExists(string table) => AssertTableExistsAsync(table);
+
+    [Fact]
+    public async Task CommitmentHasTheExclusionConstraint() =>
+        Assert.True(await ScalarAsync<bool>(
+            "SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'commitment_no_overlap' AND contype = 'x' AND conrelid = 'genesis.commitment'::regclass)"));
+
+    [Fact]
+    public async Task OverrideCoverageTriggerIsDeferrableAndInitiallyDeferred() =>
+        Assert.True(await ScalarAsync<bool>(
+            "SELECT tgdeferrable AND tginitdeferred FROM pg_trigger WHERE tgname = 'commitment_override_coverage' AND tgrelid = 'genesis.commitment'::regclass"));
+
     [Fact]
     public async Task GenesisSchemaHasExactlyTheExpectedTables()
     {
-        Assert.Equal(41L, await ScalarAsync<long>(
+        Assert.Equal(52L, await ScalarAsync<long>(
             """
             SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
