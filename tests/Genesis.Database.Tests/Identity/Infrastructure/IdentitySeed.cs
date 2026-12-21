@@ -13,7 +13,7 @@ internal static class IdentitySeed
             database,
             "INSERT INTO genesis.app_user (id, email, display_name, status, deactivated_at) VALUES ($1, $2, 'Test User', $3, CASE WHEN $3 = 'deactivated' THEN now() END)",
             userId,
-            email ?? $"user.{userId:N}@ura.example",
+            email ?? $"{userId:N}@ura.example",
             status);
         return userId;
     }

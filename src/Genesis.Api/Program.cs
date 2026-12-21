@@ -46,6 +46,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 app.UseAuthentication();
+app.UseActiveCallerGate();
 app.UseAuthorization();
 
 if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)

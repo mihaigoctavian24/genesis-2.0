@@ -17,12 +17,20 @@ public static class AuthorizationSetup
         services.AddHttpContextAccessor();
         services.TryAddScoped<ICallerSnapshotReader, FailClosedSnapshotReader>();
 
-        // One policy for every calendar write, so the identity module changes a single place.
-        services.AddAuthorizationBuilder().AddPolicy(
-            Policies.CalendarWrite,
-            policy => policy
-                .RequireAuthenticatedUser()
-                .AddRequirements(new RoleRequirement(AppRoles.GeneralSecretariat, AppRoles.Admin)));
+        // One policy per kind of privileged action, so the identity module changes a single place.
+        services.AddAuthorizationBuilder()
+            .AddPolicy(Policies.CalendarWrite, RolePolicy(AppRoles.GeneralSecretariat, AppRoles.Admin))
+            .AddPolicy(Policies.IdentityAdmin, RolePolicy(AppRoles.Admin))
+            .AddPolicy(Policies.UsersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
+            .AddPolicy(Policies.UsersInvite, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.InstitutionWrite, RolePolicy(AppRoles.Admin))
+            .AddPolicy(
+                Policies.GroupStudentsRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
+            .AddPolicy(
+                Policies.GroupStudentsWrite,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat));
+        services.Replace(ServiceDescriptor.Singleton<IAuthorizationMiddlewareResultHandler, MfaAwareResultHandler>());
         services.AddScoped<IAuthorizationHandler, RoleRequirementHandler>();
 
         services.TryAddScoped<HttpRlsContextProvider>();
@@ -31,4 +39,7 @@ public static class AuthorizationSetup
 
         return builder;
     }
+
+    private static Action<AuthorizationPolicyBuilder> RolePolicy(params string[] roles) =>
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new RoleRequirement(roles));
 }

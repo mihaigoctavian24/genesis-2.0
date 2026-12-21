@@ -1,12 +1,15 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net.Http.Headers;
+using Genesis.Api.Infrastructure.Auth;
 using Genesis.TestSupport;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Serilog;
@@ -79,6 +82,13 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
             }
 
             ConfigureTestServices(services);
+        });
+
+        // After the host's own registrations: there is no database here, so callers are active accounts with the token's e-mail.
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICallerSnapshotReader>();
+            services.AddScoped<ICallerSnapshotReader, TokenEchoSnapshotReader>();
         });
     }
 

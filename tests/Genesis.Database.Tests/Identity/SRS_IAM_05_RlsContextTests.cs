@@ -96,25 +96,24 @@ public sealed class SRS_IAM_05_RlsContextTests(PostgresFixture postgres, RedisFi
     [Theory]
     [InlineData("suspended")]
     [InlineData("deactivated")]
-    public async Task A_suspended_or_deactivated_user_has_no_effective_roles(string status)
+    public async Task A_suspended_or_deactivated_user_never_reaches_a_context_because_the_gate_refuses_first(string status)
     {
         var user = await IdentitySeed.UserAsync(_database, status);
         await IdentitySeed.RoleAsync(_database, user, AppRoles.FacultySecretariat, _scenario.F1);
 
-        var probe = await ProbeAsync(_factory.CreateClientFor(user, $"{user:N}@ura.example", "aal2"));
+        var response = await _factory.CreateClientFor(user, $"{user:N}@ura.example", "aal2").GetAsync("/api/v1/__test/rls", Ct);
 
-        probe.Roles.Should().BeEmpty();
-        probe.FacultyIds.Should().BeEmpty();
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task A_user_without_an_account_has_no_roles_and_the_roles_come_from_the_database_not_the_token()
+    public async Task A_user_without_an_account_is_refused_and_the_roles_come_from_the_database_not_the_token()
     {
         var user = Guid.CreateVersion7();
 
-        var probe = await ProbeAsync(_factory.CreateClientFor(user, "nobody@ura.example", "aal2"));
+        var response = await _factory.CreateClientFor(user, "nobody@ura.example", "aal2").GetAsync("/api/v1/__test/rls", Ct);
 
-        probe.Roles.Should().BeEmpty();
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
