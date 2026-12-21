@@ -32,6 +32,17 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     public string ImageName { get; private set; } = DefaultImage;
 
+    /// <summary>Connection as the container superuser, used where a test must SET ROLE to a NOLOGIN role.</summary>
+    public string SuperuserConnectionString(string database) =>
+        new NpgsqlConnectionStringBuilder(_container!.GetConnectionString()) { Database = database, Pooling = false }.ConnectionString;
+
+    /// <summary>Runs a command inside the container (for example pg_dump) and returns its exit code and output.</summary>
+    public async Task<(long ExitCode, string Stdout, string Stderr)> ExecInContainerAsync(params string[] command)
+    {
+        var result = await _container!.ExecAsync(command);
+        return (result.ExitCode ?? -1, result.Stdout, result.Stderr);
+    }
+
     public string PasswordFor(string role) => _passwords[role];
 
     public string ConnectionStringFor(string database, string role) =>
