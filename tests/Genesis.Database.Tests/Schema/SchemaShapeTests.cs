@@ -152,6 +152,10 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     public async Task InstitutionRejectsSecondRowAndInconsistentDomains()
     {
         await using var connection = await _db.OpenAsync(DatabaseRoles.Migrator);
+        await using (var clear = new NpgsqlCommand("DELETE FROM genesis.institution", connection))
+        {
+            await clear.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+        }
         await Assert.ThrowsAsync<PostgresException>(async () =>
         {
             await using var command = new NpgsqlCommand(
@@ -179,4 +183,31 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
             connection);
         Assert.Equal(1, await ok.ExecuteNonQueryAsync(TestContext.Current.CancellationToken));
     }
+
+    [Theory]
+    [InlineData("commitment", "commitment_lock_ins")]
+    [InlineData("commitment", "commitment_lock_upd")]
+    [InlineData("commitment", "commitment_lock_del")]
+    [InlineData("commitment", "commitment_semester_immutable")]
+    [InlineData("commitment", "commitment_no_truncate")]
+    [InlineData("audit_event", "audit_event_append_only")]
+    [InlineData("audit_event", "audit_event_no_truncate")]
+    [InlineData("commitment", "commitment_semester_writable")]
+    [InlineData("booking", "booking_semester_writable")]
+    [InlineData("session_occurrence", "session_occurrence_semester_writable")]
+    [InlineData("scheduling_rule", "scheduling_rule_semester_writable")]
+    [InlineData("constraint_override", "constraint_override_semester_writable")]
+    [InlineData("conflict_thread", "conflict_thread_semester_writable")]
+    [InlineData("teacher_availability", "teacher_availability_semester_writable")]
+    public async Task GuardTriggerExists(string table, string trigger) =>
+        Assert.True(await ScalarAsync<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = '{trigger}' AND tgrelid = 'genesis.{table}'::regclass AND NOT tgisinternal)"));
+
+    [Theory]
+    [InlineData("institution", 1)]
+    [InlineData("room_feature_definition", 6)]
+    [InlineData("engine_profile", 3)]
+    [InlineData("time_grid", 3)]
+    public async Task ReferenceDataIsPresent(string table, long expected) =>
+        Assert.Equal(expected, await ScalarAsync<long>($"SELECT count(*) FROM genesis.{table}"));
 }
