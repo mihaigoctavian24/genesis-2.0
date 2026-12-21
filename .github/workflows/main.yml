@@ -381,19 +381,23 @@ jobs:
           set -euo pipefail
           printf '%s' "$GHCR_TOKEN" | ssh -F "$SSH_CONFIG" staging "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
 
-      # The hook secret goes over SSH stdin into a file only the deploy user can read, never into an argument. Without the
-      # secret the API still starts and the hook answers 503.
+      # The hook secret goes over SSH stdin into a file only the deploy user can read, never into an argument. It is written
+      # next to the live file and moved over it, so a dropped connection never leaves half a secret. Without the secret the
+      # file is removed (an old secret must not outlive the GitHub one): the API still starts and the hook answers 503.
+      # The secret must equal GENESIS_AUTH_HOOK_SECRET_STAGING, which configure-auth.sh gives the hosted project; the hosted
+      # auth smoke below fails on a mismatch.
       - name: Write the auth hook secret on the VM
         env:
           SECRET: ${{ secrets.STAGING_AUTH_HOOK_SECRET }}
         run: |
           set -euo pipefail
           if [ -z "$SECRET" ]; then
-            echo "::notice::STAGING_AUTH_HOOK_SECRET is not set; the before-user-created hook answers 503 until it is"
+            ssh -F "$SSH_CONFIG" staging 'rm -f /opt/genesis/deploy/compose/.env.auth /opt/genesis/deploy/compose/.env.auth.tmp'
+            echo "::notice::STAGING_AUTH_HOOK_SECRET is not set; the hook secret was removed from the VM and the before-user-created hook answers 503 until it is set"
             exit 0
           fi
           printf 'AUTH_HOOK_SECRET=%s\n' "$SECRET" \
-            | ssh -F "$SSH_CONFIG" staging 'umask 077; cat > /opt/genesis/deploy/compose/.env.auth; chmod 600 /opt/genesis/deploy/compose/.env.auth'
+            | ssh -F "$SSH_CONFIG" staging 'set -e; umask 077; cd /opt/genesis/deploy/compose; cat > .env.auth.tmp; chmod 600 .env.auth.tmp; mv -f .env.auth.tmp .env.auth'
 
       # deploy.sh refuses to point api or worker at the database unless the migrate step above was enabled.
       - name: Deploy by digest
@@ -529,6 +533,14 @@ jobs:
           [ "$settings_code" = "200" ] || { echo "::error::GET /auth/v1/settings answered $settings_code" >&2; exit 1; }
           jq -e '.mailer_autoconfirm == false' "$RUNNER_TEMP/auth-settings.json" > /dev/null \
             || { echo "::error::mailer_autoconfirm is not false on the hosted project" >&2; exit 1; }
+          # The API trusts the token's e-mail (ADR-0017): e-mail is the only way in. The public settings show the providers,
+          # the phone and SAML; secure e-mail change and reauthentication need the Management API and are asserted by
+          # deploy/supabase/configure-auth.sh --check.
+          jq -e '.external.email == true and ([.external | to_entries[] | select(.key != "email" and .value == true)] | length == 0)' \
+            "$RUNNER_TEMP/auth-settings.json" > /dev/null \
+            || { echo "::error::a sign-in method other than e-mail is enabled on the hosted project" >&2; exit 1; }
+          jq -e '.phone_autoconfirm == false and .saml_enabled == false' "$RUNNER_TEMP/auth-settings.json" > /dev/null \
+            || { echo "::error::phone auto-confirmation or SAML is enabled on the hosted project" >&2; exit 1; }
 
       - name: Log the VM out of GHCR
         if: always()

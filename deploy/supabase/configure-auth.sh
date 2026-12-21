@@ -7,7 +7,8 @@
 #
 #   (default)        saves the current hosted config (GET) to <backup-dir>, then PATCHes the managed keys
 #   --dry-run        GETs the current config and prints what would change, secrets masked; writes nothing
-#   --check          asserts the invariants on the hosted config (mailer_autoconfirm false, hook enabled, ...)
+#   --check          asserts the invariants on the hosted config (e-mail confirmation and secure e-mail change on, every
+#                    external provider and the phone off, reauthentication for a password change, hook enabled, ...)
 #   --restore <f>    PATCHes the managed keys back from a backup file taken by this script
 #   --without-hook   leaves the before-user-created hook untouched (use until the API serving it is deployed)
 #   --env-local      file holding SUPABASE_ACCESS_TOKEN, SUPABASE_URL, DOMAIN_NAME, RESEND_SMTP_KEY, RESEND_FROM and
@@ -47,7 +48,7 @@ while [ "$#" -gt 0 ]; do
     --restore) mode=restore; restore_file="${2:?--restore needs a backup file}"; shift 2 ;;
     --without-hook) with_hook=false; shift ;;
     --dry-run) dry_run=true; shift ;;
-    -h|--help) sed -n '2,22p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help) sed -n '2,23p' "${BASH_SOURCE[0]}"; exit 0 ;;
     *) die "unknown option: $1" 2 ;;
   esac
 done
@@ -171,11 +172,12 @@ show_diff() { # <current> <body>
 }
 
 # A saved change reaches the read endpoint after a few seconds, so a failing check is repeated (6 times, 10 s apart;
-# CHECK_ATTEMPTS and CHECK_INTERVAL change that) and only the last attempt is reported.
+# CHECK_ATTEMPTS and CHECK_INTERVAL change that) and only the last attempt is reported. Each attempt runs in a subshell,
+# so a transient API error (die in fetch_current) fails that attempt only, not the whole check.
 do_check() {
   local attempt attempts="${CHECK_ATTEMPTS:-6}" interval="${CHECK_INTERVAL:-10}"
   for ((attempt = 1; attempt <= attempts; attempt++)); do
-    if check_once > "$work/check.out"; then
+    if (check_once) > "$work/check.out" 2>&1; then
       cat "$work/check.out"
       return 0
     fi
@@ -188,22 +190,36 @@ do_check() {
 check_once() {
   local cur="$work/current.json" failed=0
   fetch_current "$cur"
-  assert() { # <description> <jq-expression>
-    if jq -e "$2" "$cur" > /dev/null; then echo "ok    $1"; else echo "FAIL  $1"; failed=1; fi
+  assert() { # <description> <jq-expression>; values reach jq as --arg, never inside the program text
+    if jq -e --arg web "$web_url" --arg hook "$api_url/api/v1/auth/hooks/before-user-created" "$2" "$cur" > /dev/null; then
+      echo "ok    $1"
+    else
+      echo "FAIL  $1"
+      failed=1
+    fi
   }
-  assert "mailer_autoconfirm is false" '.mailer_autoconfirm == false'
+  # The API trusts the e-mail claim of a token (ADR-0017), so every way to an address the provider did not confirm
+  # stays shut: confirmation on, both mailboxes confirm a change, and no other sign-in method exists.
+  assert "mailer_autoconfirm is false (e-mail confirmation on)" '.mailer_autoconfirm == false'
   assert "mailer_allow_unverified_email_sign_ins is false" '.mailer_allow_unverified_email_sign_ins == false'
+  assert "mailer_secure_email_change_enabled is true" '.mailer_secure_email_change_enabled == true'
+  assert "external_email_enabled is true" '.external_email_enabled == true'
+  assert "external_phone_enabled is false" '.external_phone_enabled == false'
   assert "sms_autoconfirm is false" '.sms_autoconfirm == false'
   assert "external_anonymous_users_enabled is false" '.external_anonymous_users_enabled == false'
+  assert "no external provider other than e-mail is enabled" \
+    '[to_entries[] | select((.key | test("^external_.*_enabled$")) and .key != "external_email_enabled" and .value == true)] | length == 0'
+  assert "saml_enabled is not true" '.saml_enabled != true'
+  assert "security_manual_linking_enabled is false" '.security_manual_linking_enabled == false'
+  assert "security_update_password_require_reauthentication is true" '.security_update_password_require_reauthentication == true'
   assert "password_min_length is 12" '.password_min_length == 12'
   assert "mfa_totp_enroll_enabled is true" '.mfa_totp_enroll_enabled == true'
   assert "mailer_otp_length is 6" '.mailer_otp_length == 6'
-  assert "site_url is $web_url" ".site_url == \"$web_url\""
+  assert "site_url is $web_url" '.site_url == $web'
   assert "smtp_host is smtp.resend.com" '.smtp_host == "smtp.resend.com"'
   if [ "$with_hook" = true ]; then
     assert "before-user-created hook enabled" '.hook_before_user_created_enabled == true'
-    assert "hook URI is $api_url/api/v1/auth/hooks/before-user-created" \
-      ".hook_before_user_created_uri == \"$api_url/api/v1/auth/hooks/before-user-created\""
+    assert "hook URI is $api_url/api/v1/auth/hooks/before-user-created" '.hook_before_user_created_uri == $hook'
   else
     echo "skip  hook assertions (--without-hook)"
   fi
@@ -213,8 +229,10 @@ check_once() {
 do_restore() {
   [ -f "$restore_file" ] || die "backup file not found: $restore_file" 2
   jq -e 'type == "object" and has("site_url")' "$restore_file" > /dev/null || die "$restore_file is not a saved auth config" 2
-  # Only the keys this script manages. A secret the API masked or returned as null cannot be sent back, except the SMTP
-  # password when custom SMTP was off: then everything about it is sent back as null, which switches custom SMTP off.
+  # Only the keys this script manages. The GET answers secrets hashed (a 64-hex digest, not the value), so a saved secret
+  # is never sent back: the SMTP password is left as it is (or switched off with the rest of SMTP, see below), and a hook
+  # secret goes back only when the backup holds a real one (v1,whsec_...). When custom SMTP was off, everything about it
+  # is sent back as null, which switches custom SMTP off.
   # The API refuses the SMTP keys and rate_limit_email_sent together with other settings in one call when SMTP is
   # off, so they go in a second PATCH. The API also refuses mail templates and subjects unless custom SMTP is part of the
   # same request, so with SMTP off in the backup they are not sent back: the built-in mailer does not use them.
@@ -223,7 +241,8 @@ do_restore() {
     def smtp_key: test("^smtp_(host|port|user|pass|admin_email|sender_name)$|^rate_limit_email_sent$");
     . as $b
     | with_entries(select(.key as $k | $m[0] | index($k)))
-    | with_entries(select(((.key | test("pass$|secrets$")) and (.value == null or .value == "")) | not))
+    | del(.smtp_pass)
+    | with_entries(select((.key | test("secrets$")) and ((.value | type) != "string" or (.value | test("^v1,whsec_") | not)) | not))
     | { main: with_entries(select(.key | smtp_key | not)
                              | select(($b.smtp_host != null) or (.key | test("^mailer_(templates|subjects)_") | not))),
         smtp: (with_entries(select(.key | smtp_key))
@@ -233,14 +252,18 @@ do_restore() {
   ' "$restore_file" > "$work/restore-parts.json"
   jq -c .main "$work/restore-parts.json" > "$work/body.json"
   jq -c .smtp "$work/restore-parts.json" > "$work/body-smtp.json"
-  local part status
+  local part status applied=""
   for part in body body-smtp; do
-    status="$(http_patch "$work/$part.json")" || die "the Management API could not be reached"
+    status="$(http_patch "$work/$part.json")" || die "the Management API could not be reached${applied:+; already restored: $applied}"
     if [ "$status" != "200" ]; then
-      die "restore PATCH answered $status: $(jq -r '.message // empty' "$work/patch-response.json" 2>/dev/null)"
+      die "restore PATCH answered $status: $(jq -r '.message // empty' "$work/patch-response.json" 2>/dev/null)${applied:+; already restored: $applied}"
     fi
+    applied="${applied:+$applied, }$(jq -r 'keys | join(", ")' "$work/$part.json")"
   done
   echo "restored $(($(jq 'length' "$work/body.json") + $(jq 'length' "$work/body-smtp.json"))) managed keys from $restore_file"
+  if jq -e '.smtp_host != null' "$restore_file" > /dev/null; then
+    echo "the SMTP password was left as it is: the backup holds only its digest (rerun without --restore to set it)"
+  fi
 }
 
 do_apply() {

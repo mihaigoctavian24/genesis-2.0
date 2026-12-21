@@ -23,7 +23,8 @@
     "security_refresh_token_reuse_interval": 10,
     "mfa_totp_enroll_enabled": true,
     "mfa_totp_verify_enabled": true,
-    "mfa_max_enrolled_factors": 10
+    "mfa_max_enrolled_factors": 10,
+    "security_update_password_require_reauthentication": true
   },
   "limits": {
     "rate_limit_otp": 30,
@@ -33,12 +34,18 @@
   "subjects": {
     "mailer_subjects_confirmation": "Cod de confirmare GENESIS",
     "mailer_subjects_magic_link": "Cod de autentificare GENESIS",
-    "mailer_subjects_recovery": "Resetare parolă GENESIS"
+    "mailer_subjects_recovery": "Resetare parolă GENESIS",
+    "mailer_subjects_email_change": "Cod de schimbare a adresei GENESIS",
+    "mailer_subjects_invite": "Invitație GENESIS",
+    "mailer_subjects_reauthentication": "Cod de confirmare a identității GENESIS"
   },
   "templates": {
     "mailer_templates_confirmation_content": "confirmation.html",
     "mailer_templates_magic_link_content": "magic_link.html",
-    "mailer_templates_recovery_content": "recovery.html"
+    "mailer_templates_recovery_content": "recovery.html",
+    "mailer_templates_email_change_content": "email_change.html",
+    "mailer_templates_invite_content": "invite.html",
+    "mailer_templates_reauthentication_content": "reauthentication.html"
   },
   "smtp": {
     "smtp_host": "smtp.resend.com",
