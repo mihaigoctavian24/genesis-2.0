@@ -124,6 +124,8 @@ public sealed class InitScriptTests(PostgresFixture fixture)
     [InlineData("admin@universitate.example", "admin@altundeva.example")]
     [InlineData("\"studentEmailDomains\": [\"stud.universitate.example\"]", "\"studentEmailDomains\": [\"stud.universitate.example\", \"altul.example\"]")]
     [InlineData("\"invitationValidDays\": 30", "\"invitationValidDays\": 30, \"extra\": 1")]
+    [InlineData("\"timeZone\": \"GTB Standard Time\"", "\"timeZone\": \"Europe/Bucharest\"")]
+    [InlineData("\"timeZone\": \"Not/AZone\"", "\"timeZone\": \"Europe/Bucharest\"")]
     public async Task An_invalid_file_exits_2_and_writes_nothing(string replacement, string original)
     {
         await using var database = await fixture.CloneAsync(nameof(An_invalid_file_exits_2_and_writes_nothing));

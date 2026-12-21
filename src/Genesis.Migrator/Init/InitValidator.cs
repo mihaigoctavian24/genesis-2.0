@@ -33,9 +33,14 @@ internal static partial class InitValidator
             errors.Add("institution.defaultLanguage must be 'ro' or 'en'.");
         }
 
+        // PostgreSQL (AT TIME ZONE, occurrence materialisation) knows IANA names only; .NET with ICU also resolves
+        // Windows ids such as "GTB Standard Time", so a resolved id must also be an IANA one.
         try
         {
-            _ = TimeZoneInfo.FindSystemTimeZoneById(institution.TimeZone);
+            if (!TimeZoneInfo.FindSystemTimeZoneById(institution.TimeZone).HasIanaId)
+            {
+                errors.Add("institution.timeZone must be an IANA time zone id (for example Europe/Bucharest).");
+            }
         }
         catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
         {
