@@ -25,6 +25,8 @@ builder.Services.AddGenesisJson();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
 builder.AddGenesisAuthorization();
+builder.Services.AddOptions<AuthHookOptions>().BindConfiguration(AuthOptions.SectionName);
+builder.Services.AddSingleton<StandardWebhookVerifier>();
 builder.AddGenesisRedis();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
@@ -58,6 +60,8 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 }
+
+app.MapAuthHook();
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
 v1.MapIdentityEndpoints();

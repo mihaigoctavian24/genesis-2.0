@@ -22,6 +22,7 @@ public static class IdentityModule
         services.TryAddScoped<IdentityProvisioning>();
         services.TryAddScoped<MeService>();
         services.TryAddScoped<InstitutionService>();
+        services.TryAddScoped<InstitutionDomains>();
         return services;
     }
 }

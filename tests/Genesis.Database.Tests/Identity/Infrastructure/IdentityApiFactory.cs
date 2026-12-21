@@ -15,6 +15,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace Genesis.Database.Tests.Identity.Infrastructure;
 
@@ -31,6 +34,12 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
     public TestDatabase Database { get; } = database;
 
     public TestIssuer Issuer { get; } = new();
+
+    /// <summary>The sign-up hook secret the host is configured with; set before the first request, null leaves it unset.</summary>
+    public string? HookSecret { get; set; }
+
+    /// <summary>Every log line the host wrote, formatted with its structured values and exception text.</summary>
+    public LogCapture Logs { get; } = new();
 
     public JwksHandler Jwks => field ??= new JwksHandler(Issuer);
 
@@ -73,7 +82,9 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
                 ["Auth:JwksUrl"] = Issuer.JwksUrl,
                 ["Auth:Audience"] = TestIssuer.DefaultAudience,
                 ["Cors:AllowedOrigins:0"] = "https://web.test",
+                ["Auth:HookSecret"] = HookSecret,
             }));
+
 
         builder.ConfigureServices(services =>
         {
@@ -87,6 +98,8 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IStartupFilter, ProbeStartupFilter>();
+            // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
+            services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
         });
     }
 
@@ -128,5 +141,34 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
                         reader.GetString(2)));
                 }).RequireAuthorization());
         };
+    }
+}
+
+/// <summary>Keeps every log event of a test host as text (message, property values and exception), so a test can assert what never gets logged.</summary>
+public sealed class LogCapture : ILogEventSink
+{
+    private readonly List<string> _lines = [];
+
+    public IReadOnlyList<string> Lines
+    {
+        get
+        {
+            lock (_lines)
+            {
+                return [.. _lines];
+            }
+        }
+    }
+
+    public void Emit(LogEvent logEvent)
+    {
+        ArgumentNullException.ThrowIfNull(logEvent);
+        var line = logEvent.RenderMessage(System.Globalization.CultureInfo.InvariantCulture)
+            + " " + string.Join(' ', logEvent.Properties.Select(p => $"{p.Key}={p.Value}"))
+            + (logEvent.Exception is null ? string.Empty : " " + logEvent.Exception);
+        lock (_lines)
+        {
+            _lines.Add(line);
+        }
     }
 }

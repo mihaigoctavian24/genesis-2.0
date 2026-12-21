@@ -32,7 +32,7 @@ public sealed class AnonymousEndpointsTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTheHealthEndpointsAndTheInstitutionReadAreAnonymous()
+    public void OnlyTheHealthEndpointsTheInstitutionReadAndTheSignUpHookAreAnonymous()
     {
         var anonymous = Endpoints()
             .Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null)
@@ -40,15 +40,15 @@ public sealed class AnonymousEndpointsTests : IDisposable
             .Order()
             .ToList();
 
-        anonymous.Should().Equal("/api/v1/institution", "/health/live", "/health/ready");
+        anonymous.Should().Equal("/api/v1/auth/hooks/before-user-created", "/api/v1/institution", "/health/live", "/health/ready");
     }
 
     [Fact]
-    public void EveryApiRouteRequiresAuthorizationExceptTheInstitutionRead()
+    public void EveryApiRouteRequiresAuthorizationExceptTheInstitutionReadAndTheSignUpHook()
     {
         var api = Endpoints()
             .Where(e => e.RoutePattern.RawText!.StartsWith("/api/v1", StringComparison.Ordinal))
-            .Where(e => !IsInstitutionRead(e))
+            .Where(e => !IsInstitutionRead(e) && !IsSignUpHook(e))
             .ToList();
 
         api.Should().NotBeEmpty();
@@ -59,6 +59,10 @@ public sealed class AnonymousEndpointsTests : IDisposable
     private static bool IsInstitutionRead(RouteEndpoint endpoint) =>
         endpoint.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true
         && endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "getInstitution";
+
+    // The identity provider's hook authenticates by signature, not by token.
+    private static bool IsSignUpHook(RouteEndpoint endpoint) =>
+        endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "authBeforeUserCreatedHook";
 
     private static bool RequiresAuthorization(RouteEndpoint endpoint) =>
         endpoint.Metadata.GetMetadata<IAuthorizeData>() is not null
