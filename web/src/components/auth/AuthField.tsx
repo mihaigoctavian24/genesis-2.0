@@ -95,7 +95,7 @@ export function TextField({
     .join(" ");
   return (
     <>
-      <div className="flex w-full flex-col gap-1.5">
+      <div data-field="" className="flex w-full flex-col gap-1.5">
         <label htmlFor={id} className={fieldLabelClass}>
           {label}
         </label>
@@ -186,7 +186,7 @@ export function CodeField({
   const active = Math.min(value.length, length - 1);
   return (
     <>
-      <div className="flex w-full flex-col gap-1.5">
+      <div data-field="" className="flex w-full flex-col gap-1.5">
         <label htmlFor={id} className={fieldLabelClass}>
           {label}
         </label>
@@ -226,7 +226,7 @@ export function CodeField({
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, length))}
-            className="absolute inset-0 h-full w-full cursor-text opacity-0"
+            className="absolute inset-0 h-full w-full cursor-text text-[16px] opacity-0"
           />
         </div>
       </div>

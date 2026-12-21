@@ -12,6 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { CloseIcon, LogInIcon } from "./icons";
 import { afterAnimations, canMorph } from "./motion";
+import { followVisualViewport } from "./visual-viewport";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -55,7 +56,9 @@ function isolate(host: HTMLElement): () => void {
  * The sign-in window (T1 frames „fereastra deschisă”): a 400 px window centred over the blurred veil of the scene;
  * on a phone, a sheet 8 px from the edges with a handle. It is rendered in a layer of its own, makes the rest of the
  * page inert, keeps Tab and Escape working even when focus has fallen out of it (a button that became disabled),
- * and returns focus to whatever opened it.
+ * and returns focus to whatever opened it. While the software keyboard is open, the layer sits on the visible part of
+ * the screen (iOS lays the keyboard over the page instead of resizing it) and the window scrolls inside itself to
+ * keep the focused field, with its form's button when both fit, in view (`followVisualViewport`).
  *
  * Motion (P11 · Mișcare): the veil fades in while the window enters (scale 0.98 -> 1, 8 px rise; the sheet slides up
  * on a phone); a close plays the reverse in 160 ms before `onClose`, with the page already live again and focus back
@@ -153,6 +156,14 @@ export function AuthDialog({
     };
   }, []);
 
+  // iOS lays the keyboard over the page instead of resizing it: the layer follows the visible part of the screen.
+  useLayoutEffect(() => {
+    if (!layer.current || !panel.current) {
+      return;
+    }
+    return followVisualViewport(layer.current, panel.current);
+  }, []);
+
   const onEscape = useEffectEvent(() => requestClose());
 
   useEffect(() => {
@@ -220,7 +231,7 @@ export function AuthDialog({
   return createPortal(
     <div
       ref={layer}
-      className="fixed inset-0 z-40 flex items-end justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:items-center md:p-0"
+      className="fixed inset-0 z-40 flex items-end justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-fit:bottom-auto data-fit:top-(--vv-top) data-fit:h-(--vv-height) data-keyboard:pb-2 md:items-center md:p-0"
     >
       <div
         aria-hidden="true"
@@ -236,7 +247,7 @@ export function AuthDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`auth-panel relative flex max-h-[calc(100dvh-1rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-28 bg-c-raised px-5 pb-6 shadow-dialog md:max-h-[calc(100dvh-2rem)] md:w-100 md:p-6 ${morph ? "md:[view-transition-name:auth-window]" : ""}`}
+        className={`auth-panel relative flex max-h-[calc(var(--vv-height,100dvh)-1rem)] w-full flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-28 bg-c-raised px-5 pb-6 shadow-dialog md:max-h-[calc(100dvh-2rem)] md:w-100 md:p-6 ${morph ? "md:[view-transition-name:auth-window]" : ""}`}
       >
         <div aria-hidden="true" className="flex h-2.5 shrink-0 items-end justify-center md:hidden">
           <span className="h-1 w-9 rounded-2 bg-c-text-3" />
