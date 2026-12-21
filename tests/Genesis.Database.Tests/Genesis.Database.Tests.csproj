@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Genesis.Api\Genesis.Api.csproj" />
     <ProjectReference Include="..\..\src\Genesis.Migrator\Genesis.Migrator.csproj" />
   </ItemGroup>
 
