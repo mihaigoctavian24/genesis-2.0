@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Scheduling.Model;
 
 namespace Genesis.Api.Modules.Calendar.Public;
@@ -10,6 +11,12 @@ public interface ISemesterCalendar
 {
     /// <summary>Loads the calendar of a semester, or null when the semester does not exist or is not visible to the caller.</summary>
     Task<SemesterCalendarView?> GetAsync(Guid semesterId, CancellationToken ct);
+
+    /// <summary>
+    /// Loads the calendar of a semester inside the caller's transaction, so it sees what the caller has written and not yet
+    /// committed (a delivery period just added, for instance). Null when the semester does not exist or is not visible.
+    /// </summary>
+    Task<SemesterCalendarView?> GetAsync(IUnitOfWorkScope scope, Guid semesterId, CancellationToken ct);
 }
 
 /// <summary>One teaching week of a semester.</summary>

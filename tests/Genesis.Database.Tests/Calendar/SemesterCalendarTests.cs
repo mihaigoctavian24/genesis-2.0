@@ -28,7 +28,7 @@ public sealed class SemesterCalendarTests(PostgresFixture fixture) : IAsyncLifet
     private SemesterCalendar CalendarFor(params string[] roles)
     {
         var caller = new FixedCaller(_harness.Actor, roles);
-        return new SemesterCalendar(_harness.UnitOfWork, caller, new CalendarAccess(caller));
+        return new SemesterCalendar(new CalendarReadScope(_harness.UnitOfWork, caller), new SemesterCalendarReader(new CalendarAccess(caller)));
     }
 
     [Fact]

@@ -170,7 +170,7 @@ public sealed class SRS_CAL_08_PlanningPhaseTests(PostgresFixture fixture) : IAs
 
         var unitOfWork = _data.Factory.Services.GetRequiredService<IUnitOfWork>();
         var caller = new FixedCaller(_data.Actor, "general_secretariat");
-        var view = (await new SemesterCalendar(unitOfWork, caller, new CalendarAccess(caller)).GetAsync(_semesterId, Ct))!;
+        var view = (await new SemesterCalendar(new CalendarReadScope(unitOfWork, caller), new SemesterCalendarReader(new CalendarAccess(caller))).GetAsync(_semesterId, Ct))!;
 
         view.CurrentPhase(new DateOnly(2026, 9, 10)).Should().Be(2);
         view.CurrentPhase(new DateOnly(2026, 6, 1)).Should().Be(0);
@@ -187,7 +187,7 @@ public sealed class SRS_CAL_08_PlanningPhaseTests(PostgresFixture fixture) : IAs
 
         var unitOfWork = _data.Factory.Services.GetRequiredService<IUnitOfWork>();
         var caller = new FixedCaller(_data.Actor, "general_secretariat");
-        var view = (await new SemesterCalendar(unitOfWork, caller, new CalendarAccess(caller)).GetAsync(_semesterId, Ct))!;
+        var view = (await new SemesterCalendar(new CalendarReadScope(unitOfWork, caller), new SemesterCalendarReader(new CalendarAccess(caller))).GetAsync(_semesterId, Ct))!;
 
         view.CurrentPhase(new DateOnly(2026, 9, 12)).Should().Be(3, because: "phase 3 has opened while phase 2 is still running");
         view.CurrentPhase(new DateOnly(2026, 9, 9)).Should().Be(2);

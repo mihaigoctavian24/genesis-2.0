@@ -16,7 +16,8 @@ public static class CalendarModule
         services.TryAddScoped<CalendarAccess>();
         services.TryAddScoped<SemesterQueries>();
         services.TryAddScoped<SemesterService>();
-        services.TryAddScoped<ISemesterService>(sp => sp.GetRequiredService<SemesterService>());
+        services.TryAddScoped<CalendarReadScope>();
+        services.TryAddScoped<ISemesterService, SemesterLookup>();
         services.TryAddScoped<AcademicYearService>();
         services.TryAddScoped<IInstitutionTimeZone, InstitutionTimeZone>();
         services.TryAddScoped<SemesterUpdate>();
@@ -26,6 +27,7 @@ public static class CalendarModule
         services.TryAddScoped<CalendarExceptions>();
         services.TryAddScoped<PlanningPhases>();
         services.TryAddScoped<TimeGrids>();
+        services.TryAddScoped<SemesterCalendarReader>();
         services.TryAddScoped<ISemesterCalendar, SemesterCalendar>();
         return services;
     }

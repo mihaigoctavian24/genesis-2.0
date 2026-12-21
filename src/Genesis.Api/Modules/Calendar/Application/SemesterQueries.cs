@@ -66,6 +66,14 @@ internal sealed class SemesterQueries(IUnitOfWork unitOfWork, ICallerContext cal
     {
         var context = await caller.GetRlsContextAsync(ct);
         await using var scope = await unitOfWork.BeginAsync(context, ct);
+        return await GetAsync(scope, id, ct);
+    }
+
+    /// <summary>One semester read in the caller's transaction, or 404 when it does not exist or is invisible to the caller.</summary>
+    public async Task<CalendarResult<SemesterView>> GetAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
         await using var db = scope.CreateDbContext<CalendarDbContext>();
 
         var loaded = await access.LoadVisibleSemesterAsync(db, id, forWrite: false, ct);
@@ -101,9 +109,9 @@ internal sealed class SemesterQueries(IUnitOfWork unitOfWork, ICallerContext cal
     }
 
     /// <summary>The summary other modules use, or null when the semester does not exist or is invisible to the caller.</summary>
-    public async Task<SemesterSummary?> FindSummaryAsync(Guid id, CancellationToken ct)
+    public async Task<SemesterSummary?> FindSummaryAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
     {
-        var result = await GetAsync(id, ct);
+        var result = await GetAsync(scope, id, ct);
         if (!result.IsSuccess)
         {
             return result.Failure.Status == StatusCodes.Status404NotFound ? null : throw new InvalidOperationException("The semester lookup failed.");

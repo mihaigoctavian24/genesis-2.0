@@ -52,7 +52,7 @@ internal sealed class CalendarServiceHarness : IAsyncDisposable
         var caller = new FixedCaller(actor, "general_secretariat");
         Years = new AcademicYearService(UnitOfWork, caller, new CalendarAccess(caller));
         Queries = ForCaller(actor, "general_secretariat");
-        Semesters = new SemesterService(UnitOfWork, new FixedCaller(actor, "general_secretariat"), Queries);
+        Semesters = new SemesterService(UnitOfWork, new FixedCaller(actor, "general_secretariat"));
     }
 
     public TestDatabase Database { get; }
