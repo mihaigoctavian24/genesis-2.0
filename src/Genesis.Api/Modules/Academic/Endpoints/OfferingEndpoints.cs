@@ -205,6 +205,50 @@ internal static class OfferingEndpoints
                 StatusCodes.Status422UnprocessableEntity,
                 StatusCodes.Status428PreconditionRequired);
 
+        v1.MapGet(
+                "/offerings/{id:guid}/audience",
+                async (Guid id, HttpRequest request, HttpResponse response, [FromServices] Audience audience, CancellationToken ct) =>
+                    (await audience.GetAsync(id, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Audience)))
+            .WithName("getOfferingAudience")
+            .WithTags(AcademicEndpoints.Tag)
+            .WithSummary("Lists the student groups an offering is taught to, with the state of the agreement of other faculties and the capacity warnings of their sections; answers 304 to a matching If-None-Match.")
+            .RequireAuthorization(Policies.OfferingsRead)
+            .Produces<AudienceDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound);
+
+        v1.MapPut(
+                "/offerings/{id:guid}/audience",
+                async (
+                    Guid id,
+                    [FromBody] AudienceInput[] body,
+                    HttpRequest request,
+                    HttpResponse response,
+                    [FromServices] Audience audience,
+                    CancellationToken ct) =>
+                    (await audience.ReplaceAsync(id, body, request, ct)).ToHttpResult(
+                        view =>
+                        {
+                            ConcurrencyHeaders.SetETag(response, view.ETag);
+                            return TypedResults.Ok(view.Audience);
+                        },
+                        response))
+            .WithName("replaceOfferingAudience")
+            .WithTags(AcademicEndpoints.Tag)
+            .WithSummary("Replaces the audience of an offering of a faculty the caller manages: a group of the same faculty is accepted at once, a group of another faculty is proposed to that faculty, and a rejected group named again is proposed again. Needs the audience's If-Match tag.")
+            .RequireAuthorization(Policies.AcademicStructureWrite)
+            .WithMetadata(new RequestSizeLimitAttribute(AcademicEndpoints.MaxBodyBytes))
+            .Produces<AudienceDto[]>(StatusCodes.Status200OK)
+            .ProducesProblems(
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status409Conflict,
+                StatusCodes.Status412PreconditionFailed,
+                StatusCodes.Status422UnprocessableEntity,
+                StatusCodes.Status428PreconditionRequired);
+
         return v1;
     }
 }

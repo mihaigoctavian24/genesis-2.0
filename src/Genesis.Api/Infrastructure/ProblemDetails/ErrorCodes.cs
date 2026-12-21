@@ -190,6 +190,12 @@ public static class ErrorCodes
     /// </summary>
     public const string AcademicSectionCapacityExceeded = "academic.section.capacity_exceeded";
 
+    /// <summary>A decision or a comment on a coupling that is no longer <c>proposed</c>; used with 409.</summary>
+    public const string AcademicCouplingNotProposed = "academic.coupling.not_proposed";
+
+    /// <summary>The refusal of a coupling has no reason; used with 422.</summary>
+    public const string AcademicCouplingReasonRequired = "academic.coupling.reason_required";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

@@ -28,6 +28,10 @@ public static class AcademicModule
         services.TryAddScoped<Components>();
         services.TryAddScoped<CapacityWarnings>();
         services.TryAddScoped<Sections>();
+        services.TryAddScoped<CouplingService>();
+        services.TryAddScoped<ICouplingService>(provider => provider.GetRequiredService<CouplingService>());
+        services.TryAddScoped<Audience>();
+        services.TryAddScoped<Couplings>();
         services.TryAddScoped<Faculties>();
         services.TryAddScoped<Departments>();
         services.TryAddScoped<Programs>();

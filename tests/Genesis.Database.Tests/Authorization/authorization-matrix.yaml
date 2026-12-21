@@ -616,6 +616,50 @@ endpoints:
     writes: [component_section, section_group, section_teacher, meeting_series, audit_event]
     outcomes: *facultyOwn
 
+  - id: getOfferingAudience
+    request: { route: "GET /api/v1/offerings/{rel.offering}/audience" }
+    outcomes: *offeringsRead
+
+  - id: replaceOfferingAudience
+    request:
+      route: "PUT /api/v1/offerings/{rel.offering}/audience"
+      body: "{body.audience}"
+      headers: { If-Match: "*" }
+    writes: [offering_audience, audit_event]
+    outcomes: *facultyOwn
+
+  # The caller is the receiving faculty in the own relation (the offering is another faculty's, the group the caller's) and the
+  # initiating faculty in the other_faculty relation, which is refused like a third faculty.
+  - id: acceptCoupling
+    request: { route: "POST /api/v1/offerings/{rel.couplingOffering}/audience/{rel.couplingGroup}/accept" }
+    writes: [offering_audience, idempotency_request, audit_event]
+    outcomes: *facultyOwn
+
+  - id: rejectCoupling
+    request:
+      route: "POST /api/v1/offerings/{rel.couplingOffering}/audience/{rel.couplingGroup}/reject"
+      body: '{"reason":"No room for these students."}'
+    writes: [offering_audience, idempotency_request, audit_event]
+    outcomes: *facultyOwn
+
+  - id: commentCoupling
+    request:
+      route: "POST /api/v1/offerings/{rel.couplingOffering}/audience/{rel.couplingGroup}/comment"
+      body: '{"comment":"Could the lecture move to the afternoon?"}'
+    writes: [offering_audience, audit_event]
+    outcomes: *facultyOwn
+
+  - id: listCouplings
+    request: { route: "GET /api/v1/couplings" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   - id: generateOfferings
     request:
       route: "POST /api/v1/offerings/generate"

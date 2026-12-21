@@ -812,6 +812,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/offerings/{id}/audience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the student groups an offering is taught to, with the state of the agreement of other faculties and the capacity warnings of their sections; answers 304 to a matching If-None-Match. */
+        get: operations["getOfferingAudience"];
+        /** Replaces the audience of an offering of a faculty the caller manages: a group of the same faculty is accepted at once, a group of another faculty is proposed to that faculty, and a rejected group named again is proposed again. Needs the audience's If-Match tag. */
+        put: operations["replaceOfferingAudience"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offerings/{id}/audience/{groupId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The secretariat of the faculty of the group accepts a group the offering's faculty proposed; only a proposed group can be accepted, and a retry with the same Idempotency-Key gets the same response. */
+        post: operations["acceptCoupling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offerings/{id}/audience/{groupId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The secretariat of the faculty of the group rejects a proposed group with a reason the offering's faculty reads; a retry with the same Idempotency-Key gets the same response. */
+        post: operations["rejectCoupling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/offerings/{id}/audience/{groupId}/comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The secretariat of the faculty of the group asks for a change in a proposed group without deciding; the group stays proposed. */
+        post: operations["commentCoupling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/couplings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the groups of another faculty that the caller's faculties proposed (outgoing) or were proposed (incoming), with the state of each agreement, filtered by semester and status; the general secretariat sees all. Answers 304 to a matching If-None-Match. */
+        get: operations["listCouplings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -874,6 +960,59 @@ export interface components {
              * @description Last day of the year.
              */
             endDate: string;
+        };
+        /** @description A student group an offering is taught to, with the state of the agreement when the group belongs to another faculty. */
+        AudienceDto: {
+            /**
+             * Format: uuid
+             * @description The student group.
+             */
+            groupId: string;
+            /** @description The group's code. */
+            groupCode: string;
+            /**
+             * Format: uuid
+             * @description The programme of the group.
+             */
+            programId: string;
+            /**
+             * Format: uuid
+             * @description The faculty of the group's programme: the faculty that decides a coupling.
+             */
+            facultyId: string;
+            /** @description True for the groups of the programme that owns the course; they cannot be removed from the audience. */
+            isPrimary: boolean;
+            /** @description `none` (a group of the owning programme), `intra_faculty` (another programme of the initiating faculty) or `cross_faculty` (a group of another faculty). */
+            jointType: string;
+            /** @description `accepted`, or for a cross-faculty group `proposed` until the receiving faculty decides, then `accepted` or `rejected`. */
+            status: string;
+            /**
+             * Format: uuid
+             * @description The user who proposed a cross-faculty group.
+             */
+            requestedBy: null | string;
+            /**
+             * Format: uuid
+             * @description The user of the receiving faculty who accepted it.
+             */
+            acceptedBy: null | string;
+            /**
+             * Format: date-time
+             * @description When the receiving faculty decided.
+             */
+            decidedAt: null | string;
+            /** @description The reason of a rejection, or the comment of the receiving faculty on a proposal. */
+            comment: null | string;
+            /** @description What a secretariat should check about the group, such as a section it takes part in that no room can hold; empty when there is none. */
+            warnings: components["schemas"]["WarningDto"][];
+        };
+        /** @description A student group in the audience a replacement request describes. */
+        AudienceInput: {
+            /**
+             * Format: uuid
+             * @description An existing student group of the semester's academic year.
+             */
+            groupId: string;
         };
         /** @description Body of `POST /buildings`. */
         BuildingCreate: {
@@ -1048,6 +1187,69 @@ export interface components {
              * @description For a mask warning, the number of sessions of the component.
              */
             sessions: null | number;
+        };
+        /** @description Body of `POST /offerings/{id}/audience/{groupId}/comment`. */
+        CouplingComment: {
+            /** @description What the receiving faculty asks to change, 1 to 1000 characters; the proposal stays undecided. */
+            comment: string;
+        };
+        /** @description Body of `POST /offerings/{id}/audience/{groupId}/reject`. */
+        CouplingDecision: {
+            /** @description Why the receiving faculty refuses, 1 to 1000 characters; the initiating faculty reads it. */
+            reason: string;
+        };
+        /** @description A student group of another faculty that an offering is taught to, and where the agreement of that faculty stands. */
+        CouplingDto: {
+            /**
+             * Format: uuid
+             * @description The offering.
+             */
+            offeringId: string;
+            /**
+             * Format: uuid
+             * @description The semester of the offering.
+             */
+            semesterId: string;
+            /** @description The code of the offered course. */
+            courseCode: string;
+            /** @description The name of the offered course. */
+            courseName: string;
+            /**
+             * Format: uuid
+             * @description The faculty that offers the course and proposed the coupling.
+             */
+            initiatingFacultyId: string;
+            /**
+             * Format: uuid
+             * @description The proposed student group.
+             */
+            groupId: string;
+            /** @description The group's code. */
+            groupCode: string;
+            /**
+             * Format: uuid
+             * @description The faculty of the group's programme, which decides.
+             */
+            receivingFacultyId: string;
+            /** @description `proposed`, `accepted` or `rejected`. */
+            status: string;
+            /**
+             * Format: uuid
+             * @description The user who proposed it.
+             */
+            requestedBy: null | string;
+            /**
+             * Format: uuid
+             * @description The user of the receiving faculty who accepted it.
+             */
+            acceptedBy: null | string;
+            /**
+             * Format: date-time
+             * @description When the receiving faculty decided.
+             */
+            decidedAt: null | string;
+            /** @description The reason of a rejection, or the comment of the receiving faculty on a proposal. */
+            comment: null | string;
         };
         /** @description Body of `POST /courses`. */
         CourseCreate: {
@@ -7483,6 +7685,458 @@ export interface operations {
             };
             /** @description Precondition Required */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getOfferingAudience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    replaceOfferingAudience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AudienceInput"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    acceptCoupling: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    rejectCoupling: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouplingDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    commentCoupling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CouplingComment"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AudienceDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listCouplings: {
+        parameters: {
+            query?: {
+                semester?: string;
+                status?: string;
+                direction?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouplingDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

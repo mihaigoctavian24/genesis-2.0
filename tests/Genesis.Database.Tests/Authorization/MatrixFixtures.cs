@@ -201,9 +201,12 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.newGroup" => await NewGroupAsync(Guid.Parse(await ValueAsync("rel.program", context))),
             "rel.course" => await NewCourseAsync(Guid.Parse(await ValueAsync("rel.program", context))),
             "rel.offering" => await NewOfferingAsync(RelatedFaculty(context)),
+            "rel.couplingOffering" => await NewCouplingAsync(context),
+            "rel.couplingGroup" => await CouplingGroupAsync(context),
             "rel.component" => await NewComponentAsync(Guid.Parse(await ValueAsync("rel.offering", context))),
             "body.componentUpdate" => """{"roomTypes":["seminar","lecture_room"]}""",
             "body.sections" => "[]",
+            "body.audience" => $$"""[{"groupId":"{{Scenario.YearGroup}}"}]""",
             "body.offering" => await OfferingBodyAsync(RelatedFaculty(context)),
             "body.offeringPatch" => """{"status":"ready"}""",
             "body.offeringGenerate" => $$"""{"semesterId":"{{Scenario.OpenSemester}}","programIds":["{{await ValueAsync("rel.program", context)}}"],"studyYears":[1]}""",
@@ -320,6 +323,28 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             faculty,
             Scenario.DeliveryM1);
         return id.ToString();
+    }
+
+    // An offering of the other faculty than the group's, with the group proposed: the caller (faculty A) receives it in the own relation and proposed it in the other_faculty relation.
+    private async Task<string> NewCouplingAsync(CaseContext context)
+    {
+        var receiving = RelatedFaculty(context);
+        var initiating = receiving == Scenario.F1 ? Scenario.F2 : Scenario.F1;
+        var offering = await NewOfferingAsync(initiating);
+        var group = await NewGroupAsync(Guid.Parse(await NewProgramAsync(receiving)));
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.offering_audience (offering_id, student_group_id, joint_type, status) VALUES ($1, $2, 'cross_faculty', 'proposed')",
+            Guid.Parse(offering),
+            Guid.Parse(group));
+        context.Values["rel.couplingGroup"] = group;
+        return offering;
+    }
+
+    private async Task<string> CouplingGroupAsync(CaseContext context)
+    {
+        await ValueAsync("rel.couplingOffering", context);
+        return context.Values["rel.couplingGroup"];
     }
 
     private async Task<string> NewComponentAsync(Guid offering)

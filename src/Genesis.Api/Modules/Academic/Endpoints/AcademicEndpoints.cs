@@ -19,6 +19,7 @@ public static class AcademicEndpoints
         v1.MapGroupEndpoints();
         v1.MapCourseEndpoints();
         v1.MapOfferingEndpoints();
+        v1.MapCouplingEndpoints();
         return v1;
     }
 

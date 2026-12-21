@@ -6559,6 +6559,660 @@
         ]
       }
     },
+    "/api/v1/offerings/{id}/audience": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the student groups an offering is taught to, with the state of the agreement of other faculties and the capacity warnings of their sections; answers 304 to a matching If-None-Match.",
+        "operationId": "getOfferingAudience",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AudienceDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Replaces the audience of an offering of a faculty the caller manages: a group of the same faculty is accepted at once, a group of another faculty is proposed to that faculty, and a rejected group named again is proposed again. Needs the audience's If-Match tag.",
+        "operationId": "replaceOfferingAudience",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AudienceInput"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AudienceDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/offerings/{id}/audience/{groupId}/accept": {
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "The secretariat of the faculty of the group accepts a group the offering's faculty proposed; only a proposed group can be accepted, and a retry with the same Idempotency-Key gets the same response.",
+        "operationId": "acceptCoupling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/offerings/{id}/audience/{groupId}/reject": {
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "The secretariat of the faculty of the group rejects a proposed group with a reason the offering's faculty reads; a retry with the same Idempotency-Key gets the same response.",
+        "operationId": "rejectCoupling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouplingDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/offerings/{id}/audience/{groupId}/comment": {
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "The secretariat of the faculty of the group asks for a change in a proposed group without deciding; the group stays proposed.",
+        "operationId": "commentCoupling",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CouplingComment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AudienceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/couplings": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the groups of another faculty that the caller's faculties proposed (outgoing) or were proposed (incoming), with the state of each agreement, filtered by semester and status; the general secretariat sees all. Answers 304 to a matching If-None-Match.",
+        "operationId": "listCouplings",
+        "parameters": [
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "direction",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouplingDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -6833,6 +7487,110 @@
           }
         },
         "description": "An academic year (P09 §3.1)."
+      },
+      "AudienceDto": {
+        "required": [
+          "groupId",
+          "groupCode",
+          "programId",
+          "facultyId",
+          "isPrimary",
+          "jointType",
+          "status",
+          "requestedBy",
+          "acceptedBy",
+          "decidedAt",
+          "comment",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "description": "The student group.",
+            "format": "uuid"
+          },
+          "groupCode": {
+            "type": "string",
+            "description": "The group's code."
+          },
+          "programId": {
+            "type": "string",
+            "description": "The programme of the group.",
+            "format": "uuid"
+          },
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty of the group's programme: the faculty that decides a coupling.",
+            "format": "uuid"
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "True for the groups of the programme that owns the course; they cannot be removed from the audience."
+          },
+          "jointType": {
+            "type": "string",
+            "description": "`none` (a group of the owning programme), `intra_faculty` (another programme of the initiating faculty) or `cross_faculty` (a group of another faculty)."
+          },
+          "status": {
+            "type": "string",
+            "description": "`accepted`, or for a cross-faculty group `proposed` until the receiving faculty decides, then `accepted` or `rejected`."
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user who proposed a cross-faculty group.",
+            "format": "uuid"
+          },
+          "acceptedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user of the receiving faculty who accepted it.",
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the receiving faculty decided.",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reason of a rejection, or the comment of the receiving faculty on a proposal."
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningDto"
+            },
+            "description": "What a secretariat should check about the group, such as a section it takes part in that no room can hold; empty when there is none."
+          }
+        },
+        "description": "A student group an offering is taught to, with the state of the agreement when the group belongs to another faculty."
+      },
+      "AudienceInput": {
+        "required": [
+          "groupId"
+        ],
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "description": "An existing student group of the semester's academic year.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "A student group in the audience a replacement request describes."
       },
       "BuildingCreate": {
         "required": [
@@ -7227,6 +7985,127 @@
           }
         },
         "description": "Something a secretariat should look at in an accepted component change."
+      },
+      "CouplingComment": {
+        "required": [
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "description": "What the receiving faculty asks to change, 1 to 1000 characters; the proposal stays undecided."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /offerings/{id}/audience/{groupId}/comment`."
+      },
+      "CouplingDecision": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the receiving faculty refuses, 1 to 1000 characters; the initiating faculty reads it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /offerings/{id}/audience/{groupId}/reject`."
+      },
+      "CouplingDto": {
+        "required": [
+          "offeringId",
+          "semesterId",
+          "courseCode",
+          "courseName",
+          "initiatingFacultyId",
+          "groupId",
+          "groupCode",
+          "receivingFacultyId",
+          "status",
+          "requestedBy",
+          "acceptedBy",
+          "decidedAt",
+          "comment"
+        ],
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string",
+            "description": "The offering.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester of the offering.",
+            "format": "uuid"
+          },
+          "courseCode": {
+            "type": "string",
+            "description": "The code of the offered course."
+          },
+          "courseName": {
+            "type": "string",
+            "description": "The name of the offered course."
+          },
+          "initiatingFacultyId": {
+            "type": "string",
+            "description": "The faculty that offers the course and proposed the coupling.",
+            "format": "uuid"
+          },
+          "groupId": {
+            "type": "string",
+            "description": "The proposed student group.",
+            "format": "uuid"
+          },
+          "groupCode": {
+            "type": "string",
+            "description": "The group's code."
+          },
+          "receivingFacultyId": {
+            "type": "string",
+            "description": "The faculty of the group's programme, which decides.",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "`proposed`, `accepted` or `rejected`."
+          },
+          "requestedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user who proposed it.",
+            "format": "uuid"
+          },
+          "acceptedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user of the receiving faculty who accepted it.",
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the receiving faculty decided.",
+            "format": "date-time"
+          },
+          "comment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The reason of a rejection, or the comment of the receiving faculty on a proposal."
+          }
+        },
+        "description": "A student group of another faculty that an offering is taught to, and where the agreement of that faculty stands."
       },
       "CourseCreate": {
         "required": [
