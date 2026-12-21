@@ -58,8 +58,9 @@ internal static partial class AuthHookEndpoints
 
         // The provider turns any non-200 answer into a generic 500 and drops the message, so every decision, a refusal
         // included, is a 200 with a JSON body.
-        // Resolved only now: a host without a database has no institution, and the earlier refusals must not need one.
-        var domains = await services.GetRequiredService<InstitutionDomains>().AllowedAsync(ct);
+        // Resolved only now: a host without a database has no institution (and no InstitutionDomains), and the earlier
+        // refusals must not need one. Without it every sign-up is refused, still with a 200 JSON refusal.
+        var domains = services.GetService<InstitutionDomains>() is { } institution ? await institution.AllowedAsync(ct) : [];
         var domain = EmailDomainOf(body);
         if (domain is not null && domains.Contains(domain, StringComparer.Ordinal))
         {
