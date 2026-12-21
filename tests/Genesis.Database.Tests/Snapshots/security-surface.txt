@@ -61,6 +61,9 @@ function-acl|genesis.tg_commitment_semester_immutable()|genesis_worker|EXECUTE
 function-acl|genesis.tg_commitment_semester_lock()|genesis_api|EXECUTE
 function-acl|genesis.tg_commitment_semester_lock()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_commitment_semester_lock()|genesis_worker|EXECUTE
+function-acl|genesis.tg_commitment_source_consistent()|genesis_api|EXECUTE
+function-acl|genesis.tg_commitment_source_consistent()|genesis_migrator|EXECUTE
+function-acl|genesis.tg_commitment_source_consistent()|genesis_worker|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_api|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_worker|EXECUTE
@@ -91,6 +94,7 @@ function|genesis.tg_commitment_no_truncate()|owner=genesis_migrator|secdef=false
 function|genesis.tg_commitment_override_coverage()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_commitment_semester_immutable()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_commitment_semester_lock()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.tg_commitment_source_consistent()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_override_revoke_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_placement_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_semester_writable()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
@@ -980,6 +984,7 @@ trigger|genesis.commitment|commitment_no_truncate|enabled=O|deferrable=false|ini
 trigger|genesis.commitment|commitment_override_coverage|enabled=O|deferrable=true|initially_deferred=true
 trigger|genesis.commitment|commitment_semester_immutable|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.commitment|commitment_semester_writable|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.commitment|commitment_source_consistent|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.commitment|commitment_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.component_section|component_section_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.conflict_item|conflict_item_updated_at|enabled=O|deferrable=false|initially_deferred=false

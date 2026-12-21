@@ -2,7 +2,8 @@ namespace Genesis.Database.Tests.Infrastructure;
 
 /// <summary>
 /// The data set of the database design's validation chapter: two faculties, one open and one archived semester,
-/// two series in delivery period M1, a leaf group, two runs on different timetables. All names are fictitious.
+/// two series in delivery period M1, a leaf group, two runs on different timetables, and two bookings requested by
+/// faculty F1 (so their commitments may carry F1 or no faculty). All names are fictitious.
 /// </summary>
 public sealed class Scenario
 {
@@ -271,10 +272,10 @@ public static class ScenarioBuilder
             "($1, $3, $5, '{}', 1, $7), ($2, $4, $6, '{}', 2, $7)",
             run1, run2, timetable1, timetable2, f1, f2, user1);
         await s.ExecAsync(
-            "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by) VALUES " +
-            "($1, $3, $4, 'event', 'Seed event', 'single', '2027-03-20T10:00:00Z', '2027-03-20T12:00:00Z', 'confirmed', $5), " +
-            "($2, $3, $4, 'exam', 'Seed exam', 'single', '2027-03-21T10:00:00Z', '2027-03-21T12:00:00Z', 'confirmed', $5)",
-            eventBooking, examBooking, open, room1, user1);
+            "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by, requesting_faculty_id) VALUES " +
+            "($1, $3, $4, 'event', 'Seed event', 'single', '2027-03-20T10:00:00Z', '2027-03-20T12:00:00Z', 'confirmed', $5, $6), " +
+            "($2, $3, $4, 'exam', 'Seed exam', 'single', '2027-03-21T10:00:00Z', '2027-03-21T12:00:00Z', 'confirmed', $5, $6)",
+            eventBooking, examBooking, open, room1, user1, f1);
         await s.CommitAsync();
 
         return new Scenario

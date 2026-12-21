@@ -216,7 +216,8 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
 
         (await s.ExecAsync(batch, Args(Sc.F1, T(10, 10, 0)))).Should().Be(3);
         await s.ExpectErrorAsync("23P01", "commitment_no_overlap", batch, Args(Sc.F1, T(10, 10, 30)));
-        await s.ExpectErrorAsync("42501", null, batch, Args(Sc.F2, T(10, 14, 0)));
+        // A row labelled with a faculty other than its occurrence's is refused before row-level security sees it.
+        await s.ExpectErrorAsync("23514", "commitment_faculty_consistent", batch, Args(Sc.F2, T(10, 14, 0)));
     }
 
     // ---- placements --------------------------------------------------------------------------------------------

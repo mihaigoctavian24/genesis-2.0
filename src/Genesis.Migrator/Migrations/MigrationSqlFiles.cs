@@ -51,6 +51,7 @@ public static class MigrationSqlFiles
     public static IReadOnlyList<string> ReviewHardening { get; } =
     [
         "0010_semester_lock_two_key.sql",
+        "0020_commitment_source_consistency.sql",
     ];
 
     /// <summary>The closed list for each resource prefix.</summary>
