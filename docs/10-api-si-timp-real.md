@@ -417,10 +417,10 @@ Insulele motorului scriu instantanee într-un canal mărginit în memorie, cu el
 Există un singur hub autentificat, `/hubs/genesis`, tipizat, cu protocolul JSON. Transportul este **exclusiv WebSocket** (clientul se conectează fără negociere), ceea ce permite mai multe instanțe API fără sesiuni lipicioase (*sticky sessions*) la distribuitorul de încărcare.
 
 - **Autentificarea**: același JWT ca la REST, transmis ca `access_token` în adresa de conectare, acceptat doar pe calea hubului; valoarea nu ajunge în jurnalele API-ului sau ale proxy-ului și nici în urmele de telemetrie.
-- **Revocarea accesului**: la schimbarea rolurilor, la suspendarea sau dezactivarea contului, conexiunile utilizatorului se închid pe toate instanțele API (mesaj Redis); clientul se reconectează cu același token, iar reconectarea e refuzată (`403 identity.not_provisioned`) doar dacă contul nu mai e activ. Fără Redis, revocarea ajunge doar la instanța care a făcut schimbarea. A șasea conexiune a unui utilizator este închisă.
+- **Revocarea accesului**: la schimbarea rolurilor, la suspendarea sau dezactivarea contului, conexiunile utilizatorului se închid pe toate instanțele API (mesaj Redis); clientul se reconectează cu același token, iar reconectarea e refuzată (`403 identity.not_provisioned`) doar dacă contul nu mai e activ. Fără Redis, revocarea ajunge doar la instanța care a făcut schimbarea. A șasea conexiune a unui utilizator pe aceeași instanță este închisă.
 - **Expirarea tokenului** închide conexiunea; clientul își reîmprospătează sesiunea și se reconectează (§5.6).
 - **Keep-alive**: serverul trimite un ping la 15 s; clientul consideră conexiunea pierdută după 30 s fără mesaje.
-- **Dimensiunea mesajelor**: cel mult 32 KB pe mesaj primit de server; cel mult 5 conexiuni pe utilizator. Evenimentele trimise sunt „subțiri” și rareori depășesc 1 KB, cu excepția progresului rulării (harta de căldură, aproximativ 4 KB).
+- **Dimensiunea mesajelor**: cel mult 32 KB pe mesaj primit de server; cel mult 5 conexiuni pe utilizator și pe instanță API (cu N instanțe, cel mult 5 × N; numărătoarea comună în Redis vine odată cu a doua instanță). Evenimentele trimise sunt „subțiri” și rareori depășesc 1 KB, cu excepția progresului rulării (harta de căldură, aproximativ 4 KB).
 
 ### 5.2 Metodele hubului
 

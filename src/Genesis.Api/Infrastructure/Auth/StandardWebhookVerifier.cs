@@ -10,6 +10,12 @@ namespace Genesis.Api.Infrastructure.Auth;
 /// Verifies Standard Webhooks signatures (HMAC-SHA256 over <c>{id}.{timestamp}.{body}</c>) as sent by the identity
 /// provider's HTTP hooks. A call is valid only with a matching signature and a timestamp within five minutes of now.
 /// </summary>
+/// <remarks>
+/// There is no replay protection on <c>webhook-id</c>: a captured signed call can be sent again within the five minutes.
+/// That is harmless for the only hook today, which decides on the e-mail domain alone and writes nothing, and the
+/// provider itself may retry a call with the same id. A future hook that writes state must make its effect idempotent
+/// per <c>webhook-id</c> (for example a short-lived Redis <c>SET NX</c> on the id) before it relies on this class.
+/// </remarks>
 public sealed class StandardWebhookVerifier(IOptions<AuthHookOptions> options, TimeProvider clock)
 {
     private const string VersionPrefix = "v1,";
