@@ -151,7 +151,7 @@ public sealed class Scenario
     }
 
     /// <summary>An override request whose subject names the series pair, the weeks and the leaf groups.</summary>
-    public async Task<Guid> NewGroupOverrideAsync(Session s, Guid seriesA, Guid seriesB, long weeksMask, Guid leafGroup, string status)
+    public async Task<Guid> NewGroupOverrideAsync(Session s, Guid seriesA, Guid seriesB, long weeksMask, Guid leafGroup, string status, Guid? thread = null, Guid? proposal = null)
     {
         var id = NewId();
         var subject = $$"""
@@ -159,9 +159,9 @@ public sealed class Scenario
             """;
         await s.ExecAsync(
             "INSERT INTO constraint_override (id, semester_id, override_type, subject, reason, status, requested_by, requesting_faculty_id, " +
-            "approved_by, decided_at) VALUES ($1, $2, 'group_overlap', $3::jsonb, 'force majeure for the test scenario', $4, $5, $6, " +
-            "CASE WHEN $4 = 'requested' THEN NULL ELSE $5 END, CASE WHEN $4 = 'requested' THEN NULL ELSE now() END)",
-            id, OpenSemester, subject, status, User1, F1);
+            "approved_by, decided_at, conflict_thread_id, proposal_id) VALUES ($1, $2, 'group_overlap', $3::jsonb, 'force majeure for the test scenario', $4, $5, $6, " +
+            "CASE WHEN $4 = 'requested' THEN NULL ELSE $5 END, CASE WHEN $4 = 'requested' THEN NULL ELSE now() END, $7, $8)",
+            id, OpenSemester, subject, status, User1, F1, thread, proposal);
         return id;
     }
 }
