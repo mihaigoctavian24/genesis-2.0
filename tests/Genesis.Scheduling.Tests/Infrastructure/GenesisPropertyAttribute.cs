@@ -12,6 +12,6 @@ public sealed class GenesisPropertyAttribute : PropertyAttribute
     public GenesisPropertyAttribute()
     {
         MaxTest = Iterations.Resolve();
-        Arbitrary = [typeof(MaskArbitraries), typeof(ComponentArbitraries), typeof(CalendarArbitraries), typeof(TimeArbitraries)];
+        Arbitrary = [typeof(MaskArbitraries), typeof(ComponentArbitraries), typeof(CalendarArbitraries), typeof(TimeArbitraries), typeof(RuleArbitraries)];
     }
 }
