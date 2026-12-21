@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Serilog;
@@ -103,7 +104,7 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IStartupFilter, ProbeStartupFilter>();
             // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
-            services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
+            services.AddSerilog((_, logger) => logger.WithoutRequestQueryStrings().Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
         });
     }
 

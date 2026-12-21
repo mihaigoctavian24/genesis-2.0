@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Serilog;
@@ -75,7 +76,7 @@ public class GenesisApiFactory : WebApplicationFactory<Program>
                 .Configure(options => options.BackchannelHttpHandler = Jwks);
             services.AddOpenTelemetry().WithTracing(tracing => tracing.AddProcessor(new SimpleActivityExportProcessor(new ConcurrentActivityExporter(Activities))));
             // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
-            services.AddSerilog((_, logger) => logger.Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
+            services.AddSerilog((_, logger) => logger.WithoutRequestQueryStrings().Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
             if (IncludeTestEndpoints)
             {
                 services.AddSingleton<IStartupFilter, TestEndpointsStartupFilter>();

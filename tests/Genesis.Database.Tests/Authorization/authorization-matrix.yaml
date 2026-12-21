@@ -323,3 +323,15 @@ endpoints:
       headers: { If-Match: "*" }
     writes: [time_grid, audit_event]
     outcomes: *calendarWrite
+
+  # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
+  # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
+  - id: genesisHubNegotiate
+    request: { route: "POST /hubs/genesis/negotiate?negotiateVersion=1" }
+    writes: []
+    outcomes: *authenticated
+
+  - id: genesisHub
+    request: { route: "GET /hubs/genesis" }
+    success: 400
+    outcomes: *authenticated

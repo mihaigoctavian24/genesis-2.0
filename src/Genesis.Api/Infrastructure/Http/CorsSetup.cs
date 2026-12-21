@@ -34,7 +34,7 @@ public static class CorsSetup
             void Configure(CorsPolicyBuilder policy) => policy
                 .WithOrigins([.. origins.Select(o => o.TrimEnd('/'))])
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key")
+                .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key", "X-SignalR-User-Agent")
                 .WithExposedHeaders("ETag", "Retry-After", "Location", CorrelationIdMiddleware.HeaderName);
 
             options.AddPolicy(PolicyName, Configure);

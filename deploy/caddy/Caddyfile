@@ -18,7 +18,7 @@
 		-Server
 	}
 
-	@proxied path /health/* /api/*
+	@proxied path /health/* /api/* /hubs/*
 	handle @proxied {
 		reverse_proxy api:8080 {
 			# The trace id doubles as the correlation id, so callers do not get to choose it.
