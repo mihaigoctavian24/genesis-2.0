@@ -2,7 +2,7 @@ using Genesis.Migrator.Commands;
 
 namespace Genesis.Migrator;
 
-/// <summary>Entry point of the migrator: <c>bootstrap</c> and <c>migrate</c>. Exit codes: 0 success, 1 failure, 2 usage.</summary>
+/// <summary>Entry point of the migrator: <c>bootstrap</c>, <c>migrate</c> and <c>verify</c>. Exit codes: 0 success, 1 failure, 2 usage.</summary>
 public static class MigratorApp
 {
     private const string ConnectionVariable = "GENESIS_DB_CONNECTION";
@@ -11,6 +11,7 @@ public static class MigratorApp
         Usage: genesis-migrator <command> [--connection <connection string>]
           bootstrap   create roles, schemas and extensions (administrative role)
           migrate     apply pending migrations (genesis_migrator role)
+          verify      check the security invariants of the database (exit 1 on any violation)
         The connection string can also come from the GENESIS_DB_CONNECTION environment variable.
         """;
 
@@ -32,7 +33,7 @@ public static class MigratorApp
                 : Environment.GetEnvironmentVariable(key);
 
         var verb = args.Length > 0 ? args[0] : null;
-        if (verb is not ("bootstrap" or "migrate"))
+        if (verb is not ("bootstrap" or "migrate" or "verify"))
         {
             output.WriteLine(Usage);
             return 2;
@@ -61,9 +62,12 @@ public static class MigratorApp
 
         try
         {
-            return verb == "bootstrap"
-                ? await BootstrapCommand.RunAsync(connection, Env, output, ct)
-                : await MigrateCommand.RunAsync(connection, output, ct);
+            return verb switch
+            {
+                "bootstrap" => await BootstrapCommand.RunAsync(connection, Env, output, ct),
+                "migrate" => await MigrateCommand.RunAsync(connection, output, ct),
+                _ => await VerifyCommand.RunAsync(connection, output, ct),
+            };
         }
         catch (Exception ex) when (ex is Npgsql.NpgsqlException or InvalidOperationException or Microsoft.EntityFrameworkCore.DbUpdateException)
         {

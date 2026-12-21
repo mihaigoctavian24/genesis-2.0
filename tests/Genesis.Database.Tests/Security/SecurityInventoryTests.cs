@@ -1,0 +1,64 @@
+using System.Globalization;
+using Genesis.Database.Tests.Infrastructure;
+using Genesis.Migrator;
+using Npgsql;
+
+namespace Genesis.Database.Tests.Security;
+
+/// <summary>
+/// <c>genesis-migrator verify</c> (SRS-NFR-SEC-02, T-02): the security invariants hold on a fresh database and each
+/// weakening of the security surface makes the command exit 1 and name the invariant.
+/// </summary>
+public sealed class SecurityInventoryTests(PostgresFixture fixture)
+{
+    private static async Task<(int Exit, string Output)> VerifyAsync(TestDatabase database)
+    {
+        var log = new StringWriter(CultureInfo.InvariantCulture);
+        var exit = await MigratorApp.RunAsync(
+            ["verify", "--connection", database.ConnectionString(DatabaseRoles.Migrator)], environment: null, log, TestContext.Current.CancellationToken);
+        return (exit, log.ToString());
+    }
+
+    private static async Task ExecuteAsync(TestDatabase database, string role, string sql)
+    {
+        await using var connection = await database.OpenAsync(role);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Verify_passes_on_a_freshly_migrated_database()
+    {
+        await using var database = await fixture.CloneAsync(nameof(Verify_passes_on_a_freshly_migrated_database));
+        var (exit, output) = await VerifyAsync(database);
+        exit.Should().Be(0, because: output);
+        output.Should().Contain("verify passed");
+    }
+
+    [Theory]
+    [InlineData(DatabaseRoles.Migrator, "ALTER TABLE genesis.room DISABLE ROW LEVEL SECURITY", "row_level_security_enabled_and_not_forced", "room")]
+    [InlineData(DatabaseRoles.Migrator, "ALTER TABLE genesis.room FORCE ROW LEVEL SECURITY", "row_level_security_enabled_and_not_forced", "room")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT USAGE ON SCHEMA genesis TO anon", "api_roles_have_no_rights_on_application_schemas", "anon")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT SELECT ON genesis.room TO authenticated", "api_roles_have_no_rights_on_application_schemas", "authenticated")]
+    [InlineData(DatabaseRoles.Admin, "CREATE TABLE public.stray_table (id int)", "no_application_objects_in_public", "stray_table")]
+    [InlineData(DatabaseRoles.Migrator, "CREATE TABLE genesis.extra_table (id int)", "table_count_is_62", "63")]
+    [InlineData(DatabaseRoles.Migrator, "DROP POLICY api_all ON genesis.room", "api_all_policy_count_is_56", "55")]
+    public async Task A_weakened_security_surface_makes_verify_fail_and_name_the_invariant(string role, string mutation, string invariant, string evidence)
+    {
+        await using var database = await fixture.CloneAsync("verify_mutation");
+        await ExecuteAsync(database, role, mutation);
+        var (exit, output) = await VerifyAsync(database);
+        exit.Should().Be(1, because: output);
+        output.Should().Contain($"FAIL {invariant}").And.Contain(evidence);
+    }
+
+    [Fact]
+    public async Task An_object_of_another_owner_in_an_application_schema_makes_verify_fail()
+    {
+        await using var database = await fixture.CloneAsync(nameof(An_object_of_another_owner_in_an_application_schema_makes_verify_fail));
+        await ExecuteAsync(database, DatabaseRoles.Admin, "ALTER TABLE genesis.faculty OWNER TO genesis_admin");
+        var (exit, output) = await VerifyAsync(database);
+        exit.Should().Be(1, because: output);
+        output.Should().Contain("FAIL application_objects_owned_by_migrator").And.Contain("genesis.faculty");
+    }
+}
