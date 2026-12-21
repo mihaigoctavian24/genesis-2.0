@@ -157,23 +157,28 @@ public sealed class CompositeKeyAuditTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task A_composite_key_that_does_not_start_with_the_semester_id_is_still_not_audited()
+    public async Task A_composite_key_that_does_not_start_with_the_semester_id_is_refused_and_nothing_is_saved()
     {
-        var (clone, dataSource) = await StartAsync(nameof(A_composite_key_that_does_not_start_with_the_semester_id_is_still_not_audited));
+        var (clone, dataSource) = await StartAsync(nameof(A_composite_key_that_does_not_start_with_the_semester_id_is_refused_and_nothing_is_saved));
         await using var cloneScope = clone;
         await using var sourceScope = dataSource;
         var sc = clone.Data;
 
-        // A key whose first part is the week number, not the semester id, has no entity id to record.
+        // A key whose first part is the week number, not the semester id, has no entity id to record: the save fails
+        // closed instead of writing the row without its audit event.
         await using (var scope = await Uow(dataSource).BeginAsync(TestRlsContextProvider.Admin(sc.User1), ct: Ct))
         {
             await using var db = scope.CreateDbContext<ReversedKeyProbeContext>();
             await db.Weeks.AddAsync(new ReversedKeyWeek { SemesterId = sc.OpenSemester, WeekNo = 61, Monday = Monday.AddDays(7) }, Ct);
-            await db.SaveChangesAsync(Ct);
-            await scope.CommitAsync(Ct);
+            var save = async () => await db.SaveChangesAsync(Ct);
+            (await save.Should().ThrowAsync<NotSupportedException>()).Which.Message.Should().Contain(nameof(ReversedKeyWeek));
         }
 
         (await EventsAsync(clone, "teaching_week")).Should().BeEmpty();
+        await using var connection = await clone.Database.OpenAsync(DatabaseRoles.Migrator);
+        await using var count = new NpgsqlCommand("SELECT count(*) FROM genesis.teaching_week WHERE semester_id = $1 AND week_no = 61", connection);
+        count.Parameters.Add(new NpgsqlParameter { Value = sc.OpenSemester });
+        (await count.ExecuteScalarAsync(Ct)).Should().Be(0L);
     }
 }
 

@@ -159,9 +159,11 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 continue;
             }
 
+            // Fails closed: an audited entity whose key the trail cannot identify would otherwise be saved without its event.
             if (EntityKey(entry.Metadata) is not var (idProperty, rowKey))
             {
-                continue;
+                throw new NotSupportedException(
+                    $"[Audited] {entry.Metadata.ClrType.Name} has a key shape the audit trail cannot identify: a single Guid key or a composite key led by the Guid SemesterId is required.");
             }
 
             var entityId = (Guid)entry.Property(idProperty).CurrentValue!;
@@ -195,7 +197,7 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
     // The audit event's entity id and the key parts that stay in the diff. A single Guid key is the entity id. A composite
     // key whose first part is the Guid SemesterId (the rows owned by a semester, such as its weeks) uses the semester as
     // the entity id and keeps the remaining parts in the diff, since they identify the row inside the semester.
-    // Any other key shape is not audited.
+    // Any other key shape has no entity id: Collect refuses the save rather than drop the event.
     private static (string IdProperty, HashSet<string> RowKey)? EntityKey(IEntityType type)
     {
         var key = type.FindPrimaryKey()?.Properties;
