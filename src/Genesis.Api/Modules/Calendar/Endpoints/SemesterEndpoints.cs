@@ -50,14 +50,68 @@ internal static class SemesterEndpoints
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 
-        v1.MapGet("/semesters/{id:guid}/weeks", async (Guid id, [FromServices] SemesterQueries queries, CancellationToken ct) =>
-                (await queries.WeeksAsync(id, ct)).ToHttpResult(list => TypedResults.Ok(list)))
+        v1.MapPatch(
+                "/semesters/{id:guid}",
+                async (Guid id, [FromBody] SemesterPatch patch, HttpRequest request, HttpResponse response, [FromServices] SemesterUpdate update, CancellationToken ct) =>
+                    (await update.PatchAsync(id, patch, request, ct)).ToHttpResult(
+                        updated =>
+                        {
+                            ConcurrencyHeaders.SetETag(response, updated.ETag);
+                            return TypedResults.Ok(updated.Semester);
+                        },
+                        response))
+            .WithName("updateSemester")
+            .WithTags(CalendarEndpoints.Tag)
+            .WithSummary("Opens a semester for planning (setup to planning) or moves its first or last day; needs If-Match.")
+            .RequireAuthorization(Policies.CalendarWrite)
+            .WithMetadata(new RequestSizeLimitAttribute(CalendarEndpoints.MaxBodyBytes))
+            .Produces<SemesterDto>(StatusCodes.Status200OK)
+            .Produces<GenesisProblem>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status409Conflict, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status412PreconditionFailed, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status428PreconditionRequired, "application/problem+json");
+
+        v1.MapGet("/semesters/{id:guid}/weeks", async (Guid id, HttpResponse response, [FromServices] SemesterQueries queries, CancellationToken ct) =>
+                (await queries.WeeksAsync(id, ct)).ToHttpResult(view =>
+                {
+                    ConcurrencyHeaders.SetETag(response, view.ETag);
+                    return TypedResults.Ok(view.Weeks);
+                }))
             .WithName("listTeachingWeeks")
             .WithTags(CalendarEndpoints.Tag)
             .WithSummary("Lists the teaching weeks of a semester with their parity.")
             .Produces<TeachingWeekDto[]>(StatusCodes.Status200OK)
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
+
+        v1.MapPut(
+                "/semesters/{id:guid}/weeks",
+                async (Guid id, [FromBody] TeachingWeekUpdate[] body, HttpRequest request, HttpResponse response, [FromServices] TeachingWeeksUpdate update, CancellationToken ct) =>
+                    (await update.ReplaceAsync(id, body, request, ct)).ToHttpResult(
+                        view =>
+                        {
+                            ConcurrencyHeaders.SetETag(response, view.ETag);
+                            return TypedResults.Ok(view.Weeks);
+                        },
+                        response))
+            .WithName("replaceTeachingWeeks")
+            .WithTags(CalendarEndpoints.Tag)
+            .WithSummary("Replaces the Mondays of the teaching weeks (1 to 63); needs If-Match and is refused once a timetable is published.")
+            .RequireAuthorization(Policies.CalendarWrite)
+            .WithMetadata(new RequestSizeLimitAttribute(CalendarEndpoints.MaxBodyBytes))
+            .Produces<TeachingWeekDto[]>(StatusCodes.Status200OK)
+            .Produces<GenesisProblem>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status409Conflict, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status412PreconditionFailed, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status428PreconditionRequired, "application/problem+json");
 
         return v1;
     }

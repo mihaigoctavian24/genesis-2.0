@@ -7,7 +7,13 @@ namespace Genesis.Api.Modules.Calendar.Application;
 /// <param name="Code">Stable machine-readable code from <c>ErrorCodes</c>.</param>
 /// <param name="Detail">Human-readable explanation; never carries constraint or table names.</param>
 /// <param name="Errors">Field-level messages keyed by field path, for <c>validation.failed</c>.</param>
-internal sealed record CalendarFailure(int Status, string Code, string Detail, IReadOnlyDictionary<string, string[]>? Errors = null);
+/// <param name="CurrentETag">The current entity tag, sent with a refused precondition so the client can refetch.</param>
+internal sealed record CalendarFailure(
+    int Status,
+    string Code,
+    string Detail,
+    IReadOnlyDictionary<string, string[]>? Errors = null,
+    string? CurrentETag = null);
 
 /// <summary>The outcome of a Calendar operation: a value, or a <see cref="CalendarFailure"/> the endpoint turns into a problem response.</summary>
 /// <typeparam name="T">The value of a successful outcome.</typeparam>
@@ -50,5 +56,17 @@ internal readonly record struct CalendarResult<T>
         return _failure is null
             ? onSuccess(_value!)
             : ProblemResults.Problem(_failure.Status, _failure.Code, _failure.Detail, _failure.Errors);
+    }
+
+    /// <summary>Like <see cref="ToHttpResult(Func{T, IResult})"/>, and a refused precondition also carries the current <c>ETag</c> on <paramref name="response"/>.</summary>
+    public IResult ToHttpResult(Func<T, IResult> onSuccess, HttpResponse response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        if (_failure?.CurrentETag is { } tag)
+        {
+            ConcurrencyHeaders.SetETag(response, tag);
+        }
+
+        return ToHttpResult(onSuccess);
     }
 }

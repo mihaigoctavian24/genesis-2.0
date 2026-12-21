@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Calendar.Application;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -17,6 +18,10 @@ public static class CalendarModule
         services.TryAddScoped<SemesterService>();
         services.TryAddScoped<ISemesterService>(sp => sp.GetRequiredService<SemesterService>());
         services.TryAddScoped<AcademicYearService>();
+        services.TryAddScoped<IInstitutionTimeZone, InstitutionTimeZone>();
+        services.TryAddScoped<SemesterUpdate>();
+        services.TryAddScoped<TeachingWeeksUpdate>();
+        services.TryAddScoped<SemesterLifecycle>();
         return services;
     }
 }

@@ -8,7 +8,7 @@ namespace Genesis.Contracts.Calendar;
 /// <param name="Parity">Either <c>odd</c> or <c>even</c>.</param>
 public sealed record TeachingWeekDto(int WeekNo, DateOnly Monday, string Parity);
 
-/// <summary>Body of <c>PUT /semesters/{id}/weeks/{n}</c>: moves the Monday of a week.</summary>
+/// <summary>One item of the body of <c>PUT /semesters/{id}/weeks</c>: the Monday of the week at its position (week 1 first).</summary>
 /// <param name="Monday">New Monday of the week.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TeachingWeekUpdate(DateOnly Monday);

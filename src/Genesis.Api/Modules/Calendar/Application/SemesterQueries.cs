@@ -79,8 +79,8 @@ internal sealed class SemesterQueries(IUnitOfWork unitOfWork, ICallerContext cal
         return CalendarResult<SemesterView>.Success(new SemesterView(ToDto(semester, weekCount), semester.Version));
     }
 
-    /// <summary>The teaching weeks of a semester with their stored parity, or 404 when the semester is invisible.</summary>
-    public async Task<CalendarResult<IReadOnlyList<TeachingWeekDto>>> WeeksAsync(Guid id, CancellationToken ct)
+    /// <summary>The teaching weeks of a semester with their stored parity and collection entity tag, or 404 when the semester is invisible.</summary>
+    public async Task<CalendarResult<WeeksView>> WeeksAsync(Guid id, CancellationToken ct)
     {
         var context = await caller.GetRlsContextAsync(ct);
         await using var scope = await unitOfWork.BeginAsync(context, ct);
@@ -89,14 +89,15 @@ internal sealed class SemesterQueries(IUnitOfWork unitOfWork, ICallerContext cal
         var loaded = await access.LoadVisibleSemesterAsync(db, id, forWrite: false, ct);
         if (!loaded.IsSuccess)
         {
-            return loaded.FailureAs<IReadOnlyList<TeachingWeekDto>>();
+            return loaded.FailureAs<WeeksView>();
         }
 
         var weeks = await db.TeachingWeeks.AsNoTracking()
             .Where(w => w.SemesterId == id)
             .OrderBy(w => w.WeekNo)
             .ToListAsync(ct);
-        return CalendarResult<IReadOnlyList<TeachingWeekDto>>.Success([.. weeks.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))]);
+        return CalendarResult<WeeksView>.Success(
+            new WeeksView([.. weeks.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))], TeachingWeeksUpdate.CollectionTag(weeks)));
     }
 
     /// <summary>The summary other modules use, or null when the semester does not exist or is invisible to the caller.</summary>

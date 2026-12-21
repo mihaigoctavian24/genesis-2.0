@@ -27,6 +27,41 @@ internal static class CalendarApiCalls
         return (await response.Content.ReadFromJsonAsync<SemesterDto>(ct))!;
     }
 
+    /// <summary>The current entity tag of a semester.</summary>
+    public static async Task<string> SemesterETagAsync(HttpClient client, Guid semesterId, CancellationToken ct)
+    {
+        using var response = await client.GetAsync($"/api/v1/semesters/{semesterId}", ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return response.Headers.ETag!.Tag;
+    }
+
+    /// <summary>The current collection entity tag of the weeks of a semester.</summary>
+    public static async Task<string> WeeksETagAsync(HttpClient client, Guid semesterId, CancellationToken ct)
+    {
+        using var response = await client.GetAsync($"/api/v1/semesters/{semesterId}/weeks", ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return response.Headers.ETag!.Tag;
+    }
+
+    /// <summary><c>PATCH /semesters/{id}</c> with an optional <c>If-Match</c>.</summary>
+    public static Task<HttpResponseMessage> PatchSemesterAsync(HttpClient client, Guid semesterId, object body, string? ifMatch, CancellationToken ct) =>
+        SendAsync(client, HttpMethod.Patch, $"/api/v1/semesters/{semesterId}", body, ifMatch, ct);
+
+    /// <summary><c>PUT /semesters/{id}/weeks</c> with the Mondays in order and an optional <c>If-Match</c>.</summary>
+    public static Task<HttpResponseMessage> PutWeeksAsync(HttpClient client, Guid semesterId, IEnumerable<DateOnly> mondays, string? ifMatch, CancellationToken ct) =>
+        SendAsync(client, HttpMethod.Put, $"/api/v1/semesters/{semesterId}/weeks", mondays.Select(m => new TeachingWeekUpdate(m)).ToArray(), ifMatch, ct);
+
+    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string uri, object body, string? ifMatch, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, uri) { Content = JsonContent.Create(body, body.GetType()) };
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return await client.SendAsync(request, ct);
+    }
+
     /// <summary>Asserts an <c>application/problem+json</c> response with the status and code, and returns the problem.</summary>
     public static async Task<GenesisProblem> ExpectProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code, CancellationToken ct)
     {
