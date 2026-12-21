@@ -76,6 +76,9 @@ function-acl|genesis.tg_semester_writable()|genesis_worker|EXECUTE
 function-acl|genesis.tg_set_updated_at()|genesis_api|EXECUTE
 function-acl|genesis.tg_set_updated_at()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_set_updated_at()|genesis_worker|EXECUTE
+function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_api|EXECUTE
+function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_migrator|EXECUTE
+function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_worker|EXECUTE
 function|genesis.allocate_version_no(p_timetable uuid)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_allows_series(p_faculty uuid, p_series uuid)|owner=genesis_migrator|secdef=false|config=
@@ -99,6 +102,7 @@ function|genesis.tg_override_revoke_guard()|owner=genesis_migrator|secdef=true|c
 function|genesis.tg_placement_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_semester_writable()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_set_updated_at()|owner=genesis_migrator|secdef=false|config=
+function|genesis.tg_student_group_parent_uncommitted()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 policy|genesis.academic_year|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.action_token|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.app_user|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
@@ -1032,6 +1036,7 @@ trigger|genesis.section_teacher|section_teacher_updated_at|enabled=O|deferrable=
 trigger|genesis.semester|semester_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.session_occurrence|session_occurrence_semester_writable|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.session_occurrence|session_occurrence_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.student_group|student_group_parent_uncommitted|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.student_group|student_group_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.student_membership|student_membership_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.teacher_availability|teacher_availability_semester_writable|enabled=O|deferrable=false|initially_deferred=false

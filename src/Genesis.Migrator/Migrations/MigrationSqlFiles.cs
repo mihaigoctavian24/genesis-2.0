@@ -54,6 +54,7 @@ public static class MigrationSqlFiles
         "0020_commitment_source_consistency.sql",
         "0030_override_coverage_columns.sql",
         "0040_override_subject_frozen.sql",
+        "0050_student_group_leaf_guard.sql",
     ];
 
     /// <summary>The closed list for each resource prefix.</summary>
