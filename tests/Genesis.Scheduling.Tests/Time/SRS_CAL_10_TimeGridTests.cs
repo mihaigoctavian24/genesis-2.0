@@ -125,6 +125,15 @@ public sealed class SRS_CAL_10_TimeGridTests
             .Should().ContainSingle(error => error.Contains("is not before end", StringComparison.Ordinal));
 
     [Fact]
+    public void SRS_CAL_10_create_refuses_window_bounds_with_seconds()
+    {
+        Errors(10, Days(new DayWindow(new TimeOnly(8, 0, 30), T(12, 0)), 1))
+            .Should().ContainSingle().Which.Should().StartWith("dayWindow[1]:").And.Contain("whole minutes");
+        Errors(10, Days(new DayWindow(T(8, 0), new TimeOnly(8, 0, 30)), 2))
+            .Should().ContainSingle().Which.Should().StartWith("dayWindow[2]:").And.Contain("whole minutes");
+    }
+
+    [Fact]
     public void SRS_CAL_10_create_refuses_a_duplicate_start_time() =>
         Errors(10, Weekdays(), T(8, 30), T(10, 0), T(10, 0))
             .Should().ContainSingle().Which.Should().Be("startTimes[2]: 10:00 is a duplicate");

@@ -56,6 +56,10 @@ public sealed class TimeGrid
             {
                 errors.Add($"dayWindow[{day.ToString(CultureInfo.InvariantCulture)}]: day must be between 1 and 7 (ISO, Monday = 1)");
             }
+            else if (!IsWholeMinute(window.Start) || !IsWholeMinute(window.End))
+            {
+                errors.Add($"dayWindow[{day.ToString(CultureInfo.InvariantCulture)}]: bounds {window.Start.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture)}-{window.End.ToString("HH:mm:ss.FFFFFFF", CultureInfo.InvariantCulture)} must be whole minutes");
+            }
             else if (!window.IsValid)
             {
                 errors.Add($"dayWindow[{day.ToString(CultureInfo.InvariantCulture)}]: start {Format(window.Start)} is not before end {Format(window.End)}");
@@ -91,7 +95,7 @@ public sealed class TimeGrid
     /// </summary>
     public bool CanStart(int isoDay, TimeOnly start, int durationMinutes)
     {
-        if (durationMinutes is <= 0 or > MinuteInterval.MinutesPerDay || WindowOf(isoDay) is not { } window || start.Ticks % TimeSpan.TicksPerMinute != 0)
+        if (durationMinutes is <= 0 or > MinuteInterval.MinutesPerDay || WindowOf(isoDay) is not { } window || !IsWholeMinute(start))
         {
             return false;
         }
@@ -108,7 +112,7 @@ public sealed class TimeGrid
         {
             var start = startTimes[i];
             var label = $"startTimes[{i.ToString(CultureInfo.InvariantCulture)}]";
-            if (start.Ticks % TimeSpan.TicksPerMinute != 0)
+            if (!IsWholeMinute(start))
             {
                 errors.Add($"{label}: {start.ToString("HH:mm:ss", CultureInfo.InvariantCulture)} must be a whole minute");
                 continue;
@@ -131,6 +135,8 @@ public sealed class TimeGrid
             }
         }
     }
+
+    private static bool IsWholeMinute(TimeOnly time) => time.Ticks % TimeSpan.TicksPerMinute == 0;
 
     private static int Minutes(TimeOnly time) => (time.Hour * 60) + time.Minute;
 
