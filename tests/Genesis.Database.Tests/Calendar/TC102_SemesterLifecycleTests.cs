@@ -266,7 +266,9 @@ public sealed class TC102_SemesterLifecycleTests(PostgresFixture fixture) : IAsy
     private async Task<int> AdvanceAsync(DateTimeOffset at)
     {
         await using var scope = _data.Factory.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<SemesterLifecycle>().AdvanceDueSemesters(new FakeTimeProvider(at), Ct);
+        var run = await scope.ServiceProvider.GetRequiredService<SemesterLifecycle>().AdvanceDueSemesters(new FakeTimeProvider(at), Ct);
+        run.Busy.Should().BeEmpty(because: "no other transaction holds a semester lock here");
+        return run.Advanced;
     }
 
     private async Task OpenForPlanningAsync(SemesterDto semester)
