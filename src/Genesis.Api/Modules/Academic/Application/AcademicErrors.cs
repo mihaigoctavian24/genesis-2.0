@@ -55,6 +55,8 @@ internal static class AcademicErrors
             },
             CheckViolation when postgres.ConstraintName is "student_group_parent_uncommitted" =>
                 Conflict<T>(ErrorCodes.AcademicGroupHasCommitments, "The group has bookings and cannot get children; move its bookings to the new groups first."),
+            CheckViolation when postgres.ConstraintName is "placement_mask_in_period" =>
+                Conflict<T>(ErrorCodes.AcademicSeriesRegenerationConflict, "mask_outside_period: a placement of the series has weeks outside the delivery period."),
             CheckViolation when postgres.TableName is "faculty" or "department" or "program" or "student_group" or "course"
                 or "course_offering" or "offering_component" or "component_section" or "section_group" or "meeting_series" or "offering_audience" =>
                 Invalid<T>("The request violates a rule of the academic data."),

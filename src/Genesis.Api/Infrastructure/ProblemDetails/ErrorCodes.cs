@@ -165,6 +165,12 @@ public static class ErrorCodes
     /// </summary>
     public const string AcademicSeriesRegenerationConflict = "academic.series.regeneration_conflict";
 
+    /// <summary>
+    /// A warning, not an error: the weeks of a component's custom mask are not as many as its sessions. It is reported in the
+    /// <c>warnings</c> of a component update that is otherwise accepted.
+    /// </summary>
+    public const string AcademicComponentMaskSessionMismatch = "academic.component.mask_session_mismatch";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

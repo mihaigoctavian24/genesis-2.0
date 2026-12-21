@@ -23,6 +23,7 @@ internal sealed class SeriesDerivationService(ISemesterCalendar calendar) : ISer
         ArgumentNullException.ThrowIfNull(scope);
 
         await using var db = scope.CreateDbContext<AcademicDbContext>();
+        var removed = new List<string>();
         try
         {
             var component = await db.Components.AsNoTracking().FirstOrDefaultAsync(c => c.Id == componentId, ct);
@@ -57,65 +58,90 @@ internal sealed class SeriesDerivationService(ISemesterCalendar calendar) : ISer
             var sections = await db.Sections.Where(s => s.ComponentId == componentId).OrderBy(s => s.Label).ToListAsync(ct);
             var sectionIds = sections.Select(s => s.Id).ToList();
             var existing = await db.Series.Where(s => sectionIds.Contains(s.SectionId)).ToListAsync(ct);
+            var desired = derivation.Series.Select(s => Planned(s, period, component.SessionMinutes)).ToList();
 
             var changes = new List<SeriesChange>();
             foreach (var section in sections)
             {
-                Apply(db, section.Id, component.SessionMinutes, period, derivation.Series, existing.Where(s => s.SectionId == section.Id).ToDictionary(s => (int)s.Ordinal), changes);
+                var rows = existing.Where(s => s.SectionId == section.Id).ToDictionary(s => (int)s.Ordinal);
+                var plan = SeriesRegeneration.Plan([.. rows.Values.Select(Stored)], desired, new HashSet<int>());
+                removed.AddRange(plan.Removed.Select(ordinal => $"{section.Label}#{ordinal}"));
+                Apply(db, section.Id, plan, rows, changes);
             }
 
+            // A series something refers to cannot be deleted: the database refuses and the whole operation is refused with it.
             await db.SaveChangesAsync(ct);
             return AcademicResult.Success<IReadOnlyList<SeriesChange>>(changes);
         }
         catch (Exception exception) when (exception is not OperationCanceledException
             && AcademicErrors.Translate<IReadOnlyList<SeriesChange>>(exception) is { } failure)
         {
-            return failure;
+            return failure.IsSuccess || failure.Failure.Code != ErrorCodes.AcademicSeriesRegenerationConflict
+                ? failure
+                : AcademicResult.Failed<IReadOnlyList<SeriesChange>>(failure.Failure with
+                {
+                    Errors = new Dictionary<string, string[]> { ["series"] = [.. removed.Select(r => $"{r} is used by placements or scheduled sessions.")] },
+                });
         }
     }
 
     private static void Apply(
         AcademicDbContext db,
         Guid sectionId,
-        short sessionMinutes,
-        WeekMask period,
-        IReadOnlyList<DerivedSeries> derived,
-        Dictionary<int, MeetingSeries> byOrdinal,
+        RegenerationPlan plan,
+        Dictionary<int, MeetingSeries> rows,
         List<SeriesChange> changes)
     {
-        foreach (var series in derived)
+        foreach (var ordinal in plan.Kept)
         {
-            var (pattern, parity, mask) = Persisted(series, period);
-            if (!byOrdinal.TryGetValue(series.Ordinal, out var row))
-            {
-                db.Series.Add(new MeetingSeries(sectionId, (short)series.Ordinal, pattern, parity, mask, sessionMinutes));
-                changes.Add(new SeriesChange(sectionId, series.Ordinal, SeriesChangeKind.Added));
-                continue;
-            }
-
-            // A retired series of the same ordinal is taken back, so the ordinal stays one row.
-            var revived = row.RetiredAt is not null;
-            var differs = row.WeekPattern != pattern || row.Parity != parity || row.FixedWeekMask != mask || row.DurationMinutes != sessionMinutes;
-            if (!revived && !differs)
-            {
-                changes.Add(new SeriesChange(sectionId, series.Ordinal, SeriesChangeKind.Kept));
-                continue;
-            }
-
-            row.WeekPattern = pattern;
-            row.Parity = parity;
-            row.FixedWeekMask = mask;
-            row.DurationMinutes = sessionMinutes;
-            row.RetiredAt = null;
-            changes.Add(new SeriesChange(sectionId, series.Ordinal, revived ? SeriesChangeKind.Added : SeriesChangeKind.Updated));
+            changes.Add(new SeriesChange(sectionId, ordinal, SeriesChangeKind.Kept));
         }
 
-        var keep = derived.Select(s => s.Ordinal).ToHashSet();
-        foreach (var row in byOrdinal.Values.Where(r => r.RetiredAt is null && !keep.Contains(r.Ordinal)).OrderBy(r => r.Ordinal))
+        foreach (var update in plan.Updated)
         {
-            db.Series.Remove(row);
-            changes.Add(new SeriesChange(sectionId, row.Ordinal, SeriesChangeKind.Removed));
+            Set(rows[update.New.Ordinal], update.New);
+            changes.Add(new SeriesChange(sectionId, update.New.Ordinal, SeriesChangeKind.Updated));
         }
+
+        foreach (var addition in plan.Added)
+        {
+            var series = addition.Series;
+            if (addition.Revives)
+            {
+                var row = rows[series.Ordinal];
+                Set(row, series);
+                row.RetiredAt = null;
+            }
+            else
+            {
+                db.Series.Add(new MeetingSeries(sectionId, (short)series.Ordinal, series.Pattern, series.Parity, series.Mask, (short)series.DurationMinutes));
+            }
+
+            changes.Add(new SeriesChange(sectionId, series.Ordinal, SeriesChangeKind.Added));
+        }
+
+        foreach (var ordinal in plan.Removed)
+        {
+            db.Series.Remove(rows[ordinal]);
+            changes.Add(new SeriesChange(sectionId, ordinal, SeriesChangeKind.Removed));
+        }
+    }
+
+    private static void Set(MeetingSeries row, PlannedSeries series)
+    {
+        row.WeekPattern = series.Pattern;
+        row.Parity = series.Parity;
+        row.FixedWeekMask = series.Mask;
+        row.DurationMinutes = (short)series.DurationMinutes;
+    }
+
+    private static ExistingSeries Stored(MeetingSeries row) =>
+        new(row.Ordinal, row.WeekPattern, row.Parity, row.FixedWeekMask, row.DurationMinutes, row.RetiredAt is not null);
+
+    private static PlannedSeries Planned(DerivedSeries series, WeekMask period, short sessionMinutes)
+    {
+        var (pattern, parity, mask) = Persisted(series, period);
+        return new PlannedSeries(series.Ordinal, pattern, parity, mask, sessionMinutes);
     }
 
     // A weekly series follows the whole period and a biweekly one the parity of its weeks, so neither stores a mask; a custom
