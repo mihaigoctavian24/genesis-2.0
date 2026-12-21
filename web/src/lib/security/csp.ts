@@ -36,12 +36,19 @@ export function buildCspReportOnly({ apiOrigin, supabaseOrigin }: CspInput): str
   if (supabaseOrigin) {
     connect.push(supabaseOrigin);
   }
+  // The institution logo is served by the API or by Supabase Storage; the screen shows no image from elsewhere.
+  const img = [
+    "'self'",
+    "data:",
+    "blob:",
+    ...[apiOrigin, supabaseOrigin].filter((o) => o !== undefined),
+  ];
 
   return [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    `img-src ${img.join(" ")}`,
     "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     "worker-src 'self'",

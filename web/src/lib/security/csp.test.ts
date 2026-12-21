@@ -43,6 +43,13 @@ describe("buildCspReportOnly", () => {
     );
   });
 
+  it("allows images from the API and Supabase Storage, where the institution logo is served (WR-10)", () => {
+    expect(directive(buildCspReportOnly(input), "img-src")).toBe(
+      "img-src 'self' data: blob: https://api.example.test https://auth.example.test",
+    );
+    expect(directive(buildCspReportOnly({}), "img-src")).toBe("img-src 'self' data: blob:");
+  });
+
   it("never allows eval", () => {
     expect(buildCspReportOnly(input)).not.toContain("'unsafe-eval'");
   });

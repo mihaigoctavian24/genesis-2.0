@@ -209,6 +209,11 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
 
+      # The signed-in pages redirect an anonymous browser, so Lighthouse cannot weigh them: their up-front
+      # JavaScript is checked from the build output against the same budget.
+      - name: JavaScript budget of the prerendered pages
+        run: npm run budget:js
+
       # Both smokes run against the standalone server, the one the image ships, not `next start`.
       - name: PWA and CSP smoke
         run: |

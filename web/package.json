@@ -19,7 +19,8 @@
     "lhci": "lhci autorun",
     "smoke:pwa": "node scripts/smoke-pwa.mjs",
     "smoke:csp": "node scripts/smoke-csp.mjs",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "budget:js": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
