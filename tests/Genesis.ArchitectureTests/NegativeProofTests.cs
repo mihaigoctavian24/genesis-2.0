@@ -98,4 +98,21 @@ public class NegativeProofTests
         var violations = ModuleBoundaryRule.Check(FixturesAssembly, FixtureModules);
         violations.Should().Contain(v => v.Contains("unknown module 'Timetable'", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void CommitmentRuleReportsPlantedSqlOutsideBookings()
+    {
+        var hits = CommitmentOwnershipRule.CheckSql(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"));
+        hits.Should().ContainSingle().Which.Should().Contain("TouchesCommitmentTable.cs");
+    }
+
+    [Fact]
+    public void CommitmentRuleReportsPlantedUseOfTheEntityOutsideBookings()
+    {
+        var failing = CommitmentOwnershipRule.CheckTypes(
+            FixturesAssembly,
+            @"^Genesis\.ArchitectureTests\.Fixtures\.Modules\.Bookings(\.|$)",
+            FixtureModules + ".Bookings.Domain.Commitment");
+        failing.Should().ContainSingle().Which.Should().EndWith("Timetabling.Domain.TouchesCommitmentTable");
+    }
 }
