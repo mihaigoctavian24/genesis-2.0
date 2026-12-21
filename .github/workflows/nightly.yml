@@ -39,3 +39,68 @@ jobs:
           name: nightly-test-results-${{ github.sha }}
           path: "**/TestResults/**"
           if-no-files-found: ignore
+
+  # The real Auth flows (sign-up hook, e-mailed codes, TOTP, recovery, reauthentication, address change) need the local
+  # Supabase stack, so the PR jobs report them as skipped; this job runs them for real every night. The hook secret and
+  # the JWT signing key are generated for the run and never leave the runner.
+  auth-local:
+    name: auth (local Supabase stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GENESIS_SUPABASE_LOCAL: "1"
+      # On Linux the Auth container reaches the host through the Docker bridge gateway, not the host's loopback.
+      GENESIS_AUTH_TEST_LISTEN_ANY: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 3.5.0
+
+      - name: Local Auth secrets
+        run: |
+          set -euo pipefail
+          umask 077
+          printf 'GENESIS_AUTH_HOOK_SECRET=v1,whsec_%s\n' "$(openssl rand -base64 32)" > supabase/.env
+          # Generated outside the project: inside it the CLI first reads the (not yet written) keys file of the config.
+          (cd "$RUNNER_TEMP" && supabase gen signing-key) | jq -s . > "$RUNNER_TEMP/signing_keys.json"
+          mv "$RUNNER_TEMP/signing_keys.json" supabase/signing_keys.json
+          jq -e 'length == 1 and .[0].kty != null' supabase/signing_keys.json > /dev/null
+
+      - name: Start the local Supabase stack
+        run: supabase start
+
+      - name: dotnet restore
+        run: dotnet restore genesis.slnx --locked-mode
+
+      - name: dotnet build
+        run: dotnet build tests/Genesis.Auth.Tests -c Release --no-restore
+
+      # A skipped test here means the stack was not usable: the job fails instead of passing vacuously.
+      - name: Local Auth suite
+        run: |
+          set -euo pipefail
+          dotnet test --project tests/Genesis.Auth.Tests -c Release --no-build | tee "$RUNNER_TEMP/auth-tests.log"
+          # The summary is coloured; the escape codes are removed before it is read.
+          skipped=$(sed -E 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/auth-tests.log" | sed -n 's/^ *skipped: *\([0-9]*\).*/\1/p' | tail -1)
+          echo "Local Auth suite: ${skipped:-?} skipped" >> "$GITHUB_STEP_SUMMARY"
+          [ "${skipped:-1}" = 0 ] || { echo "::error::the local Auth suite skipped ${skipped:-an unknown number of} tests" >&2; exit 1; }
+
+      - name: Stop the local Supabase stack
+        if: always()
+        run: supabase stop --no-backup || true
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-auth-test-results-${{ github.sha }}
+          path: "**/TestResults/**"
+          if-no-files-found: ignore

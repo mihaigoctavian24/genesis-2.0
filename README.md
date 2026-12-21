@@ -35,7 +35,7 @@ Autentificarea locală rulează pe stiva Supabase (în afara Aspire), iar config
 3. După fiecare schimbare în `supabase/config.jsonc` sau în `supabase/templates/`: `supabase stop && supabase start` (fără `--no-backup`, ca datele locale să rămână).
 4. `aspire run` pornește baza de date, Redis, API (pe portul fix 5080, pe care îl apelează cârligul din containerul Auth), worker și web.
 
-Suita care dovedește fluxurile reale de autentificare (cârlig, coduri din Mailpit, TOTP) rulează doar pe cerere, cu stiva pornită și fără `api` din Aspire pe portul 5080: `GENESIS_SUPABASE_LOCAL=1 dotnet test --project tests/Genesis.Auth.Tests -c Release`. Fără variabilă, testele se raportează ca omise.
+Suita care dovedește fluxurile reale de autentificare (cârlig, coduri din Mailpit, TOTP) rulează doar pe cerere, cu stiva pornită și fără `api` din Aspire pe portul 5080: `GENESIS_SUPABASE_LOCAL=1 dotnet test --project tests/Genesis.Auth.Tests -c Release`. Fără variabilă, testele se raportează ca omise. În CI suita rulează în fiecare noapte, pe o stivă locală pornită pentru ea (jobul `auth-local` din `.github/workflows/nightly.yml`, care pică dacă vreun test e omis).
 
 ## Documentația
 

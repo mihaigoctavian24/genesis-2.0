@@ -23,7 +23,11 @@ public sealed record InvitationResultDto(string SignInUrl, IReadOnlyList<Invitat
 /// <summary>What happened to one invitation row.</summary>
 /// <param name="Index">Zero-based position of the row in the request.</param>
 /// <param name="Email">The normalised address of the row.</param>
-/// <param name="Outcome"><c>created</c>, <c>already_invited</c>, <c>already_user</c> or <c>refused</c>.</param>
+/// <param name="Outcome">
+/// <c>created</c>, <c>already_invited</c>, <c>already_user</c>, <c>refused</c> or <c>not_created</c>. A faculty secretariat
+/// learns <c>already_user</c> only for an account with a grant in one of its faculties and <c>already_invited</c> only for
+/// its own invitations; any other account or pending invitation of the address is the neutral <c>not_created</c>.
+/// </param>
 /// <param name="InvitationId">The invitation created for the row, or null.</param>
 /// <param name="Code">The problem code of a refused row, or null.</param>
 public sealed record InvitationRowResult(int Index, string Email, string Outcome, Guid? InvitationId, string? Code);

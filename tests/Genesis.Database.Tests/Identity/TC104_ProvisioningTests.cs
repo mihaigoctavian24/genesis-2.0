@@ -34,6 +34,7 @@ public sealed class TC104_ProvisioningTests(PostgresFixture postgres) : IAsyncLi
         _scenario = await ScenarioBuilder.BuildAsync(_database);
         await ProvisioningSeed.InstitutionAsync(_database);
         _inviter = await IdentitySeed.UserAsync(_database, email: "inviter@ura.example");
+        await IdentitySeed.RoleAsync(_database, _inviter, AppRoles.Admin);
         _baselineUsers = await CountAsync("app_user");
         _baselineRoles = await CountAsync("role_assignment");
         _factory = new IdentityApiFactory(_database);
@@ -219,6 +220,67 @@ public sealed class TC104_ProvisioningTests(PostgresFixture postgres) : IAsyncLi
         (await ProvisioningSeed.ScalarAsync<string>(_database, "SELECT status FROM genesis.user_invitation WHERE id = $1", invitation)).Should().Be("pending");
     }
 
+    [Theory]
+    [InlineData("suspended")]
+    [InlineData("deactivated")]
+    public async Task An_invitation_from_an_inviter_who_is_no_longer_active_grants_nothing(string status)
+    {
+        var inviter = await IdentitySeed.UserAsync(_database, status, email: $"{status}-inviter@ura.example");
+        await IdentitySeed.RoleAsync(_database, inviter, AppRoles.Admin);
+        var invitation = await ProvisioningSeed.InvitationAsync(_database, $"{status}-invited@ura.example", """[{"role":"general_secretariat"}]""", inviter);
+
+        await AssertRefusedAsync(await GetMeAsync(Guid.CreateVersion7(), $"{status}-invited@ura.example"));
+
+        (await ProvisioningSeed.ScalarAsync<string>(_database, "SELECT status FROM genesis.user_invitation WHERE id = $1", invitation)).Should().Be("pending");
+        (await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.app_user WHERE email = $1", $"{status}-invited@ura.example")).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task A_grant_the_inviter_may_no_longer_give_is_dropped_and_the_rest_is_honoured()
+    {
+        // The faculty secretary of F1 invited a teacher of F1 and of F2, then lost F2 (or never had it).
+        var secretary = await IdentitySeed.UserAsync(_database, email: "sf1@ura.example");
+        await IdentitySeed.RoleAsync(_database, secretary, AppRoles.FacultySecretariat, _scenario.F1);
+        var sub = Guid.CreateVersion7();
+        await ProvisioningSeed.InvitationAsync(
+            _database,
+            "two-faculties@ura.example",
+            $$"""[{"role":"teacher","facultyId":"{{_scenario.F1}}"},{"role":"teacher","facultyId":"{{_scenario.F2}}"}]""",
+            secretary);
+
+        var response = await GetMeAsync(sub, "two-faculties@ura.example");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync(Ct));
+        (await response.Content.ReadFromJsonAsync<MeDto>(Ct))!.Roles.Should().ContainSingle().Which.Should().Be(new RoleGrantDto("teacher", _scenario.F1, null));
+    }
+
+    [Fact]
+    public async Task A_grant_whose_faculty_no_longer_exists_is_dropped_instead_of_failing_every_request()
+    {
+        var invitation = await ProvisioningSeed.InvitationAsync(
+            _database, "gone-faculty@ura.example", $$"""[{"role":"dean_office","facultyId":"{{Guid.CreateVersion7()}}"}]""", _inviter);
+
+        await AssertRefusedAsync(await GetMeAsync(Guid.CreateVersion7(), "gone-faculty@ura.example"));
+        await AssertNothingWrittenAsync();
+        (await ProvisioningSeed.ScalarAsync<string>(_database, "SELECT status FROM genesis.user_invitation WHERE id = $1", invitation)).Should().Be("pending");
+    }
+
+    [Fact]
+    public async Task A_database_refusal_during_provisioning_is_the_documented_403_not_a_500()
+    {
+        var sub = Guid.CreateVersion7();
+        await ProvisioningSeed.InvitationAsync(_database, "refused@ura.example", """[{"role":"teacher"}]""", _inviter);
+        using var refusing = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IUserProvisioningParticipant, ForeignKeyViolatingParticipant>()));
+        using var client = refusing.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            _factory.Issuer.CreateToken(sub.ToString(), extraClaims: SupabaseClaims.For("refused@ura.example")));
+
+        await AssertRefusedAsync(await client.GetAsync("/api/v1/me", Ct));
+        (await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.app_user WHERE id = $1", sub)).Should().Be(0);
+    }
+
     private static async Task AssertRefusedAsync(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: await response.Content.ReadAsStringAsync(Ct));
@@ -243,6 +305,19 @@ public sealed class TC104_ProvisioningTests(PostgresFixture postgres) : IAsyncLi
             _scenario.Program1,
             _scenario.YearGroup);
         return id;
+    }
+
+    // Links the new account to a group that does not exist: the foreign key refuses the provisioning transaction.
+    private sealed class ForeignKeyViolatingParticipant : IUserProvisioningParticipant
+    {
+        public async Task OnUserProvisionedAsync(IUnitOfWorkScope scope, ProvisionedUser user, CancellationToken ct)
+        {
+            await using var command = new Npgsql.NpgsqlCommand(
+                "INSERT INTO genesis.student_membership (user_id, student_group_id) VALUES ($1, $2)", scope.Connection, scope.Transaction);
+            command.Parameters.Add(new Npgsql.NpgsqlParameter { Value = user.UserId });
+            command.Parameters.Add(new Npgsql.NpgsqlParameter { Value = Guid.CreateVersion7() });
+            await command.ExecuteNonQueryAsync(ct);
+        }
     }
 
     private sealed class ThrowingParticipant : IUserProvisioningParticipant

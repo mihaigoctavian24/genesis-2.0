@@ -23,10 +23,15 @@ public sealed record PreparedRequest(HttpClient Client, HttpRequestMessage Messa
 public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixture redis) : IAsyncLifetime
 {
     private const string StaffDomain = ProvisioningSeed.StaffDomain;
+    // Every allowed write on a semester gets a year of its own; refused and read-only cases share one semester (a refusal
+    // writes nothing, which the matrix test checks), so the range lasts for many more rows than the matrix has.
     private const int FirstYear = 2030;
-    private const int LastYear = 2190;
+    private const int LastYear = 2990;
 
     private static int _sequence;
+
+    private readonly SemaphoreSlim _sharedSemesterGate = new(1, 1);
+    private string? _sharedSemester;
 
     private TestDatabase _database = null!;
 
@@ -62,11 +67,16 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             GroupOfFacultyB,
             program,
             Scenario.YearGroup);
-        Factory = new IdentityApiFactory(_database, redis.ConnectionString) { HookSecret = "v1,whsec_" + Convert.ToBase64String(new byte[24]) };
+        Factory = new IdentityApiFactory(_database, redis.ConnectionString)
+        {
+            HookSecret = "v1,whsec_" + Convert.ToBase64String(new byte[24]),
+            EchoEndpointName = true,
+        };
     }
 
     public async ValueTask DisposeAsync()
     {
+        _sharedSemesterGate.Dispose();
         Factory.Dispose();
         await _database.DisposeAsync();
     }
@@ -100,7 +110,7 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         ArgumentNullException.ThrowIfNull(matrixCase);
 
         var caller = await NewCallerAsync(matrixCase);
-        var context = new CaseContext(matrixCase, caller.Id);
+        var context = new CaseContext(matrixCase, caller.Id, endpoint.Mutates && matrixCase.Expected == MatrixOutcome.Allow);
         var route = await ResolveAsync(endpoint.Route, context);
         if (endpoint.Query is not null)
         {
@@ -179,7 +189,7 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.user" => await RelatedUserAsync(context),
             "rel.suspendedUser" => await NewUserAsync(AppRoles.Teacher, Scenario.F1, "suspended"),
             "rel.invitation" => await NewInvitationAsync(context.Case.Relation == "own" && context.Case.Role != "anonymous" ? context.CallerId : Inviter),
-            "semester" => (await NewSemesterAsync()).Id.ToString(),
+            "semester" => context.ChangesData ? (await NewSemesterAsync()).Id.ToString() : await SharedSemesterAsync(),
             "exception" => await NewExceptionAsync(Guid.Parse(await ValueAsync("semester", context))),
             "timeGrid" => await NewTimeGridAsync(),
             "body.academicYear" => AcademicYearBody(),
@@ -246,7 +256,10 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
     private async Task<string> NewExceptionAsync(Guid semester)
     {
         var id = Guid.CreateVersion7();
-        var day = (await SemesterDatesAsync(semester)).Start.AddDays(2);
+
+        // The shared semester collects one exception per refused case, so each takes the next free day.
+        var taken = await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.calendar_exception WHERE semester_id = $1", semester);
+        var day = (await SemesterDatesAsync(semester)).Start.AddDays(2 + (int)taken);
         await IdentitySeed.ExecAsync(
             _database,
             "INSERT INTO genesis.calendar_exception (id, semester_id, day, kind) VALUES ($1, $2, $3, 'holiday')",
@@ -396,6 +409,19 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         return day;
     }
 
+    private async Task<string> SharedSemesterAsync()
+    {
+        await _sharedSemesterGate.WaitAsync();
+        try
+        {
+            return _sharedSemester ??= (await NewSemesterAsync()).Id.ToString();
+        }
+        finally
+        {
+            _sharedSemesterGate.Release();
+        }
+    }
+
     private static int NextYear()
     {
         var year = FirstYear + Interlocked.Increment(ref _sequence);
@@ -408,11 +434,14 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
     [GeneratedRegex("^[a-z_]+$")]
     private static partial Regex TableName();
 
-    private sealed class CaseContext(MatrixCase matrixCase, Guid callerId)
+    private sealed class CaseContext(MatrixCase matrixCase, Guid callerId, bool changesData)
     {
         public MatrixCase Case { get; } = matrixCase;
 
         public Guid CallerId { get; } = callerId;
+
+        /// <summary>Whether the request is an allowed write, which must not share its targets with another case.</summary>
+        public bool ChangesData { get; } = changesData;
 
         public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
     }

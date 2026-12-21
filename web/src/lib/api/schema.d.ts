@@ -152,7 +152,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Makes a suspended or deactivated account active again. */
+        /** Makes a suspended account active again; a deactivated account cannot be reactivated. */
         post: operations["reactivateUser"];
         delete?: never;
         options?: never;
@@ -212,7 +212,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/groups/{groupId}/students/pending": {
+    "/api/v1/groups/{groupId}/students/pending/remove": {
         parameters: {
             query?: never;
             header?: never;
@@ -221,9 +221,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
-        /** Removes an address that is waiting for a first sign-in from a group. */
-        delete: operations["removePendingGroupStudent"];
+        /** Removes an address that is waiting for a first sign-in from a group; the address is sent in the body. */
+        post: operations["removePendingGroupStudent"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -595,6 +595,11 @@ export interface components {
             /** @description `linked`, `pending`, `already_linked` or `already_pending`. */
             outcome: string;
         };
+        /** @description Body of `POST /groups/{groupId}/students/pending/remove`. */
+        GroupStudentPendingRemove: {
+            /** @description The pending address to remove from the group. */
+            email: string;
+        };
         /** @description The students of one group: the accounts that belong to it and the addresses waiting for a first sign-in. */
         GroupStudentsDto: {
             /** @description Students with an account, in name order. */
@@ -602,30 +607,37 @@ export interface components {
             /** @description Student e-mail addresses that become members at their first sign-in, in alphabetical order. */
             pending: string[];
         };
-        /** @description The public face of the institution (`GET /institution`, readable without signing in). */
+        /**
+         * @description The public face of the institution (`GET /institution`, readable without signing in). Every field is public by
+         *     design, the student domains included: the sign-in screen tells students which address creates their account, and the
+         *     sign-up refusal already lists every allowed domain.
+         */
         InstitutionDto: {
             /** @description Full name. */
             name: string;
             /** @description Short name or acronym. */
             shortName: string;
-            /** @description Location of the logo, or null. */
+            /** @description Absolute https location of the logo (at most 2048 characters), or null. */
             logoUrl: null | string;
             /** @description E-mail domains that may sign in. */
             allowedEmailDomains: string[];
-            /** @description The subset of allowed domains whose holders are students. */
+            /** @description The subset of allowed domains whose holders are students; at least one allowed domain is not in it. */
             studentEmailDomains: string[];
         };
-        /** @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains. */
+        /**
+         * @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains, and at least one allowed
+         *     domain must be left for staff (one domain shared by staff and students is not supported).
+         */
         InstitutionUpdate: {
             /** @description Full name. */
             name: string;
             /** @description Short name or acronym. */
             shortName: string;
-            /** @description Location of the logo, or null. */
+            /** @description Absolute https location of the logo (at most 2048 characters), or null. */
             logoUrl: null | string;
             /** @description E-mail domains that may sign in (at least one). */
             allowedEmailDomains: string[];
-            /** @description The subset of allowed domains whose holders are students. */
+            /** @description The subset of allowed domains whose holders are students; not all of them. */
             studentEmailDomains: string[];
         };
         /** @description An invitation as listed. */
@@ -695,7 +707,11 @@ export interface components {
             index: number;
             /** @description The normalised address of the row. */
             email: string;
-            /** @description `created`, `already_invited`, `already_user` or `refused`. */
+            /**
+             * @description `created`, `already_invited`, `already_user`, `refused` or `not_created`. A faculty secretariat
+             *             learns `already_user` only for an account with a grant in one of its faculties and `already_invited` only for
+             *             its own invitations; any other account or pending invitation of the address is the neutral `not_created`.
+             */
             outcome: string;
             /**
              * Format: uuid
@@ -2082,16 +2098,18 @@ export interface operations {
     };
     removePendingGroupStudent: {
         parameters: {
-            query?: {
-                email?: string;
-            };
+            query?: never;
             header?: never;
             path: {
                 groupId: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupStudentPendingRemove"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {

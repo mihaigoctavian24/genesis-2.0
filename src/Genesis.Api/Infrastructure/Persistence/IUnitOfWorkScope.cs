@@ -38,6 +38,10 @@ public interface IUnitOfWorkScope : IAsyncDisposable
     /// </summary>
     void AfterCommit(Func<CancellationToken, ValueTask> action);
 
-    /// <summary>Commits; throws <see cref="InvalidOperationException"/> when the scope was marked failed.</summary>
+    /// <summary>
+    /// Commits; throws <see cref="InvalidOperationException"/> when the scope was marked failed. Once called, the commit
+    /// and the after-commit actions run to the end even if <paramref name="ct"/> is cancelled (the actions receive
+    /// <see cref="CancellationToken.None"/>), so a disconnecting client cannot leave a committed change without them.
+    /// </summary>
     Task CommitAsync(CancellationToken ct = default);
 }

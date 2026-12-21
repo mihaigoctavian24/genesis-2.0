@@ -15,7 +15,12 @@ public static class CorsSetup
 {
     public const string PolicyName = "genesis-web";
 
-    /// <summary>Allows exactly the configured web origins: no wildcard and no credentials (cookies are not used, tokens travel in the Authorization header).</summary>
+    /// <summary>
+    /// Allows exactly the configured web origins: no wildcard and no credentials (cookies are not used, tokens travel in the
+    /// Authorization header). The browser SignalR client sends <c>X-Requested-With</c> and <c>X-SignalR-User-Agent</c> on
+    /// negotiate, so both are allowed; it also asks for credentials by default, so the web client must build its hub
+    /// connection with <c>withCredentials: false</c> (see <see cref="Realtime.RealtimeSetup.HubPath"/>).
+    /// </summary>
     public static WebApplicationBuilder AddGenesisCors(this WebApplicationBuilder builder)
     {
         // Bound lazily (configuration sources added after the builder is created are honoured) and validated
@@ -34,7 +39,7 @@ public static class CorsSetup
             void Configure(CorsPolicyBuilder policy) => policy
                 .WithOrigins([.. origins.Select(o => o.TrimEnd('/'))])
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-                .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key", "X-SignalR-User-Agent")
+                .WithHeaders("Authorization", "Content-Type", "If-Match", "Idempotency-Key", "X-Requested-With", "X-SignalR-User-Agent")
                 .WithExposedHeaders("ETag", "Retry-After", "Location", CorrelationIdMiddleware.HeaderName);
 
             options.AddPolicy(PolicyName, Configure);

@@ -65,6 +65,12 @@ STUDENT_A\tstudent.a@stud.ura.example'
 # 20 random characters plus fixed lower, upper and digit characters so that the 12-character policy always holds.
 new_password() { printf '%sxQ7' "$(openssl rand -base64 24 | tr -d '/+=\n' | cut -c1-20)"; }
 
+# The new lines are appended; a last line without its newline (a value pasted at the end) would be glued to the first
+# appended key, breaking that secret and losing the generated password, so the newline is added first.
+if [ -s "$env_local" ] && [ -n "$(tail -c1 "$env_local")" ]; then
+  printf '\n' >> "$env_local"
+fi
+
 created=0
 skipped=0
 while IFS=$'\t' read -r role email; do

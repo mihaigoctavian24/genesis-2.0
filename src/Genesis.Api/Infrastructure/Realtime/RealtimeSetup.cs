@@ -5,7 +5,11 @@ namespace Genesis.Api.Infrastructure.Realtime;
 
 public static partial class RealtimeSetup
 {
-    /// <summary>The path of the hub; the access token may travel in the query string on this path only.</summary>
+    /// <summary>
+    /// The path of the hub; the access token may travel in the query string on this path only. A browser client on another
+    /// origin must connect with <c>withCredentials: false</c> (the API allows no credentialed cross-origin requests) and
+    /// the token in <c>accessTokenFactory</c>.
+    /// </summary>
     public const string HubPath = "/hubs/genesis";
 
     /// <summary>

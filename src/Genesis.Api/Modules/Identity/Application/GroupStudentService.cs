@@ -10,8 +10,9 @@ namespace Genesis.Api.Modules.Identity.Application;
 
 /// <summary>
 /// The students of a student group, managed by hand (D-12). The group's faculty decides who may look and who may change:
-/// the secretariat and dean office of that faculty read, its secretariat writes, the general secretariat and the
-/// administrator do both. A caller outside that scope gets 404, as if the group did not exist.
+/// the secretariat and dean office of that faculty read, its secretariat writes, the general secretariat reads every
+/// group and the administrator reads and writes every group. A caller outside that scope gets 404, as if the group did
+/// not exist.
 /// </summary>
 internal sealed class GroupStudentService(
     IUnitOfWork unitOfWork,
@@ -23,7 +24,7 @@ internal sealed class GroupStudentService(
 {
     private const int MaxEmailLength = 254;
 
-    private static readonly string[] GlobalWriters = [AppRoles.Admin, AppRoles.GeneralSecretariat];
+    private static readonly string[] GlobalWriters = [AppRoles.Admin];
 
     public async Task<IdentityResult<GroupStudentsDto>> ListAsync(Guid groupId, CancellationToken ct)
     {
@@ -55,7 +56,7 @@ internal sealed class GroupStudentService(
         ArgumentNullException.ThrowIfNull(request);
 
         var email = EmailDomains.Normalize(request.Email ?? string.Empty);
-        if (email.Length > MaxEmailLength || email.Any(char.IsWhiteSpace) || EmailDomains.DomainOf(email) is null)
+        if (email.Length > MaxEmailLength || !EmailDomains.IsWellFormed(email))
         {
             return IdentityResult<GroupStudentAddResult>.Invalid(new Dictionary<string, string[]> { ["email"] = ["Give a valid e-mail address."] });
         }
@@ -69,6 +70,10 @@ internal sealed class GroupStudentService(
             }
             catch (Exception exception) when (attempt == 0 && exception is not OperationCanceledException && IdentityErrors.IsUniqueViolation(exception))
             {
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException && IdentityErrors.Translate<GroupStudentAddResult>(exception) is { } failure)
+            {
+                return failure;
             }
         }
     }

@@ -130,7 +130,7 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
 
     [Theory]
     [InlineData("ana@stud.ura.example")]
-    [InlineData("x@gmail.com")]
+    [InlineData("x@outside.invalid")]
     [InlineData("someone@ura.example.evil.test")]
     public async Task A_student_or_outside_domain_is_refused(string email)
     {
@@ -153,10 +153,13 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
                 new InvitationRow("dean-without-faculty@ura.example", AppRoles.DeanOffice),
                 new InvitationRow("unknown-faculty@ura.example", AppRoles.Teacher, Guid.CreateVersion7()),
                 new InvitationRow("program-elsewhere@ura.example", AppRoles.Teacher, _scenario.F2, _scenario.Program1),
-                new InvitationRow("bad-role@ura.example", "wizard", _scenario.F1)),
+                new InvitationRow("bad-role@ura.example", "wizard", _scenario.F1),
+                new InvitationRow("two@ats@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("ctl\u0001char@ura.example", AppRoles.Teacher, _scenario.F1)),
             Ct));
 
-        result.Rows.Should().HaveCount(5).And.OnlyContain(r => r.Outcome == "refused" && r.Code == "validation.failed");
+        result.Rows.Should().HaveCount(8).And.OnlyContain(r => r.Outcome == "refused" && r.Code == "validation.failed");
     }
 
     [Fact]
@@ -178,6 +181,31 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
         result.Rows.Select(r => r.Outcome).Should().Equal("already_invited", "already_user", "created", "already_invited");
         (await CountAsync("SELECT count(*) FROM genesis.user_invitation WHERE email = 'pending@ura.example'")).Should().Be(1);
         (await CountAsync("SELECT count(*) FROM genesis.user_invitation WHERE email = 'fresh@ura.example'")).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task A_faculty_secretariat_learns_about_existing_accounts_and_invitations_only_within_its_own_reach()
+    {
+        var (sf1Id, sf1) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1, "aal1");
+        var (sgId, _) = await ActorAsync(AppRoles.GeneralSecretariat);
+        var colleague = await IdentitySeed.UserAsync(_database, email: "colleague@ura.example");
+        await IdentitySeed.RoleAsync(_database, colleague, AppRoles.Teacher, _scenario.F1);
+        var elsewhere = await IdentitySeed.UserAsync(_database, email: "rector@ura.example");
+        await IdentitySeed.RoleAsync(_database, elsewhere, AppRoles.Admin);
+        await ProvisioningSeed.InvitationAsync(_database, "mine@ura.example", $$"""[{"role":"teacher","facultyId":"{{_scenario.F1}}"}]""", sf1Id);
+        await ProvisioningSeed.InvitationAsync(_database, "theirs@ura.example", """[{"role":"general_secretariat"}]""", sgId);
+
+        var result = await ResultAsync(await sf1.PostAsJsonAsync(
+            "/api/v1/users/invitations",
+            Request(
+                new InvitationRow("colleague@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("rector@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("mine@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("theirs@ura.example", AppRoles.Teacher, _scenario.F1)),
+            Ct));
+
+        result.Rows.Select(r => r.Outcome).Should().Equal("already_user", "not_created", "already_invited", "not_created");
+        result.Rows.Should().OnlyContain(r => r.InvitationId == null && r.Code == null);
     }
 
     [Fact]
@@ -287,6 +315,23 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
         (await ProvisioningSeed.ScalarAsync<Guid?>(_database, "SELECT revoked_by FROM genesis.user_invitation WHERE id = $1", own)).Should().Be(sf1Id);
         (await sf1.PostAsync($"/api/v1/users/invitations/{own}/revoke", null, Ct)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await sg.PostAsync($"/api/v1/users/invitations/{foreign}/revoke", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Theory]
+    [InlineData(AppRoles.Admin)]
+    [InlineData(AppRoles.GeneralSecretariat)]
+    public async Task The_general_secretariat_cannot_revoke_an_invitation_it_could_not_have_sent(string role)
+    {
+        var (adminId, admin) = await ActorAsync(AppRoles.Admin);
+        var (_, sg) = await ActorAsync(AppRoles.GeneralSecretariat);
+        var invitation = await ProvisioningSeed.InvitationAsync(_database, $"{Guid.CreateVersion7():N}@ura.example", $$"""[{"role":"{{role}}"}]""", adminId);
+
+        var refused = await sg.PostAsync($"/api/v1/users/invitations/{invitation}/revoke", null, Ct);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await refused.Content.ReadFromJsonAsync<GenesisProblem>(Ct))!.Code.Should().Be("identity.user.role_not_assignable");
+        (await ProvisioningSeed.ScalarAsync<string>(_database, "SELECT status FROM genesis.user_invitation WHERE id = $1", invitation)).Should().Be("pending");
+        (await admin.PostAsync($"/api/v1/users/invitations/{invitation}/revoke", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
     [Fact]

@@ -12,29 +12,39 @@ namespace Genesis.Api.Modules.Identity.Application;
 /// when the institution's rules allow it (<see cref="IdentityProvisioning"/>) and the snapshot is read again after that
 /// commit; otherwise it is reported as not provisioned and is never cached.
 /// </summary>
-internal sealed class CallerSnapshotReader(
+internal sealed partial class CallerSnapshotReader(
     IUnitOfWork unitOfWork,
     ICallerSnapshotCache cache,
     IdentityProvisioning provisioning,
-    IHttpContextAccessor accessor) : ICallerSnapshotReader
+    IHttpContextAccessor accessor,
+    ILogger<CallerSnapshotReader> logger) : ICallerSnapshotReader
 {
     public async ValueTask<CallerSnapshot> ReadAsync(Guid userId, CancellationToken ct)
     {
+        // The version is read before the database, so a change committed after this point makes the write below a no-op.
         var cached = await cache.GetAsync(userId, ct);
-        if (cached is not null)
+        if (cached.Snapshot is { } hit)
         {
-            return cached;
+            return hit;
         }
 
         var snapshot = await LoadAsync(userId, ct);
         if (snapshot.State == CallerState.NotProvisioned && await TryProvisionAsync(userId, ct))
         {
+            // Provisioning invalidated the entry, so the version read above is stale and the fresh snapshot is not cached
+            // by this request; the next one caches it.
             snapshot = await LoadAsync(userId, ct);
+            if (snapshot.State == CallerState.NotProvisioned)
+            {
+                // Provisioning hit the unique address of another account (re-created at the provider with a new subject):
+                // only an administrator can resolve it, so it is said once per request, without the address.
+                LogAddressTaken();
+            }
         }
 
         if (snapshot.State != CallerState.NotProvisioned)
         {
-            await cache.SetAsync(snapshot, ct);
+            await cache.SetAsync(snapshot, cached.Version, ct);
         }
 
         return snapshot;
@@ -102,4 +112,7 @@ internal sealed class CallerSnapshotReader(
         "suspended" => CallerState.Suspended,
         _ => CallerState.Deactivated,
     };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A subject could not be provisioned because its e-mail address belongs to another account.")]
+    private partial void LogAddressTaken();
 }

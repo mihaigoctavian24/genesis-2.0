@@ -84,7 +84,7 @@ internal static class UserEndpoints
                     (await users.ReactivateAsync(id, null, ct)).ToHttpResult(view => Ok(response, view)))
             .WithName("reactivateUser")
             .WithTags(MeEndpoints.Tag)
-            .WithSummary("Makes a suspended or deactivated account active again.")
+            .WithSummary("Makes a suspended account active again; a deactivated account cannot be reactivated.")
             .RequireAuthorization(Policies.UsersManage)
             .Produces<UserDto>(StatusCodes.Status200OK)
             .ProducesStatusChangeProblems();

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Genesis.Api.Modules.Identity.Application;
 
 /// <summary>The caller's own account: reading it and changing the language and display name (D-16).</summary>
-internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller, AccessChangeBus accessChanges)
+internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller)
 {
     /// <summary>Longest display name accepted.</summary>
     public const int MaxDisplayNameLength = 120;
@@ -75,8 +75,9 @@ internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller, A
                 user.DisplayName = displayName;
             }
 
+            // Language and display name are not part of the caller snapshot and change no access, so nothing is
+            // invalidated and the user's real-time connections stay open.
             await db.SaveChangesAsync(ct);
-            accessChanges.Invalidate(scope, user.Id);
             await scope.CommitAsync(ct);
             return IdentityResult<MeDto>.Success(ToDto(snapshot, user.DisplayName, user.Language, user.Status));
         }

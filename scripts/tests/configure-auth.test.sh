@@ -50,8 +50,22 @@ printf '%s %s\n' "$method" "$url" >> "$log/requests.log"
 printf '%s\n' "$*" >> "$log/argv.log"
 [ -z "$cfg" ] || cat "$cfg" >> "$log/config-files.log"
 [ -z "$body" ] || cp "$body" "$log/body-$method-$n.json"
-if [ "$method" = GET ]; then cp "$STUB_GET" "$out"; else echo '{}' > "$out"; fi
-printf '%s' "${STUB_STATUS:-200}"
+# STUB_STATUS answers every request; STUB_PATCH_STATUS only the PATCHes (the GET then succeeds); STUB_GET_FAILS makes
+# that many first GETs answer 503, as a transient error would; STUB_PATCH_FAIL_AFTER lets that many PATCHes pass and
+# fails the next ones with 400.
+if [ "$method" = GET ]; then
+  gets=$(($(cat "$log/gets" 2>/dev/null || echo 0) + 1))
+  echo "$gets" > "$log/gets"
+  if [ "$gets" -le "${STUB_GET_FAILS:-0}" ]; then echo '{"message":"busy"}' > "$out"; printf '503'; exit 0; fi
+  cp "$STUB_GET" "$out"
+  printf '%s' "${STUB_STATUS:-200}"
+else
+  patches=$(($(cat "$log/patches" 2>/dev/null || echo 0) + 1))
+  echo "$patches" > "$log/patches"
+  echo '{"message":"bad"}' > "$out"
+  if [ -n "${STUB_PATCH_FAIL_AFTER:-}" ] && [ "$patches" -gt "$STUB_PATCH_FAIL_AFTER" ]; then printf '400'; exit 0; fi
+  printf '%s' "${STUB_PATCH_STATUS:-${STUB_STATUS:-200}}"
+fi
 SHIM
 chmod +x "$tmp/bin/curl"
 
@@ -141,13 +155,19 @@ for bad in "$pub/backups" "$repo/backups"; do
   [ -z "$(ls "$bad" 2>/dev/null)" ] || fail "a backup file was written inside a repository"
 done
 
-# 5. A failing PATCH exits non-zero and names the way back.
+# 5. A failing PATCH exits non-zero and names the way back: the backup was written before the PATCH and the message
+# points at it.
 reset_log
+mkdir -p "$tmp/backups-failed"
 set +e
-out="$(STUB_STATUS=400 run 2>&1)"
+out="$(STUB_PATCH_STATUS=400 run --backup-dir "$tmp/backups-failed" 2>&1)"
 code=$?
 set -e
-[ "$code" != 0 ] || fail "a failed request exited 0"
+[ "$code" != 0 ] || fail "a failed PATCH exited 0"
+grep -q '^PATCH' "$tmp/log/requests.log" || fail "no PATCH was attempted"
+failed_backup="$(ls "$tmp/backups-failed"/auth-config-*.json 2>/dev/null || true)"
+[ -n "$failed_backup" ] || fail "no backup was written before the failed PATCH"
+[[ "$out" == *"--restore "*"/$(basename "$failed_backup")"* ]] || fail "the failed PATCH does not name the backup: $out"
 
 # 6. --dry-run changes nothing and prints no secret.
 reset_log
@@ -175,18 +195,65 @@ jq -e 'keys | map(select(startswith("mailer_templates_") or startswith("smtp_"))
 jq -e '.smtp_host == null and .smtp_pass == null and (has("rate_limit_email_sent") | not)' "$smtp" > /dev/null \
   || fail "--restore did not switch custom SMTP off in its second PATCH"
 
-# 8. --check passes on a good config and fails on mailer_autoconfirm true.
-good="$tmp/good.json"
-jq '. + {mailer_autoconfirm:false, password_min_length:12, mailer_otp_length:6, site_url:"https://genesis-schedule.app",
-  smtp_host:"smtp.resend.com", hook_before_user_created_enabled:true,
-  hook_before_user_created_uri:"https://api.genesis-schedule.app/api/v1/auth/hooks/before-user-created"}' "$tmp/current.json" > "$good"
-STUB_GET="$good" run --check > /dev/null || fail "--check failed on a good config"
-jq '.mailer_autoconfirm = true' "$good" > "$tmp/bad.json"
+# 7b. --restore never sends back a secret the GET answered as a digest, and keeps SMTP as it is when it was on; a
+# failing second PATCH names what the first one already restored.
+# The GET answers each secret as a 64-hex digest, as the hosted project does.
+jq --arg pass_digest "$(openssl rand -hex 32)" --arg hook_digest "$(openssl rand -hex 32)" \
+  '. + {smtp_host:"smtp.resend.com", smtp_port:"465", smtp_user:"resend", smtp_admin_email:"no-reply@genesis-schedule.app",
+  smtp_sender_name:"GENESIS", rate_limit_email_sent:30, smtp_pass:$pass_digest, hook_before_user_created_secrets:$hook_digest}' \
+  "$tmp/current.json" > "$tmp/masked.json"
+reset_log
+run --restore "$tmp/masked.json" > /dev/null
+for body in "$tmp/log"/body-PATCH-*.json; do
+  jq -e 'has("smtp_pass") or has("hook_before_user_created_secrets") | not' "$body" > /dev/null \
+    || fail "--restore sent back a secret digest as the secret"
+done
+jq -e '.smtp_host == "smtp.resend.com"' "$(ls "$tmp/log"/body-PATCH-*.json | tail -1)" > /dev/null || fail "--restore did not keep SMTP on"
+jq '. + {hook_before_user_created_secrets:"'"$hook_secret"'"}' "$tmp/masked.json" > "$tmp/real-secret.json"
+reset_log
+run --restore "$tmp/real-secret.json" > /dev/null
+jq -e '.hook_before_user_created_secrets == "'"$hook_secret"'"' "$(ls "$tmp/log"/body-PATCH-*.json | head -1)" > /dev/null \
+  || fail "--restore dropped a real hook secret"
+reset_log
 set +e
-STUB_GET="$tmp/bad.json" run --check > /dev/null 2>&1
+out="$(STUB_PATCH_FAIL_AFTER=1 run --restore "$tmp/masked.json" 2>&1)"
 code=$?
 set -e
-[ "$code" = 1 ] || fail "--check exited $code on mailer_autoconfirm true, expected 1"
+[ "$code" != 0 ] || fail "a failed second restore PATCH exited 0"
+[[ "$out" == *"already restored: "*"site_url"* ]] || fail "a failed second restore PATCH does not name what was restored: $out"
+
+# 8. --check passes on a good config and fails on each weakened invariant.
+good="$tmp/good.json"
+jq '. + {mailer_autoconfirm:false, password_min_length:12, mailer_otp_length:6, site_url:"https://genesis-schedule.app",
+  smtp_host:"smtp.resend.com", hook_before_user_created_enabled:true, mailer_secure_email_change_enabled:true,
+  external_email_enabled:true, external_phone_enabled:false, security_manual_linking_enabled:false, saml_enabled:false,
+  security_update_password_require_reauthentication:true,
+  hook_before_user_created_uri:"https://api.genesis-schedule.app/api/v1/auth/hooks/before-user-created"}' "$tmp/current.json" > "$good"
+STUB_GET="$good" run --check > /dev/null || fail "--check failed on a good config"
+for weakened in '.mailer_autoconfirm = true' '.mailer_secure_email_change_enabled = false' '.external_phone_enabled = true' \
+  '.external_google_enabled = true' '.external_anonymous_users_enabled = true' '.saml_enabled = true' \
+  '.security_manual_linking_enabled = true' '.security_update_password_require_reauthentication = false' \
+  '.external_email_enabled = false'; do
+  jq "$weakened" "$good" > "$tmp/bad.json"
+  set +e
+  STUB_GET="$tmp/bad.json" run --check > /dev/null 2>&1
+  code=$?
+  set -e
+  [ "$code" = 1 ] || fail "--check exited $code on $weakened, expected 1"
+done
+
+# 8b. A transient error of the first GET fails that attempt only; the next attempt is judged.
+reset_log
+CHECK_ATTEMPTS=2 CHECK_INTERVAL=0 STUB_GET_FAILS=1 STUB_GET="$good" PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" \
+  bash "$pub/deploy/supabase/configure-auth.sh" --env-local "$repo/.env.local" --check > /dev/null \
+  || fail "--check gave up on a transient error instead of retrying"
+[ "$(grep -c '^GET' "$tmp/log/requests.log")" = 2 ] || fail "--check did not retry the GET"
+
+# 8c. Values reach jq as arguments, so a quote in the web address cannot break or change a check.
+jq '.site_url = "https://a\"b.example" | .hook_before_user_created_uri = "https://api.a\"b.example/api/v1/auth/hooks/before-user-created"' \
+  "$good" > "$tmp/quoted.json"
+STAGING_WEB_URL='https://a"b.example' STUB_GET="$tmp/quoted.json" run --check > /dev/null \
+  || fail "--check broke on a quote in the web address"
 jq '.hook_before_user_created_enabled = false' "$good" > "$tmp/nohook.json"
 set +e
 STUB_GET="$tmp/nohook.json" run --check > /dev/null 2>&1
@@ -196,7 +263,8 @@ set -e
 STUB_GET="$tmp/nohook.json" run --check --without-hook > /dev/null || fail "--check --without-hook failed with the hook disabled"
 
 # 9. The subjects match the local reference; no Pro setting in the template; no CLI login.
-for subject in "Cod de confirmare GENESIS" "Cod de autentificare GENESIS" "Resetare parolă GENESIS"; do
+for subject in "Cod de confirmare GENESIS" "Cod de autentificare GENESIS" "Resetare parolă GENESIS" \
+  "Cod de schimbare a adresei GENESIS" "Invitație GENESIS" "Cod de confirmare a identității GENESIS"; do
   grep -qF "\"subject\": \"$subject\"" "$here/supabase/config.jsonc" || fail "subject not in supabase/config.jsonc: $subject"
   grep -qF "\"$subject\"" "$here/deploy/supabase/auth-config.template.json" || fail "subject not in the template: $subject"
 done
@@ -204,5 +272,20 @@ if grep -nE 'password_hibp_enabled|sessions_timebox|sessions_inactivity|sessions
   fail "a Pro setting is in the template"
 fi
 if grep -n 'supabase login' "$here/deploy/supabase/configure-auth.sh"; then fail "the script uses supabase login"; fi
+
+# 10. Every e-mail the provider can send carries a code, never a link, locally and on the hosted project; a password
+# change needs reauthentication on both.
+for template in "$here"/supabase/templates/*.html; do
+  grep -q '{{ .Token }}' "$template" || fail "$(basename "$template") carries no code"
+  if grep -qE 'ConfirmationURL|TokenHash|RedirectTo' "$template"; then fail "$(basename "$template") carries a link"; fi
+done
+for kind in confirmation magic_link recovery email_change invite reauthentication; do
+  grep -q "\"content_path\": \"./supabase/templates/$kind.html\"" "$here/supabase/config.jsonc" || fail "$kind template not in supabase/config.jsonc"
+  jq -e --arg k "mailer_templates_${kind}_content" --arg f "$kind.html" '.templates[$k] == $f' \
+    "$here/deploy/supabase/auth-config.template.json" > /dev/null || fail "$kind template not in the hosted template"
+done
+grep -q '"secure_password_change": true' "$here/supabase/config.jsonc" || fail "secure_password_change is not on locally"
+jq -e '.core.security_update_password_require_reauthentication == true' "$here/deploy/supabase/auth-config.template.json" > /dev/null \
+  || fail "the hosted template does not require reauthentication for a password change"
 
 echo "configure-auth: ok"

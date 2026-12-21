@@ -171,6 +171,14 @@ internal sealed class UserService(IUnitOfWork unitOfWork, ICallerContext caller,
             }
 
             var current = await db.RoleAssignments.Where(r => r.UserId == id).ToListAsync(ct);
+
+            // Only an administrator may touch the account of an administrator or of the general secretariat, whichever of
+            // its roles the request would change (the same rule as the status endpoints).
+            if (!context.Roles.Contains(AppRoles.Admin, StringComparer.Ordinal) && RoleAssignability.IsElevated(current.Select(r => r.Role)))
+            {
+                return Refused();
+            }
+
             var removed = current.Where(r => !wanted.Contains(new RoleGrantDto(r.Role, r.FacultyId, r.ProgramId))).ToList();
             var added = wanted.Where(g => !current.Any(r => r.Role == g.Role && r.FacultyId == g.FacultyId && r.ProgramId == g.ProgramId)).ToList();
 
@@ -179,6 +187,18 @@ internal sealed class UserService(IUnitOfWork unitOfWork, ICallerContext caller,
             if (changed.Any(g => RoleAssignability.Check(context.Roles, secretariatFaculties, g) is not null))
             {
                 return Refused();
+            }
+
+            // An account on a student domain is a student account: it never holds a staff role (D-15).
+            if (added.Any(g => g.Role != AppRoles.Student) && await IsStudentAccountAsync(db, user.Email, ct))
+            {
+                return Refused();
+            }
+
+            // Nothing changes: no write, no new entity tag and no audit row for an identical set.
+            if (added.Count == 0 && removed.Count == 0)
+            {
+                return IdentityResult<View>.Success(await ViewAsync(db, user, ct));
             }
 
             var losesAdmin = user.Status == "active"
@@ -240,6 +260,12 @@ internal sealed class UserService(IUnitOfWork unitOfWork, ICallerContext caller,
             .Join(db.AppUsers.Where(u => u.Status == "active"), r => r.UserId, u => u.Id, (r, _) => r.UserId)
             .AnyAsync(ct);
 
+    private static async Task<bool> IsStudentAccountAsync(IdentityDbContext db, string email, CancellationToken ct)
+    {
+        var institution = await db.Institutions.AsNoTracking().FirstOrDefaultAsync(ct);
+        return institution is not null && EmailDomains.IsStudent(EmailDomains.DomainOf(email), institution);
+    }
+
     private static UserDto ToDto(AppUser user, IEnumerable<RoleAssignment> grants) =>
         new(
             user.Id,
@@ -293,7 +319,9 @@ internal sealed class UserService(IUnitOfWork unitOfWork, ICallerContext caller,
             {
                 "suspended" => user.Status == "active",
                 "deactivated" => user.Status is "active" or "suspended",
-                _ => user.Status is "suspended" or "deactivated",
+
+                // Deactivation is final (D-15): only a suspension can be lifted.
+                _ => user.Status == "suspended",
             };
             if (!allowed)
             {

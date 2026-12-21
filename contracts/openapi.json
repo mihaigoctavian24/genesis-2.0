@@ -949,7 +949,7 @@
         "tags": [
           "Identity"
         ],
-        "summary": "Makes a suspended or deactivated account active again.",
+        "summary": "Makes a suspended account active again; a deactivated account cannot be reactivated.",
         "operationId": "reactivateUser",
         "parameters": [
           {
@@ -1398,12 +1398,12 @@
         ]
       }
     },
-    "/api/v1/groups/{groupId}/students/pending": {
-      "delete": {
+    "/api/v1/groups/{groupId}/students/pending/remove": {
+      "post": {
         "tags": [
           "Identity"
         ],
-        "summary": "Removes an address that is waiting for a first sign-in from a group.",
+        "summary": "Removes an address that is waiting for a first sign-in from a group; the address is sent in the body.",
         "operationId": "removePendingGroupStudent",
         "parameters": [
           {
@@ -1414,15 +1414,18 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "email",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupStudentPendingRemove"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "204": {
             "description": "No Content"
@@ -3462,6 +3465,20 @@
         },
         "description": "What adding a student to a group did."
       },
+      "GroupStudentPendingRemove": {
+        "required": [
+          "email"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The pending address to remove from the group."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /groups/{groupId}/students/pending/remove`."
+      },
       "GroupStudentsDto": {
         "required": [
           "members",
@@ -3509,7 +3526,7 @@
               "null",
               "string"
             ],
-            "description": "Location of the logo, or null."
+            "description": "Absolute https location of the logo (at most 2048 characters), or null."
           },
           "allowedEmailDomains": {
             "type": "array",
@@ -3523,10 +3540,10 @@
             "items": {
               "type": "string"
             },
-            "description": "The subset of allowed domains whose holders are students."
+            "description": "The subset of allowed domains whose holders are students; at least one allowed domain is not in it."
           }
         },
-        "description": "The public face of the institution (`GET /institution`, readable without signing in)."
+        "description": "The public face of the institution (`GET /institution`, readable without signing in). Every field is public by\ndesign, the student domains included: the sign-in screen tells students which address creates their account, and the\nsign-up refusal already lists every allowed domain."
       },
       "InstitutionUpdate": {
         "required": [
@@ -3551,7 +3568,7 @@
               "null",
               "string"
             ],
-            "description": "Location of the logo, or null."
+            "description": "Absolute https location of the logo (at most 2048 characters), or null."
           },
           "allowedEmailDomains": {
             "type": "array",
@@ -3565,11 +3582,11 @@
             "items": {
               "type": "string"
             },
-            "description": "The subset of allowed domains whose holders are students."
+            "description": "The subset of allowed domains whose holders are students; not all of them."
           }
         },
         "additionalProperties": false,
-        "description": "Body of `PUT /institution`; the student domains must be a subset of the allowed domains."
+        "description": "Body of `PUT /institution`; the student domains must be a subset of the allowed domains, and at least one allowed\ndomain must be left for staff (one domain shared by staff and students is not supported)."
       },
       "InvitationDto": {
         "required": [
@@ -3718,7 +3735,7 @@
           },
           "outcome": {
             "type": "string",
-            "description": "`created`, `already_invited`, `already_user` or `refused`."
+            "description": "`created`, `already_invited`, `already_user`, `refused` or `not_created`. A faculty secretariat\n        learns `already_user` only for an account with a grant in one of its faculties and `already_invited` only for\n        its own invitations; any other account or pending invitation of the address is the neutral `not_created`."
           },
           "invitationId": {
             "type": [

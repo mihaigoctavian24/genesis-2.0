@@ -48,14 +48,16 @@ internal static class GroupStudentEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesGroupProblems();
 
-        v1.MapDelete(
-                "/groups/{groupId:guid}/students/pending",
-                async (Guid groupId, [FromQuery] string? email, [FromServices] GroupStudentService students, CancellationToken ct) =>
-                    (await students.RemovePendingAsync(groupId, email, ct)).ToHttpResult(_ => TypedResults.NoContent()))
+        // The address travels in the body, never in the URL, so it stays out of access logs, traces and browser history.
+        v1.MapPost(
+                "/groups/{groupId:guid}/students/pending/remove",
+                async (Guid groupId, [FromBody] GroupStudentPendingRemove request, [FromServices] GroupStudentService students, CancellationToken ct) =>
+                    (await students.RemovePendingAsync(groupId, request.Email, ct)).ToHttpResult(_ => TypedResults.NoContent()))
             .WithName("removePendingGroupStudent")
             .WithTags(MeEndpoints.Tag)
-            .WithSummary("Removes an address that is waiting for a first sign-in from a group.")
+            .WithSummary("Removes an address that is waiting for a first sign-in from a group; the address is sent in the body.")
             .RequireAuthorization(Policies.GroupStudentsWrite)
+            .WithMetadata(new RequestSizeLimitAttribute(MaxBodyBytes))
             .Produces(StatusCodes.Status204NoContent)
             .ProducesGroupProblems()
             .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json");

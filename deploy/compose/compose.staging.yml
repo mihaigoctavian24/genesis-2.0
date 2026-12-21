@@ -29,8 +29,9 @@ services:
       # From .env.auth, written on the VM by the deploy job. While empty the before-user-created hook answers 503
       # and the API still starts.
       Auth__HookSecret: ${AUTH_HOOK_SECRET:-}
-      # Caddy reaches the API from this network, so its X-Forwarded-For and X-Forwarded-Proto are trusted.
-      ForwardedHeaders__KnownNetworks__0: 172.31.240.0/24
+      # Only Caddy's fixed address is trusted for X-Forwarded-For and X-Forwarded-Proto, not the other containers of the
+      # network (worker, redis).
+      ForwardedHeaders__KnownProxies__0: 172.31.240.250
       # Public address of the web app, used in the sign-in links of invitations.
       Web__BaseUrl: ${WEB_BASE_URL:-https://genesis-schedule.app}
 
@@ -87,6 +88,11 @@ services:
     environment:
       API_HOST: ${API_HOST:?API_HOST is required}
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    # A fixed address at the top of the subnet, far from the ones Docker hands out from the bottom, so the API can trust
+    # this one container (ForwardedHeaders__KnownProxies__0).
+    networks:
+      default:
+        ipv4_address: 172.31.240.250
     volumes:
       - caddy_data:/data
       - caddy_config:/config
@@ -98,7 +104,7 @@ services:
     depends_on:
       - api
 
-# An explicit subnet, so that the address Caddy connects from is known to the API (ForwardedHeaders__KnownNetworks__0).
+# An explicit subnet, so that Caddy can have the fixed address the API trusts (ForwardedHeaders__KnownProxies__0).
 networks:
   default:
     ipam:

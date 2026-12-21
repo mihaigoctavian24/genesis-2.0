@@ -265,7 +265,9 @@
       // If enabled, users need to confirm their email address before signing in.
       "enable_confirmations": true,
       // If enabled, users will need to reauthenticate or have logged in recently to change their password.
-      "secure_password_change": false,
+      // GENESIS: on, so a token of an older session cannot set a new password without the e-mail code
+      // (accounts with an authenticator are also held back by insufficient_aal at aal1).
+      "secure_password_change": true,
       // If enabled, users will need to provide their current password to change their password, unless
       // they signed in with a one-time password, magic link, or recovery link.
       // "require_current_password": true,
@@ -302,6 +304,20 @@
         "recovery": {
           "subject": "Resetare parolă GENESIS",
           "content_path": "./supabase/templates/recovery.html"
+        },
+        // A changed address can no longer use the application (the API compares the token's e-mail with the account's),
+        // so the change e-mail says so; it still carries a code, never a link.
+        "email_change": {
+          "subject": "Cod de schimbare a adresei GENESIS",
+          "content_path": "./supabase/templates/email_change.html"
+        },
+        "invite": {
+          "subject": "Invitație GENESIS",
+          "content_path": "./supabase/templates/invite.html"
+        },
+        "reauthentication": {
+          "subject": "Cod de confirmare a identității GENESIS",
+          "content_path": "./supabase/templates/reauthentication.html"
         }
       },
 

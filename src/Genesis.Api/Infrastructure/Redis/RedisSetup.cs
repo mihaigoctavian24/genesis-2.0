@@ -34,8 +34,31 @@ public static partial class RedisSetup
         options.AsyncTimeout = 1000;
         options.ConnectTimeout = 2000;
         builder.Services.TryAddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(options));
-        builder.Services.TryAddSingleton<ICallerSnapshotCache, RedisCallerSnapshotCache>();
+        var signingKey = SnapshotSigningKey(builder.Configuration[SnapshotSigningKeySetting]);
+        builder.Services.TryAddSingleton<ICallerSnapshotCache>(sp => new RedisCallerSnapshotCache(
+            sp.GetRequiredService<IConnectionMultiplexer>(),
+            sp.GetRequiredService<ILogger<RedisCallerSnapshotCache>>(),
+            signingKey));
         return builder;
+    }
+
+    /// <summary>
+    /// The setting holding the key that signs cached caller snapshots (base64, at least 32 bytes), shared by every API
+    /// instance. Optional: without it each process signs with a random key of its own.
+    /// </summary>
+    public const string SnapshotSigningKeySetting = "Redis:SnapshotSigningKey";
+
+    private static byte[]? SnapshotSigningKey(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var buffer = new byte[value.Length];
+        return Convert.TryFromBase64String(value.Trim(), buffer, out var written) && written >= 32
+            ? buffer[..written]
+            : throw new InvalidOperationException($"{SnapshotSigningKeySetting} must be base64 for at least 32 bytes.");
     }
 
     private sealed partial class RedisAbsentNotice(ILogger<RedisAbsentNotice> logger) : IHostedService

@@ -99,6 +99,15 @@ public static class MigrationSqlFiles
         "0010_table.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/PendingMembershipScope</c> (migration <c>20261227090000_PendingMembershipScope</c>).</summary>
+    public const string PendingMembershipScopePrefix = "Genesis.Migrator.Migrations.Sql.PendingMembershipScope.";
+
+    /// <summary>The files of <c>20261227090000_PendingMembershipScope</c>, in execution order.</summary>
+    public static IReadOnlyList<string> PendingMembershipScope { get; } =
+    [
+        "0010_policies.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -109,5 +118,6 @@ public static class MigrationSqlFiles
             [CalendarReviewHardeningPrefix] = CalendarReviewHardening,
             [SemesterDatesGuardPrefix] = SemesterDatesGuard,
             [PendingStudentMembershipPrefix] = PendingStudentMembership,
+            [PendingMembershipScopePrefix] = PendingMembershipScope,
         };
 }

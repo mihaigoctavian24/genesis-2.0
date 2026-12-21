@@ -121,7 +121,7 @@ Decizia conceptuală cu cele mai multe consecințe este separarea dintre **versi
 
 ### 2.3 Zonele modelului
 
-Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai multor module ale API-ului, dar fiecare tabel are cel mult un modul proprietar, singurul care îl scrie. Schema documentată are 63 de tabele și 85 de politici RLS (dintre care 56 sunt politicile permisive `api_all` ale rolului API-ului).
+Entitățile sunt grupate în opt zone. O zonă poate cuprinde tabelele mai multor module ale API-ului, dar fiecare tabel are cel mult un modul proprietar, singurul care îl scrie. Schema documentată are 63 de tabele și 87 de politici RLS (dintre care 55 sunt politicile permisive `api_all` ale rolului API-ului; adresele studenților fără cont, din `pending_student_membership`, sunt limitate la facultatea grupei).
 
 | Zonă | Module proprietare | Secțiune |
 |------|--------------------|----------|

@@ -10,14 +10,20 @@ namespace Genesis.ArchitectureTests.Rules;
 /// transaction beside the caller's, with another snapshot and another RLS context, and commit or fail apart from it.
 /// <para>
 /// The scan is by type name, over constructor parameters and instance fields (including the fields a primary constructor
-/// captures), looking through generic arguments such as <c>Func&lt;IUnitOfWork&gt;</c>. Types under a namespace prefix only.
+/// captures) of the type and of its base classes, looking through generic arguments such as <c>Func&lt;IUnitOfWork&gt;</c>.
+/// A service locator (<c>IServiceProvider</c>, <c>IServiceScopeFactory</c>) counts too: it could resolve a unit of work
+/// later. Types under a namespace prefix only. An exempt type must still be a violation, so an exemption that silences
+/// nothing is reported instead of hiding the violation of a later change.
 /// </para>
 /// </summary>
 internal static class NestedUnitOfWorkRule
 {
     private const string ScopeType = "IUnitOfWorkScope";
 
-    private static readonly HashSet<string> UnitOfWorkTypes = new(StringComparer.Ordinal) { "IUnitOfWork", "ILedgerUnitOfWork" };
+    private static readonly HashSet<string> UnitOfWorkTypes = new(StringComparer.Ordinal)
+    {
+        "IUnitOfWork", "ILedgerUnitOfWork", "IServiceProvider", "IServiceScopeFactory",
+    };
 
     /// <summary>
     /// The types under <paramref name="namespacePrefix"/> that implement a scope-taking port and depend on a unit of work,
@@ -29,17 +35,29 @@ internal static class NestedUnitOfWorkRule
         ArgumentNullException.ThrowIfNull(exempt);
 
         var violations = new List<string>();
+        var silenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (var type in Implementers(assembly, namespacePrefix))
         {
+            var dependencies = UnitOfWorkDependencies(type).ToList();
             if (exempt.Contains(type.Name))
             {
+                if (dependencies.Count > 0)
+                {
+                    silenced.Add(type.Name);
+                }
+
                 continue;
             }
 
-            foreach (var dependency in UnitOfWorkDependencies(type))
+            foreach (var dependency in dependencies)
             {
                 violations.Add($"{type.Name}: depends on {dependency} (port {string.Join(", ", ScopeTakingPorts(type).Select(p => p.Name))})");
             }
+        }
+
+        foreach (var name in exempt.Except(silenced))
+        {
+            violations.Add($"{name}: exempt, but it is not a scope-taking implementer that holds a unit of work; drop the exemption");
         }
 
         return [.. violations.Order(StringComparer.Ordinal)];
@@ -66,8 +84,13 @@ internal static class NestedUnitOfWorkRule
     private static IEnumerable<string> UnitOfWorkDependencies(Type type)
     {
         const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly;
-        var held = type.GetConstructors(all).SelectMany(c => c.GetParameters().Select(p => p.ParameterType))
-            .Concat(type.GetFields(all).Select(f => f.FieldType));
+        var held = new List<Type>();
+        for (var current = type; current is not null && current != typeof(object); current = current.BaseType)
+        {
+            held.AddRange(current.GetConstructors(all).SelectMany(c => c.GetParameters().Select(p => p.ParameterType)));
+            held.AddRange(current.GetFields(all).Select(f => f.FieldType));
+        }
+
         return held.SelectMany(NamesIn).Where(UnitOfWorkTypes.Contains).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
     }
 

@@ -96,7 +96,7 @@ public sealed class SRS_IAM_01_BeforeUserCreatedHookTests(PostgresFixture postgr
     [Fact]
     public async Task A_domain_outside_the_institution_is_refused_with_200_and_the_error_object()
     {
-        var (response, body) = await SendAsync("x@gmail.com");
+        var (response, body) = await SendAsync("x@outside.invalid");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Content.Headers.ContentType!.MediaType.Should().Be("application/json");
@@ -210,7 +210,7 @@ public sealed class SRS_IAM_01_BeforeUserCreatedHookTests(PostgresFixture postgr
     public async Task The_e_mail_address_is_never_logged()
     {
         await SendAsync("secret.person@ura.example");
-        await SendAsync("secret.person@gmail.com");
+        await SendAsync("secret.person@outside.invalid");
 
         _factory.Logs.Lines.Should().NotBeEmpty();
         _factory.Logs.Lines.Should().NotContain(line => line.Contains("secret.person", StringComparison.OrdinalIgnoreCase));

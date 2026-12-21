@@ -1,10 +1,15 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Identity;
 using Genesis.Database.Tests.Identity.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
+using Genesis.TestSupport;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Genesis.Database.Tests.Identity;
 
@@ -88,6 +93,42 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
 
     private Task<long> PendingCountAsync(string email, Guid group) =>
         ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.pending_student_membership WHERE email = $1 AND student_group_id = $2", email, group);
+
+    [Fact]
+    public async Task AnAddInterleavedWithTheStudentsFirstSignInLinksTheNewAccountAndLeavesNoPendingRow()
+    {
+        var (_, _, secretary) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1);
+        var email = $"race{Guid.CreateVersion7():N}@{ProvisioningSeed.StudentDomain}";
+        var add = new InterleavedAdd(() => secretary.PostAsync(Students(Group), Body(email), Ct));
+        using var host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IUserProvisioningParticipant>(add)));
+        var student = Guid.CreateVersion7();
+        using var studentClient = host.CreateClient();
+        studentClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", _factory.Issuer.CreateToken(student.ToString(), extraClaims: SupabaseClaims.For(email)));
+
+        // The secretary's add starts while the student's account is inserted but not yet committed.
+        (await studentClient.GetAsync("/api/v1/me", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var added = await add.Response!;
+
+        (await OutcomeAsync(added)).Should().Be("linked");
+        (await MembershipCountAsync(student, Group)).Should().Be(1);
+        (await PendingCountAsync(email, Group)).Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("two@ats@stud.ura.example")]
+    [InlineData("@stud.ura.example")]
+    [InlineData("no-domain@")]
+    public async Task AnAddressThatNoProviderAcceptsIsRefusedAsInvalid(string email)
+    {
+        var (_, _, client) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1);
+
+        var response = await client.PostAsync(Students(Group), Body(email), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await CodeAsync(response)).Should().Be("validation.failed");
+    }
 
     [Fact]
     public async Task AnAddressWithoutAnAccountWaitsAsPendingAndBecomesAMemberAtTheFirstSignIn()
@@ -208,7 +249,7 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         (await otherFaculty.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await otherFaculty.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await otherFaculty.DeleteAsync($"{Students(Group)}/{student}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await otherFaculty.DeleteAsync($"{Students(Group)}/pending?email={email}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await otherFaculty.PostAsync($"{Students(Group)}/pending/remove", Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await MembershipCountAsync(student, Group)).Should().Be(1);
 
         (await otherFaculty.GetAsync(Students(Guid.CreateVersion7()), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
@@ -216,7 +257,7 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
     }
 
     [Fact]
-    public async Task TheDeanReadsButDoesNotChangeAndTheGeneralSecretariatDoesBothInASecondFactorSession()
+    public async Task TheDeanAndTheGeneralSecretariatOnlyReadWhileTheAdministratorAlsoWrites()
     {
         var (_, _, dean) = await ActorAsync(AppRoles.DeanOffice, _scenario.F1);
         var (_, _, general) = await ActorAsync(AppRoles.GeneralSecretariat);
@@ -227,10 +268,15 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         (await dean.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await dean.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await general.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await general.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await admin.GetAsync(Students(_groupOfF2), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var generalWrite = await general.PostAsync(Students(Group), Body(email), Ct);
+        generalWrite.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await CodeAsync(generalWrite)).Should().Be("auth.forbidden");
         (await plainGeneral.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PendingCountAsync(email, Group)).Should().Be(1);
+        (await PendingCountAsync(email, Group)).Should().Be(0);
+
+        (await admin.GetAsync(Students(_groupOfF2), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await admin.PostAsync(Students(_groupOfF2), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await PendingCountAsync(email, _groupOfF2)).Should().Be(1);
     }
 
     [Fact]
@@ -268,11 +314,24 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         var email = $"p{Guid.CreateVersion7():N}@{ProvisioningSeed.StudentDomain}";
         await ProvisioningSeed.PendingAsync(_database, email, Group);
 
-        var response = await secretary.DeleteAsync($"{Students(Group)}/pending?email={Uri.EscapeDataString(email.ToUpperInvariant())}", Ct);
+        var response = await secretary.PostAsync($"{Students(Group)}/pending/remove", Body(email.ToUpperInvariant()), Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await PendingCountAsync(email, Group)).Should().Be(0);
-        (await secretary.DeleteAsync($"{Students(Group)}/pending?email={Uri.EscapeDataString(email)}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
-        (await secretary.DeleteAsync($"{Students(Group)}/pending", Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await secretary.PostAsync($"{Students(Group)}/pending/remove", Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await secretary.PostAsync($"{Students(Group)}/pending/remove", Body(string.Empty), Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    // Starts the secretary's request inside the provisioning transaction and keeps that transaction open for a while, the
+    // window in which an unserialised add would see no account and write a pending row.
+    private sealed class InterleavedAdd(Func<Task<HttpResponseMessage>> start) : IUserProvisioningParticipant
+    {
+        public Task<HttpResponseMessage>? Response { get; private set; }
+
+        public async Task OnUserProvisionedAsync(IUnitOfWorkScope scope, ProvisionedUser user, CancellationToken ct)
+        {
+            Response = Task.Run(start, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(700), ct);
+        }
     }
 }

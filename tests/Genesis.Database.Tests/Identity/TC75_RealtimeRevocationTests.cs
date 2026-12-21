@@ -172,6 +172,22 @@ public sealed class TC75_RealtimeRevocationTests(PostgresFixture postgres, Redis
     }
 
     [Fact]
+    public async Task Changing_the_language_or_the_display_name_keeps_the_connection_open()
+    {
+        var (teacher, email) = await UserAsync(AppRoles.Teacher, _scenario.F1);
+        var connection = Connect(_host1, teacher, email);
+        await connection.StartAsync(Ct);
+        var closed = ClosedAsync(connection);
+        using var client = _host1.CreateClientFor(teacher, email);
+
+        var patched = await client.PatchAsync("/api/v1/me", new StringContent("""{"language":"en","displayName":"Ana"}""", Encoding.UTF8, "application/json"), Ct);
+
+        patched.StatusCode.Should().Be(HttpStatusCode.OK, because: await patched.Content.ReadAsStringAsync(Ct));
+        (await Task.WhenAny(closed, Task.Delay(TimeSpan.FromSeconds(2), Ct))).Should().NotBeSameAs(closed);
+        connection.State.Should().Be(HubConnectionState.Connected);
+    }
+
+    [Fact]
     public async Task TC_75_c_a_change_committed_on_one_instance_closes_the_connection_held_by_another()
     {
         _host2 = Listening(new IdentityApiFactory(_database, redis.ConnectionString));

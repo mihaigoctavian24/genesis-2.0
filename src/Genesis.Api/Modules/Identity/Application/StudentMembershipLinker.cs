@@ -23,6 +23,10 @@ internal sealed class StudentMembershipLinker(AccessChangeBus accessChanges, Mem
         var address = EmailDomains.Normalize(email);
         await using var db = scope.CreateDbContext<IdentityDbContext>();
 
+        // Serialised with the student's first sign-in: either the account is committed and is linked here, or the pending
+        // link is committed before provisioning reads it, never an orphan pending row next to a new account.
+        await IdentityLock.AcquireAddressAsync(scope, address, ct);
+
         var institution = await db.Institutions.AsNoTracking().FirstOrDefaultAsync(ct);
         if (institution is null || !EmailDomains.IsStudent(EmailDomains.DomainOf(address), institution))
         {

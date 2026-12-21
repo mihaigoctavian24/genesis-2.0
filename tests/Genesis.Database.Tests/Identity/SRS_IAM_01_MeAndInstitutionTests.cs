@@ -166,8 +166,8 @@ public sealed class SRS_IAM_01_MeAndInstitutionTests(PostgresFixture postgres) :
             [ProvisioningSeed.StaffDomain, ProvisioningSeed.StudentDomain]);
     }
 
-    private static InstitutionUpdate Update(string[]? allowed = null, string[]? students = null) =>
-        new("Universitatea Test", "UT", null, allowed ?? ["ura.example", "stud.ura.example"], students ?? ["stud.ura.example"]);
+    private static InstitutionUpdate Update(string[]? allowed = null, string[]? students = null, string? logo = null) =>
+        new("Universitatea Test", "UT", logo, allowed ?? ["ura.example", "stud.ura.example"], students ?? ["stud.ura.example"]);
 
     private async Task<string> CurrentTagAsync()
     {
@@ -249,5 +249,48 @@ public sealed class SRS_IAM_01_MeAndInstitutionTests(PostgresFixture postgres) :
         var problem = await response.Content.ReadFromJsonAsync<GenesisProblem>(Ct);
         problem!.Code.Should().Be("validation.failed");
         problem.Errors.Should().ContainKey(field);
+    }
+
+    [Fact]
+    public async Task One_domain_shared_by_staff_and_students_is_refused_with_a_clear_message()
+    {
+        var (admin, email) = await UserWithAsync(AppRoles.Admin);
+        var body = Update(allowed: ["ura.example"], students: ["ura.example"]);
+
+        var response = await _factory.CreateClientFor(admin, email, "aal2").SendAsync(Put(body, await CurrentTagAsync()), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        var problem = await response.Content.ReadFromJsonAsync<GenesisProblem>(Ct);
+        problem!.Errors!["studentEmailDomains"].Should().ContainSingle().Which.Should().Contain("shared by staff and students");
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:image/png;base64,AAAA")]
+    [InlineData("http://ura.example/logo.png")]
+    [InlineData("/logo.png")]
+    [InlineData("https://user:pass@ura.example/logo.png")]
+    public async Task A_logo_that_is_not_an_absolute_https_address_is_refused(string logo)
+    {
+        var (admin, email) = await UserWithAsync(AppRoles.Admin);
+
+        var response = await _factory.CreateClientFor(admin, email, "aal2").SendAsync(Put(Update(logo: logo), await CurrentTagAsync()), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadFromJsonAsync<GenesisProblem>(Ct))!.Errors.Should().ContainKey("logoUrl");
+    }
+
+    [Fact]
+    public async Task A_logo_longer_than_2048_characters_is_refused_and_a_plain_https_one_is_kept()
+    {
+        var (admin, email) = await UserWithAsync(AppRoles.Admin);
+        using var client = _factory.CreateClientFor(admin, email, "aal2");
+
+        var tooLong = await client.SendAsync(Put(Update(logo: "https://ura.example/" + new string('a', 2048)), await CurrentTagAsync()), Ct);
+        var fine = await client.SendAsync(Put(Update(logo: "https://ura.example/logo.png"), await CurrentTagAsync()), Ct);
+
+        tooLong.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        fine.StatusCode.Should().Be(HttpStatusCode.OK, because: await fine.Content.ReadAsStringAsync(Ct));
+        (await fine.Content.ReadFromJsonAsync<InstitutionDto>(Ct))!.LogoUrl.Should().Be("https://ura.example/logo.png");
     }
 }

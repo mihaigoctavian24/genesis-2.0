@@ -50,7 +50,9 @@ internal sealed partial class UnitOfWorkScope(
             throw new InvalidOperationException("A step of this unit of work failed; it can only be rolled back.");
         }
 
-        await Transaction.CommitAsync(ct);
+        // Neither the commit nor what follows it is cancelled with the request: a client that disconnects at this moment
+        // must not leave a committed change without its after-commit work (dropping cached access, closing connections).
+        await Transaction.CommitAsync(CancellationToken.None);
 
         var actions = _afterCommit.ToArray();
         _afterCommit.Clear();
@@ -58,7 +60,7 @@ internal sealed partial class UnitOfWorkScope(
         {
             try
             {
-                await action(ct);
+                await action(CancellationToken.None);
             }
             catch (Exception exception)
             {

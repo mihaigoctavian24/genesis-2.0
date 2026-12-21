@@ -4,11 +4,12 @@ namespace Genesis.Api.Infrastructure.Realtime;
 
 /// <summary>
 /// The real-time connections this instance holds, by user. It enforces the per-user cap and lets an access change close
-/// every connection of one user at once.
+/// every connection of one user at once. The cap is per instance: behind N API instances a user may hold up to
+/// N × <see cref="MaxConnectionsPerUser"/> connections (one instance today; a shared count in Redis comes with the second).
 /// </summary>
 internal sealed class HubConnectionRegistry
 {
-    /// <summary>The most simultaneous connections one user may hold (P12.11).</summary>
+    /// <summary>The most simultaneous connections one user may hold on one instance (P12.11).</summary>
     public const int MaxConnectionsPerUser = 5;
 
     private readonly Lock _gate = new();
@@ -65,14 +66,6 @@ internal sealed class HubConnectionRegistry
         foreach (var context in targets)
         {
             context.Abort();
-        }
-    }
-
-    public int Count(Guid userId)
-    {
-        lock (_gate)
-        {
-            return _connections.TryGetValue(userId, out var list) ? list.Count : 0;
         }
     }
 }

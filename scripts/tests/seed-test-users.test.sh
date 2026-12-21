@@ -82,6 +82,14 @@ out="$(run)"
 [[ "$out" == *"0 created"* ]] || fail "an existing user was not skipped: $out"
 [ "$(grep -c '^STAGING_TEST_ADMIN_EMAIL=' "$tmp/.env.local")" = 1 ] || fail "the admin account is duplicated in .env.local"
 
+# 3b. A .env.local whose last line has no newline keeps that line intact; the new keys start on lines of their own.
+printf 'SUPABASE_URL=https://abcdefghijklmnopqrst.supabase.co\nSUPABASE_SECRET_KEY=%s\nRESEND_FROM=no-reply@genesis-schedule.app' "$secret_key" \
+  > "$tmp/.env.local"
+: > "$tmp/existing"
+run > /dev/null
+grep -qx 'RESEND_FROM=no-reply@genesis-schedule.app' "$tmp/.env.local" || fail "the last line was glued to an appended key"
+grep -q '^STAGING_TEST_ADMIN_EMAIL=admin@ura.example$' "$tmp/.env.local" || fail "the first appended key does not start a line"
+
 # 4. The script holds the CI refusal and the workflows never mention the secret key.
 grep -q 'CI' "$here/scripts/staging/seed-test-users.sh" || fail "no CI refusal in the script"
 if grep -n 'SUPABASE_SECRET_KEY' "$here"/.github/workflows/*.yml; then fail "a workflow references SUPABASE_SECRET_KEY"; fi

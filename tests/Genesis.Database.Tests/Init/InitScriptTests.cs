@@ -153,6 +153,29 @@ public sealed class InitScriptTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task One_domain_shared_by_staff_and_students_exits_2_with_a_clear_message()
+    {
+        await using var database = await fixture.CloneAsync(nameof(One_domain_shared_by_staff_and_students_exits_2_with_a_clear_message));
+        var before = await SnapshotAsync(database);
+        var file = WriteVariant(json => json.Replace(
+            "\"studentEmailDomains\": [\"stud.universitate.example\"]",
+            "\"studentEmailDomains\": [\"stud.universitate.example\", \"universitate.example\"]",
+            StringComparison.Ordinal));
+        try
+        {
+            var (exit, output) = await InitAsync(database, file);
+            exit.Should().Be(2, because: output);
+            output.Should().Contain("one domain shared by staff and students is not supported");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+
+        (await SnapshotAsync(database)).Should().Be(before);
+    }
+
+    [Fact]
     public async Task Short_codes_are_stored_in_upper_case_so_a_re_run_in_lower_case_creates_no_second_faculty()
     {
         await using var database = await fixture.CloneAsync(nameof(Short_codes_are_stored_in_upper_case_so_a_re_run_in_lower_case_creates_no_second_faculty));

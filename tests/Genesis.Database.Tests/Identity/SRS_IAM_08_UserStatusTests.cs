@@ -52,7 +52,7 @@ public sealed class SRS_IAM_08_UserStatusTests(PostgresFixture postgres, RedisFi
     private Task<string?> StatusOfAsync(Guid user) => ProvisioningSeed.ScalarAsync<string>(_database, "SELECT status FROM genesis.app_user WHERE id = $1", user);
 
     [Fact]
-    public async Task Deactivation_keeps_the_roles_and_the_history_and_ends_the_access_at_once_and_reactivation_restores_it()
+    public async Task Deactivation_keeps_the_roles_and_the_history_ends_the_access_at_once_and_is_final()
     {
         var (_, _, admin) = await ActorAsync(AppRoles.Admin);
         var (teacher, email, _) = await ActorAsync(AppRoles.Teacher, _scenario.F1);
@@ -78,12 +78,12 @@ public sealed class SRS_IAM_08_UserStatusTests(PostgresFixture postgres, RedisFi
         shown!.Status.Should().Be("deactivated");
         shown.Roles.Should().ContainSingle();
 
+        // Deactivation is final: only a suspension can be lifted.
         var back = await admin.PostAsync($"/api/v1/users/{teacher}/reactivate", null, Ct);
-        back.StatusCode.Should().Be(HttpStatusCode.OK, because: await back.Content.ReadAsStringAsync(Ct));
-        (await back.Content.ReadFromJsonAsync<UserDto>(Ct))!.Status.Should().Be("active");
-        back.Headers.ETag.Should().NotBeNull();
-        (await ProvisioningSeed.ScalarAsync<DateTime?>(_database, "SELECT deactivated_at FROM genesis.app_user WHERE id = $1", teacher)).Should().BeNull();
-        (await teacherClient.GetAsync("/api/v1/me", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        back.StatusCode.Should().Be(HttpStatusCode.Conflict, because: await back.Content.ReadAsStringAsync(Ct));
+        (await CodeAsync(back)).Should().Be("identity.user.invalid_transition");
+        (await StatusOfAsync(teacher)).Should().Be("deactivated");
+        (await teacherClient.GetAsync("/api/v1/me", Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class SRS_IAM_08_UserStatusTests(PostgresFixture postgres, RedisFi
         var (gone, _, _) = await ActorAsync(AppRoles.Teacher, _scenario.F1);
         (await admin.PostAsync($"/api/v1/users/{gone}/deactivate", null, Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
-        foreach (var (user, action) in new[] { (active, "reactivate"), (gone, "suspend"), (gone, "deactivate") })
+        foreach (var (user, action) in new[] { (active, "reactivate"), (gone, "suspend"), (gone, "deactivate"), (gone, "reactivate") })
         {
             var response = await admin.PostAsync($"/api/v1/users/{user}/{action}", null, Ct);
             response.StatusCode.Should().Be(HttpStatusCode.Conflict);

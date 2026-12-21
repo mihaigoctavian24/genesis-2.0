@@ -170,6 +170,63 @@ public sealed class SRS_IAM_04_RoleAssignmentTests(PostgresFixture postgres, Red
     }
 
     [Fact]
+    public async Task The_general_secretariat_cannot_change_the_other_roles_of_an_administrator_or_of_a_peer()
+    {
+        var (_, _, sg) = await ActorAsync(AppRoles.GeneralSecretariat);
+        var (admin, _, _) = await ActorAsync(AppRoles.Admin);
+        await IdentitySeed.RoleAsync(_database, admin, AppRoles.Teacher, _scenario.F1);
+        var (peer, _, _) = await ActorAsync(AppRoles.GeneralSecretariat);
+
+        // The elevated grant is left as it is; only the ordinary roles around it would change.
+        var addStudent = await PutRolesAsync(sg, admin, await ETagAsync(sg, admin), Grant(AppRoles.Admin), Grant(AppRoles.Teacher, _scenario.F1), Grant(AppRoles.Student));
+        var stripTeacher = await PutRolesAsync(sg, admin, await ETagAsync(sg, admin), Grant(AppRoles.Admin));
+        var addToPeer = await PutRolesAsync(sg, peer, await ETagAsync(sg, peer), Grant(AppRoles.GeneralSecretariat), Grant(AppRoles.DeanOffice, _scenario.F1));
+
+        foreach (var response in new[] { addStudent, stripTeacher, addToPeer })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await CodeAsync(response)).Should().Be("identity.user.role_not_assignable");
+        }
+
+        (await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.role_assignment WHERE user_id = $1", admin)).Should().Be(2);
+        (await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.role_assignment WHERE user_id = $1", peer)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task An_account_on_a_student_domain_never_receives_a_staff_role()
+    {
+        var (_, _, admin) = await ActorAsync(AppRoles.Admin);
+        var (_, _, sg) = await ActorAsync(AppRoles.GeneralSecretariat);
+        var student = Guid.CreateVersion7();
+        await IdentitySeed.UserAsync(_database, email: $"{student:N}@{ProvisioningSeed.StudentDomain}", id: student);
+        await IdentitySeed.RoleAsync(_database, student, AppRoles.Student);
+
+        foreach (var caller in new[] { admin, sg })
+        {
+            var response = await PutRolesAsync(caller, student, "*", Grant(AppRoles.Student), Grant(AppRoles.FacultySecretariat, _scenario.F1));
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await CodeAsync(response)).Should().Be("identity.user.role_not_assignable");
+        }
+
+        (await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.role_assignment WHERE user_id = $1", student)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Sending_the_same_roles_again_writes_nothing_and_keeps_the_tag()
+    {
+        var (_, _, admin) = await ActorAsync(AppRoles.Admin);
+        var (target, _, _) = await ActorAsync(AppRoles.Teacher, _scenario.F1);
+        var tag = await ETagAsync(admin, target);
+        var audit = await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.audit_event WHERE entity = 'app_user' AND entity_id = $1", target);
+
+        var response = await PutRolesAsync(admin, target, tag, Grant(AppRoles.Teacher, _scenario.F1));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync(Ct));
+        response.Headers.ETag!.ToString().Should().Be(tag);
+        (await ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.audit_event WHERE entity = 'app_user' AND entity_id = $1", target)).Should().Be(audit);
+    }
+
+    [Fact]
     public async Task A_faculty_secretariat_a_teacher_and_a_general_secretariat_without_a_second_factor_cannot_manage_users()
     {
         var (_, _, sf) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1, "aal1");

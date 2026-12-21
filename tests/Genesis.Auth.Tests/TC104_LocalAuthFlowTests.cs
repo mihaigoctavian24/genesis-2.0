@@ -24,8 +24,8 @@ public sealed class TC104_LocalAuthFlowTests(AuthStackFixture stack)
     {
         RequireStack();
 
-        var signUp = await stack.Auth.SignUpAsync($"intrus-{stack.Run}@gmail.com", AuthStackFixture.Password, Ct);
-        var code = await stack.Auth.RequestCodeAsync($"intrus2-{stack.Run}@gmail.com", createUser: true, Ct);
+        var signUp = await stack.Auth.SignUpAsync($"intrus-{stack.Run}@outside.invalid", AuthStackFixture.Password, Ct);
+        var code = await stack.Auth.RequestCodeAsync($"intrus2-{stack.Run}@outside.invalid", createUser: true, Ct);
 
         signUp.Status.Should().Be(HttpStatusCode.BadRequest, because: signUp.Describe());
         (signUp.Text("msg") ?? signUp.Text("message")).Should().Contain(DomainMessage);
@@ -94,7 +94,7 @@ public sealed class TC104_LocalAuthFlowTests(AuthStackFixture stack)
         RequireStack();
 
         var unknown = await stack.Auth.RecoverAsync($"fantoma-{stack.Run}@ura.example", Ct);
-        var outside = await stack.Auth.RecoverAsync($"strain-{stack.Run}@gmail.com", Ct);
+        var outside = await stack.Auth.RecoverAsync($"strain-{stack.Run}@outside.invalid", Ct);
 
         unknown.Status.Should().Be(HttpStatusCode.OK, because: unknown.Describe());
         outside.Status.Should().Be(HttpStatusCode.OK, because: outside.Describe());
@@ -106,11 +106,12 @@ public sealed class TC104_LocalAuthFlowTests(AuthStackFixture stack)
     [InlineData("Scurta-1Aa", "shorter than 12 characters")]
     [InlineData("fara-nicio-cifra-aici", "no digit")]
     [InlineData("FARA-MICI-1234-AICI", "no lower case letter")]
+    [InlineData("fara-majuscule-1234", "no upper case letter")]
     public async Task TC_104_a_a_weak_password_is_refused(string password, string reason)
     {
         RequireStack();
 
-        var signUp = await stack.Auth.SignUpAsync(stack.StudentAddress($"slab{Math.Abs(password.GetHashCode(StringComparison.Ordinal))}"), password, Ct);
+        var signUp = await stack.Auth.SignUpAsync(stack.StudentAddress($"slab{(uint)password.GetHashCode(StringComparison.Ordinal)}"), password, Ct);
 
         signUp.Status.Should().Be(HttpStatusCode.UnprocessableEntity, because: $"{reason}: {signUp.Describe()}");
         signUp.Text("error_code").Should().Be("weak_password");
@@ -129,6 +130,71 @@ public sealed class TC104_LocalAuthFlowTests(AuthStackFixture stack)
         first.Status.Should().Be(HttpStatusCode.OK, because: first.Describe());
         second.Status.Should().Be((HttpStatusCode)429, because: second.Describe());
         second.Text("error_code").Should().Be("over_email_send_rate_limit");
+    }
+
+    [Fact]
+    public async Task TC_104_a_a_password_change_can_be_confirmed_with_the_code_of_a_reauthentication_e_mail()
+    {
+        RequireStack();
+        var account = await stack.RegisterAsync(stack.StudentAddress("reautentificare"), Ct);
+        await stack.Mail.ClearAsync(account.Email, Ct);
+
+        // The confirmation e-mail of the sign-up started the one-minute limit of the address.
+        GoTrueResponse asked;
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(75);
+        do
+        {
+            asked = await stack.Auth.ReauthenticateAsync(account.AccessToken, Ct);
+            if (asked.Status == HttpStatusCode.OK)
+            {
+                break;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(5), Ct);
+        }
+        while (DateTimeOffset.UtcNow < deadline);
+
+        asked.Status.Should().Be(HttpStatusCode.OK, because: asked.Describe());
+        var text = await stack.Mail.WaitForTextAsync(account.Email, Ct);
+        var code = await stack.Mail.WaitForCodeAsync(account.Email, Ct);
+        var replacement = "Parola-noua-de-test-2027C";
+        var changed = await stack.Auth.UpdatePasswordAsync(account.AccessToken, replacement, code, Ct);
+
+        text.Should().NotContain("http", because: "the e-mail carries a code, never a link");
+        changed.Status.Should().Be(HttpStatusCode.OK, because: changed.Describe());
+    }
+
+    [Fact]
+    public async Task TC_104_a_an_address_change_is_confirmed_with_codes_only_and_then_shuts_the_account_out_of_the_api()
+    {
+        RequireStack();
+        var account = await stack.RegisterAsync(stack.StudentAddress("schimbare"), Ct);
+        (await stack.Get(account, "/api/v1/me", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var personal = $"personal-{stack.Run}@outside.invalid";
+        await stack.Mail.ClearAsync(personal, Ct);
+        await stack.Mail.ClearAsync(account.Email, Ct);
+
+        var change = await stack.Auth.UpdateEmailAsync(account.AccessToken, personal, Ct);
+
+        change.Status.Should().Be(HttpStatusCode.OK, because: change.Describe());
+        var toNew = await stack.Mail.WaitForTextAsync(personal, Ct);
+        var toCurrent = await stack.Mail.WaitForTextAsync(account.Email, Ct);
+        toNew.Should().NotContain("http", because: "the change e-mail carries a code, never a link");
+        toCurrent.Should().NotContain("http", because: "the change e-mail carries a code, never a link");
+
+        // Both mailboxes confirm (secure e-mail change); the provider then signs tokens for the new address, which the
+        // API refuses, because the account stays bound to the institutional address.
+        var fromCurrent = await stack.Auth.VerifyAsync(account.Email, await stack.Mail.WaitForCodeAsync(account.Email, Ct), "email_change", Ct);
+        var fromNew = await stack.Auth.VerifyAsync(personal, await stack.Mail.WaitForCodeAsync(personal, Ct), "email_change", Ct);
+        fromCurrent.Status.Should().Be(HttpStatusCode.OK, because: fromCurrent.Describe());
+        fromNew.Status.Should().Be(HttpStatusCode.OK, because: fromNew.Describe());
+        var moved = new TestAccount(personal, AuthStackFixture.Password)
+        {
+            AccessToken = fromNew.Text("access_token") ?? fromCurrent.Text("access_token")!,
+        };
+        var refused = await stack.Get(moved, "/api/v1/me", Ct);
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await AuthStackFixture.ProblemCodeAsync(refused, Ct)).Should().Be("identity.not_provisioned");
     }
 
     [Fact]

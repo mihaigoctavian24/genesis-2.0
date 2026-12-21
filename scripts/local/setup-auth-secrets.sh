@@ -29,9 +29,15 @@ case "${1:-}" in
   *) echo "usage: $0 [--check]" >&2; exit 2 ;;
 esac
 
+# The value with surrounding quotes removed, as the Supabase CLI reads it (KEY="v" and KEY='v' mean v).
 read_env_value() {
   [ -f "$env_file" ] || return 0
-  grep -E "^${name}=" "$env_file" | head -1 | cut -d= -f2- || true
+  awk -v k="$name" '
+    index($0, k "=") == 1 {
+      v = substr($0, length(k) + 2); sub(/[ \t\r]+$/, "", v)
+      if (v ~ /^".*"$/ || v ~ /^\x27.*\x27$/) v = substr(v, 2, length(v) - 2)
+      print v; exit
+    }' "$env_file"
 }
 
 read_user_secret() {
@@ -71,14 +77,14 @@ else
   chmod 600 "$env_file"
 fi
 
-# The value reaches dotnet through stdin (--json would also work), never through argv.
-(cd "$root" && printf '{"%s":"%s"}' "$key" "$value" | "$dotnet_cmd" user-secrets set --project "$app_host" >/dev/null)
+# The value reaches dotnet through stdin as JSON built by jq (escaped, never spliced into the text), never through argv.
+(cd "$root" && SECRET_VALUE="$value" jq -cn --arg k "$key" '{($k): $ENV.SECRET_VALUE}' | "$dotnet_cmd" user-secrets set --project "$app_host" >/dev/null)
 echo "stored the AppHost user secret $key"
 
 if [ "${GENESIS_SECRETS_SKIP_PUBLISHABLE_KEY:-0}" != "1" ] && command -v supabase >/dev/null 2>&1; then
   publishable="$(cd "$root" && supabase status -o env 2>/dev/null | sed -n 's/^PUBLISHABLE_KEY="\(.*\)"$/\1/p' | head -1 || true)"
   if [ -n "$publishable" ]; then
-    (cd "$root" && printf '{"Parameters:supabase-publishable-key":"%s"}' "$publishable" | "$dotnet_cmd" user-secrets set --project "$app_host" >/dev/null)
+    (cd "$root" && jq -cn --arg v "$publishable" '{"Parameters:supabase-publishable-key": $v}' | "$dotnet_cmd" user-secrets set --project "$app_host" >/dev/null)
     echo "stored the AppHost user secret Parameters:supabase-publishable-key"
   else
     echo "the Supabase stack is not running: run it, then run this script again to store the publishable key" >&2

@@ -107,7 +107,7 @@ public sealed class SRS_IAM_03_MembershipAuditTests(PostgresFixture postgres, Re
         (await client.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await EventsAsync("pending_student_membership", "create", Group)).Should().Be(1);
 
-        (await client.DeleteAsync($"{Students(Group)}/pending?email={email}", Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await client.PostAsync($"{Students(Group)}/pending/remove", Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await EventsAsync("pending_student_membership", "delete", Group)).Should().Be(1);
 
         (await ProvisioningSeed.ScalarAsync<long>(

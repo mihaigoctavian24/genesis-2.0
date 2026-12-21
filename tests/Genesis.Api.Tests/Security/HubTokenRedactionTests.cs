@@ -36,7 +36,7 @@ public sealed class HubTokenRedactionTests : IDisposable
         var response = await client.PostAsync($"{RealtimeSetup.HubPath}/negotiate?negotiateVersion=1&access_token={Marker}", null, Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-        AssertNothingRecorded(Marker);
+        await AssertNothingRecordedAsync(Marker);
     }
 
     [Fact]
@@ -48,14 +48,18 @@ public sealed class HubTokenRedactionTests : IDisposable
         var response = await client.PostAsync($"{RealtimeSetup.HubPath}/negotiate?negotiateVersion=1&access_token={token}", null, Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync(Ct));
-        AssertNothingRecorded(token);
-        AssertNothingRecorded("access_token");
+        await AssertNothingRecordedAsync(token);
+        await AssertNothingRecordedAsync("access_token");
     }
 
-    private void AssertNothingRecorded(string secret)
+    private async Task AssertNothingRecordedAsync(string secret)
     {
-        // The span ends after the response is written, so give the exporter a moment to see it.
-        Thread.Sleep(200);
+        // The span ends after the response is written, so wait (with a deadline) until the exporter has seen it.
+        var deadline = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(10);
+        while (!_factory.Activities.Any(a => a.DisplayName.Contains("/hubs/", StringComparison.Ordinal)) && DateTimeOffset.UtcNow < deadline)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(50), Ct);
+        }
 
         _factory.Activities.Where(a => a.DisplayName.Contains("/hubs/", StringComparison.Ordinal))
             .Should().NotBeEmpty()
