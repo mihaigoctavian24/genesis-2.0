@@ -1,7 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { localeOfPath } from "@/lib/auth/paths";
 import { requestVerification } from "@/lib/auth/mfa-bus";
-import { createBrowserSupabase } from "@/lib/supabase/client";
 import type { components, paths } from "./schema";
 
 export type MeDto = components["schemas"]["MeDto"];
@@ -164,17 +163,20 @@ export function redirectToLogin(): void {
 /**
  * The browser session is the token source (reading the session on the client is fine, it only feeds the bearer;
  * the server decides identity from the verified token). On the server there is no browser session: requests
- * from there use `createServerApi()`.
+ * from there use `createServerApi()`. The Supabase client is imported on first use, so pages that only call
+ * public endpoints (the sign-in screen) do not download it up front.
  */
 export const api = createApiClient({
   getAccessToken: async () => {
     if (typeof window === "undefined") {
       return null;
     }
+    const { createBrowserSupabase } = await import("@/lib/supabase/client");
     const { data } = await createBrowserSupabase().auth.getSession();
     return data.session?.access_token ?? null;
   },
   refresh: async () => {
+    const { createBrowserSupabase } = await import("@/lib/supabase/client");
     const { data } = await createBrowserSupabase().auth.refreshSession();
     return data.session?.access_token ?? null;
   },
