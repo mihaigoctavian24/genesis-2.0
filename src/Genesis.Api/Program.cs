@@ -1,6 +1,7 @@
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.OpenApi;
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Identity.Endpoints;
 
@@ -15,6 +16,7 @@ builder.IgnoreInboundTraceContext();
 builder.Services.AddGenesisProblemDetails();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
+builder.AddGenesisPersistence();
 builder.Services.AddGenesisOpenApi();
 
 var app = builder.Build();
