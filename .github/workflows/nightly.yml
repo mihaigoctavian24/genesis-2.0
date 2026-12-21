@@ -67,7 +67,9 @@ jobs:
           set -euo pipefail
           umask 077
           printf 'GENESIS_AUTH_HOOK_SECRET=v1,whsec_%s\n' "$(openssl rand -base64 32)" > supabase/.env
-          supabase gen signing-key | jq -s . > supabase/signing_keys.json
+          # Generated outside the project: inside it the CLI first reads the (not yet written) keys file of the config.
+          (cd "$RUNNER_TEMP" && supabase gen signing-key) | jq -s . > "$RUNNER_TEMP/signing_keys.json"
+          mv "$RUNNER_TEMP/signing_keys.json" supabase/signing_keys.json
           jq -e 'length == 1 and .[0].kty != null' supabase/signing_keys.json > /dev/null
 
       - name: Start the local Supabase stack
