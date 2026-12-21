@@ -1,7 +1,23 @@
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Modules.Identity.Application;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace Genesis.Api.Modules.Identity.Public;
 
-/// <summary>Anchor of the module namespace convention <c>Genesis.Api.Modules.&lt;Module&gt;.Public</c>.</summary>
+/// <summary>Anchor of the module namespace convention <c>Genesis.Api.Modules.&lt;Module&gt;.Public</c>, and its registration.</summary>
 public static class IdentityModule
 {
     public const string Name = "Identity";
+
+    /// <summary>
+    /// Registers the database-backed caller snapshot reader in place of the fail-closed default, and the after-commit
+    /// invalidation of the snapshot cache; idempotent.
+    /// </summary>
+    public static IServiceCollection AddIdentityModule(this IServiceCollection services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        services.Replace(ServiceDescriptor.Scoped<ICallerSnapshotReader, CallerSnapshotReader>());
+        services.TryAddSingleton<AccessChangeBus>();
+        return services;
+    }
 }

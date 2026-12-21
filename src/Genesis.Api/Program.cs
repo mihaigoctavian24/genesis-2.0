@@ -3,12 +3,14 @@ using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Infrastructure.Redis;
 using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Api.Modules.Calendar.Endpoints;
 using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Identity.Endpoints;
+using Genesis.Api.Modules.Identity.Public;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +25,7 @@ builder.Services.AddGenesisJson();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
 builder.AddGenesisAuthorization();
+builder.AddGenesisRedis();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))
 {
@@ -30,6 +33,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(Persist
     builder.Services.AddAvailabilityModule();
     builder.Services.AddBookingsModule();
     builder.Services.AddCalendarModule();
+    builder.Services.AddIdentityModule();
 }
 
 builder.Services.AddGenesisOpenApi();
