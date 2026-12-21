@@ -31,6 +31,10 @@ public sealed class CalendarApiFactory(TestDatabase database, string lockTimeout
     {
         builder.UseEnvironment("Testing");
 
+        // Program decides whether to register the modules from the connection string while the builder is still being
+        // set up, before the in-memory configuration below reaches it; a host setting is visible at that point.
+        builder.UseSetting("ConnectionStrings:genesis", Database.ConnectionString(DatabaseRoles.Api));
+
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
             var settings = new Dictionary<string, string?>
