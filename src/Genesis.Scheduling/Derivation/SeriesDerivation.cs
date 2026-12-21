@@ -115,9 +115,9 @@ public static class SeriesDerivation
             return Single(SeriesPattern.Biweekly, [odd, even], false);
         }
 
-        // Unequal parities: the parity of the period's first week wins (BR-09, Q-04).
-        var firstIsOdd = period.FirstWeek!.Value % 2 == 1;
-        return Single(SeriesPattern.Biweekly, [firstIsOdd ? odd : even], false);
+        // Unequal parities: the parity with more weeks wins. On a contiguous period that is always the parity of its
+        // first week (BR-09, Q-04); on a non-contiguous one (D-08) it keeps a "biweekly" series from losing most weeks.
+        return Single(SeriesPattern.Biweekly, [odd.Count > even.Count ? odd : even], false);
     }
 
     private static DerivationResult DeriveCustom(DerivationRequest request)

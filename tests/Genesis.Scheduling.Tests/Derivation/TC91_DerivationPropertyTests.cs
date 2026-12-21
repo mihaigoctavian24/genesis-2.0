@@ -59,4 +59,8 @@ public sealed class TC91_DerivationPropertyTests
             && (domain[0] & domain[1]).IsEmpty
             && (domain[0] | domain[1]) == c.Period;
     }
+
+    [GenesisProperty]
+    public bool PT_16_free_biweekly_keeps_at_least_half_of_any_period(ComponentCase c) =>
+        Derive(c, RecurrencePolicy.Biweekly).Single().MaskDomain.All(m => 2 * m.Count >= c.Period.Count);
 }
