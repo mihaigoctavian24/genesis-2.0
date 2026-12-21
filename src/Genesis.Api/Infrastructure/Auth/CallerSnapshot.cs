@@ -14,7 +14,8 @@ public sealed record ScopedRole(string Role, Guid? FacultyId, Guid? ProgramId);
 
 /// <summary>
 /// What the database says about the caller, read on every request and never taken from the token: account state, e-mail,
-/// role grants, the student groups the caller belongs to and the teacher record linked to the account.
+/// role grants, the student groups the caller belongs to and the teacher record linked to the account (the id of the
+/// teacher row whose <c>user_id</c> is the caller, read by Identity through its read-only teacher reference; null when none).
 /// </summary>
 public sealed record CallerSnapshot(
     Guid UserId,

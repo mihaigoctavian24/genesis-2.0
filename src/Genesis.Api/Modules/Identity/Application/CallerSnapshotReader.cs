@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Identity.Persistence;
@@ -7,10 +8,15 @@ namespace Genesis.Api.Modules.Identity.Application;
 
 /// <summary>
 /// Reads the caller snapshot: the cache first, then the database in a read-only system scope (no user is the actor yet, so
-/// the lookup is not audited as the caller's work). A subject without an account is reported as not provisioned and is
-/// never cached, so provisioning takes effect on the next request.
+/// the lookup is not audited as the caller's work). A subject without an account is provisioned on this first request
+/// when the institution's rules allow it (<see cref="IdentityProvisioning"/>) and the snapshot is read again after that
+/// commit; otherwise it is reported as not provisioned and is never cached.
 /// </summary>
-internal sealed class CallerSnapshotReader(IUnitOfWork unitOfWork, ICallerSnapshotCache cache) : ICallerSnapshotReader
+internal sealed class CallerSnapshotReader(
+    IUnitOfWork unitOfWork,
+    ICallerSnapshotCache cache,
+    IdentityProvisioning provisioning,
+    IHttpContextAccessor accessor) : ICallerSnapshotReader
 {
     public async ValueTask<CallerSnapshot> ReadAsync(Guid userId, CancellationToken ct)
     {
@@ -21,12 +27,29 @@ internal sealed class CallerSnapshotReader(IUnitOfWork unitOfWork, ICallerSnapsh
         }
 
         var snapshot = await LoadAsync(userId, ct);
+        if (snapshot.State == CallerState.NotProvisioned && await TryProvisionAsync(userId, ct))
+        {
+            snapshot = await LoadAsync(userId, ct);
+        }
+
         if (snapshot.State != CallerState.NotProvisioned)
         {
             await cache.SetAsync(snapshot, ct);
         }
 
         return snapshot;
+    }
+
+    // Only the request's own principal can create its account: the subject must be the token's subject.
+    private async Task<bool> TryProvisionAsync(Guid userId, CancellationToken ct)
+    {
+        var principal = accessor.HttpContext?.User;
+        if (!Guid.TryParse(principal?.FindFirstValue("sub"), out var subject) || subject != userId)
+        {
+            return false;
+        }
+
+        return await provisioning.ProvisionAsync(userId, CallerClaims.From(principal), ct);
     }
 
     private async Task<CallerSnapshot> LoadAsync(Guid userId, CancellationToken ct)
@@ -64,7 +87,12 @@ internal sealed class CallerSnapshotReader(IUnitOfWork unitOfWork, ICallerSnapsh
             .Select(m => m.StudentGroupId)
             .ToListAsync(ct);
 
-        return new CallerSnapshot(userId, ParseState(user.Status), user.Email, roles, groups, TeacherId: null);
+        var teacherId = await db.TeacherRefs.AsNoTracking()
+            .Where(t => t.UserId == userId)
+            .Select(t => (Guid?)t.Id)
+            .FirstOrDefaultAsync(ct);
+
+        return new CallerSnapshot(userId, ParseState(user.Status), user.Email, roles, groups, teacherId);
     }
 
     // An unknown status is the most restrictive known state; the database CHECK makes this unreachable.

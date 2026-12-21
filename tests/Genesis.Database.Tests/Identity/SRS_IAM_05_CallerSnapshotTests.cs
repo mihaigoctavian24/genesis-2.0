@@ -4,6 +4,7 @@ using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Identity.Application;
 using Genesis.Database.Tests.Identity.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -47,7 +48,13 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
     private RedisCallerSnapshotCache NewCache(IConnectionMultiplexer? connection = null) =>
         new(connection ?? _multiplexer, NullLogger<RedisCallerSnapshotCache>.Instance);
 
-    private CallerSnapshotReader NewReader(ICallerSnapshotCache cache) => new(NewUnitOfWork(), cache);
+    // No HTTP context: the reader never provisions, so a subject without an account stays not provisioned.
+    private CallerSnapshotReader NewReader(ICallerSnapshotCache cache)
+    {
+        var unitOfWork = NewUnitOfWork();
+        var provisioning = new IdentityProvisioning(unitOfWork, [], new AccessChangeBus(cache), TimeProvider.System, NullLogger<IdentityProvisioning>.Instance);
+        return new CallerSnapshotReader(unitOfWork, cache, provisioning, new HttpContextAccessor());
+    }
 
     [Fact]
     public async Task A_subject_without_an_account_is_not_provisioned_and_nothing_is_written_or_cached()

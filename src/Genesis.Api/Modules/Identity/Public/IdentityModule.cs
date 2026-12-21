@@ -10,14 +10,16 @@ public static class IdentityModule
     public const string Name = "Identity";
 
     /// <summary>
-    /// Registers the database-backed caller snapshot reader in place of the fail-closed default, and the after-commit
-    /// invalidation of the snapshot cache; idempotent.
+    /// Registers the database-backed caller snapshot reader in place of the fail-closed default, the after-commit
+    /// invalidation of the snapshot cache, first-login provisioning and the services behind <c>/me</c> and <c>/institution</c>; idempotent.
     /// </summary>
     public static IServiceCollection AddIdentityModule(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
         services.Replace(ServiceDescriptor.Scoped<ICallerSnapshotReader, CallerSnapshotReader>());
         services.TryAddSingleton<AccessChangeBus>();
+        services.AddHttpContextAccessor();
+        services.TryAddScoped<IdentityProvisioning>();
         return services;
     }
 }

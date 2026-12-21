@@ -22,6 +22,9 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     /// <summary>Read-only: student groups with their faculty, until the academic module offers this as a port.</summary>
     public DbSet<StudentGroupRef> StudentGroups => Set<StudentGroupRef>();
 
+    /// <summary>Read-only: the teacher records that are linked to a user, until the availability module offers this as a port.</summary>
+    public DbSet<TeacherRef> TeacherRefs => Set<TeacherRef>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Institution>(entity =>
@@ -107,6 +110,14 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             entity.ToSqlQuery("SELECT g.id, p.faculty_id FROM genesis.student_group g JOIN genesis.program p ON p.id = g.program_id");
             entity.Property(x => x.Id).HasColumnName("id");
             entity.Property(x => x.FacultyId).HasColumnName("faculty_id");
+        });
+
+        modelBuilder.Entity<TeacherRef>(entity =>
+        {
+            entity.HasNoKey();
+            entity.ToSqlQuery("SELECT t.id, t.user_id FROM genesis.teacher t WHERE t.user_id IS NOT NULL");
+            entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.UserId).HasColumnName("user_id");
         });
 
         ModelConventions.Apply(modelBuilder);
