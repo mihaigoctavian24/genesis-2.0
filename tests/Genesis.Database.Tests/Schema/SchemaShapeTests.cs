@@ -21,6 +21,10 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
         ["department", "program", "student_group", "course", "course_offering", "offering_audience",
          "offering_component", "component_section", "section_group", "section_teacher"];
 
+    public static TheoryData<string> TeacherIdentityAndProfileTables() =>
+        ["teacher", "teacher_faculty_assignment", "teacher_availability", "teacher_unavailability",
+         "app_user", "role_assignment", "student_membership", "engine_profile"];
+
     private async Task<T> ScalarAsync<T>(string sql)
     {
         await using var connection = await _db.OpenAsync(DatabaseRoles.Admin);
@@ -44,6 +48,29 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Theory]
     [MemberData(nameof(AcademicStructureTables))]
     public Task AcademicStructureTableExists(string table) => AssertTableExistsAsync(table);
+
+    [Theory]
+    [MemberData(nameof(TeacherIdentityAndProfileTables))]
+    public Task TeacherIdentityAndProfileTableExists(string table) => AssertTableExistsAsync(table);
+
+    [Fact]
+    public async Task GenesisSchemaHasExactlyTheReferenceAndStructureTables()
+    {
+        Assert.Equal(29L, await ScalarAsync<long>(
+            """
+            SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
+            """));
+    }
+
+    [Theory]
+    [InlineData("section_teacher_teacher_fk")]
+    [InlineData("teacher_user_fk")]
+    [InlineData("faculty_home_building_fk")]
+    [InlineData("offering_audience_requested_by_fk")]
+    public async Task DeferredForeignKeyExists(string name) =>
+        Assert.True(await ScalarAsync<bool>(
+            $"SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '{name}' AND contype = 'f')"));
 
     [Fact]
     public async Task NoApplicationRelationInPublicSchema()
