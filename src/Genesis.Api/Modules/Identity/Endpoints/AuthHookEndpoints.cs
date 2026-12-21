@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Modules.Identity.Application;
 
 namespace Genesis.Api.Modules.Identity.Endpoints;
@@ -22,6 +23,7 @@ internal static partial class AuthHookEndpoints
         app.MapPost(Route, HandleAsync)
             .WithName(EndpointName)
             .AllowAnonymous()
+            .RequireRateLimiting(RateLimitSetup.Hook)
             .ExcludeFromDescription();
         return app;
     }

@@ -1,5 +1,6 @@
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Http;
+using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Modules.Identity.Application;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Identity;
@@ -24,6 +25,7 @@ internal static class InstitutionEndpoints
             .WithTags(MeEndpoints.Tag)
             .WithSummary("Returns the institution's public record: names, logo and e-mail domains. Needs no sign-in.")
             .AllowAnonymous()
+            .RequireRateLimiting(RateLimitSetup.Anon)
             .Produces<InstitutionDto>(StatusCodes.Status200OK)
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 

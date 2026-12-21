@@ -3,6 +3,7 @@ using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Infrastructure.Redis;
 using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Availability.Public;
@@ -22,9 +23,11 @@ if (!ServiceDefaultsExtensions.IsOpenApiDocumentGeneration)
 builder.IgnoreInboundTraceContext();
 builder.Services.AddGenesisProblemDetails();
 builder.Services.AddGenesisJson();
+builder.AddGenesisForwardedHeaders();
 builder.AddGenesisCors();
 builder.AddGenesisAuthentication();
 builder.AddGenesisAuthorization();
+builder.AddGenesisRateLimiting();
 builder.Services.AddOptions<AuthHookOptions>().BindConfiguration(AuthOptions.SectionName);
 builder.Services.AddSingleton<StandardWebhookVerifier>();
 builder.AddGenesisRedis();
@@ -42,12 +45,14 @@ builder.Services.AddGenesisOpenApi();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseCorrelationId();
 app.UseApiResponseHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCors();
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseActiveCallerGate();
 app.UseAuthorization();
 
@@ -64,6 +69,7 @@ if (app.Environment.IsDevelopment())
 app.MapAuthHook();
 
 var v1 = app.MapGroup("/api/v1").RequireAuthorization().RequireCors(CorsSetup.PolicyName);
+v1.RequireRateLimiting(RateLimitSetup.Default);
 v1.MapIdentityEndpoints();
 v1.MapCalendarEndpoints();
 
