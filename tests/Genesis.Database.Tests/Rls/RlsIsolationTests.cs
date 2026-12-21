@@ -116,17 +116,19 @@ public sealed class RlsIsolationTests(ScenarioFixture fixture) : IClassFixture<S
     [Fact]
     public async Task TC74_a_pooled_connection_keeps_no_context_after_the_transaction_commits()
     {
-        // A pool of its own with a single connection, so the second open must return the very connection the first used.
+        // A data source of its own with a single connection, so the second open must return the very connection the first used.
+        // Test databases being dropped in parallel call ClearAllPools, which empties the pools of plain connection strings
+        // but not those of an explicitly built data source.
         var pooled = new NpgsqlConnectionStringBuilder(fixture.Database.ConnectionString(DatabaseRoles.Api))
         {
             Pooling = true,
             MaxPoolSize = 1,
             ApplicationName = "tc74_pooled_reuse",
         }.ConnectionString;
+        await using var dataSource = NpgsqlDataSource.Create(pooled);
         int firstPid;
-        await using (var first = new NpgsqlConnection(pooled))
+        await using (var first = await dataSource.OpenConnectionAsync(TestContext.Current.CancellationToken))
         {
-            await first.OpenAsync(TestContext.Current.CancellationToken);
             await using var transaction = await first.BeginTransactionAsync(TestContext.Current.CancellationToken);
             await SqlHelpers.SetContextAsync(first, transaction, Sc.User1, [Sc.F1], DeanOffice);
             await using (var inside = new NpgsqlCommand("SELECT current_setting('genesis.faculty_ids', true), pg_backend_pid()", first, transaction))
@@ -140,8 +142,7 @@ public sealed class RlsIsolationTests(ScenarioFixture fixture) : IClassFixture<S
             await transaction.CommitAsync(TestContext.Current.CancellationToken);
         }
 
-        await using var second = new NpgsqlConnection(pooled);
-        await second.OpenAsync(TestContext.Current.CancellationToken);
+        await using var second = await dataSource.OpenConnectionAsync(TestContext.Current.CancellationToken);
         await using var command = new NpgsqlCommand(
             "SELECT pg_backend_pid(), current_setting('genesis.faculty_ids', true), current_setting('genesis.roles', true), current_setting('genesis.user_id', true), cardinality(genesis.ctx_faculty_ids())",
             second);
