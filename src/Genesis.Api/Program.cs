@@ -10,6 +10,7 @@ using Genesis.Api.Infrastructure.Realtime;
 using Genesis.Api.Infrastructure.Redis;
 using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Availability.Public;
+using Genesis.Api.Modules.Bookings.Endpoints;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Api.Modules.Calendar.Endpoints;
 using Genesis.Api.Modules.Calendar.Public;
@@ -84,6 +85,7 @@ v1.RequireRateLimiting(RateLimitSetup.Default);
 v1.MapIdentityEndpoints();
 v1.MapCalendarEndpoints();
 v1.MapSpacesEndpoints();
+v1.MapBookingsEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems
 // (UseStatusCodePages); the fallback authorization policy still answers 401 to anonymous callers first.

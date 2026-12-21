@@ -1,6 +1,8 @@
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Modules.Spaces.Application;
+using Genesis.Api.Modules.Spaces.Public;
+using Genesis.Contracts;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Spaces;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +33,40 @@ internal static class RoomEndpoints
             .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status409Conflict, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json");
+
+        v1.MapGet(
+                "/rooms",
+                async (
+                    [FromQuery] string[]? building,
+                    [FromQuery] int? floor,
+                    [FromQuery] int? minCapacity,
+                    [FromQuery] string[]? type,
+                    [FromQuery] string[]? feature,
+                    [FromQuery] string? q,
+                    [FromQuery] bool? active,
+                    [FromQuery] string? purpose,
+                    [FromQuery] bool? includeVirtual,
+                    [FromQuery] string? sort,
+                    [FromQuery] string? cursor,
+                    [FromQuery] int? limit,
+                    HttpRequest request,
+                    HttpResponse response,
+                    [FromServices] Rooms rooms,
+                    CancellationToken ct) =>
+                    (await rooms.SearchAsync(
+                            new RoomSearchQuery(building, floor, minCapacity, type, feature, q, active, purpose, includeVirtual, sort, cursor, limit),
+                            request.QueryString.Value ?? string.Empty,
+                            ct))
+                        .ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Page)))
+            .WithName("listRooms")
+            .WithTags(SpacesEndpoints.Tag)
+            .WithSummary("Searches rooms by building, floor, minimum capacity, type, features, text, activity and purpose; the smallest sufficient room comes first with a minimum capacity. Answers 304 to a matching If-None-Match.")
+            .RequireAuthorization(Policies.RoomsRead)
+            .Produces<Page<RoomDto>>(StatusCodes.Status200OK)
+            .ProducesNotModified()
+            .Produces<GenesisProblem>(StatusCodes.Status400BadRequest, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json");
 
         v1.MapGet(
                 "/rooms/{id:guid}",

@@ -54,4 +54,20 @@ public interface IRoomService
 
     /// <summary>Every active room, from the reference cache, in its own read-only unit of work.</summary>
     Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Checks the parameters of a room search against the room-feature catalog (from the reference cache): a feature the catalog
+    /// does not have is 400 <c>spaces.room.unknown_feature</c>, any other value that does not fit is 400 <c>request.malformed</c>.
+    /// </summary>
+    Task<SpacesResult<RoomSearchCriteria>> ParseSearchAsync(RoomSearchQuery query, CancellationToken ct);
+
+    /// <summary>
+    /// Searches the rooms on the cached, unfiltered list, filtered in memory (D-44), for callers that hold no transaction of their own.
+    /// </summary>
+    Task<SpacesResult<RoomSearchPage>> SearchAsync(RoomSearchCriteria criteria, CancellationToken ct);
+
+    /// <summary>
+    /// Searches the rooms in SQL inside the caller's transaction, never reading the cache; same clauses, order and paging as the cached search.
+    /// </summary>
+    Task<SpacesResult<RoomSearchPage>> SearchAsync(IUnitOfWorkScope scope, RoomSearchCriteria criteria, CancellationToken ct);
 }

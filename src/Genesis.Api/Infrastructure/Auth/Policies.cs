@@ -12,6 +12,9 @@ public static class Policies
     /// <summary>Reading rooms: administrator, general secretariat, faculty secretariat, dean office or teacher.</summary>
     public const string RoomsRead = "rooms.read";
 
+    /// <summary>Asking which rooms are free in an interval: administrator, general secretariat or faculty secretariat.</summary>
+    public const string RoomAvailabilityRead = "rooms.availability";
+
     /// <summary>Identity administration: administrator.</summary>
     public const string IdentityAdmin = "identity.admin";
 

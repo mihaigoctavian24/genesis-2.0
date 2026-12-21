@@ -357,6 +357,25 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
     public async Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct) =>
         [.. (await rows.RoomsAsync(ct)).Where(r => r.Room.IsActive)];
 
+    /// <inheritdoc />
+    public async Task<SpacesResult<RoomSearchCriteria>> ParseSearchAsync(RoomSearchQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        var catalog = (await rows.FeaturesAsync(ct)).ToDictionary(f => f.Feature.Key, f => SpacesViews.ToFeature(f.Feature), StringComparer.Ordinal);
+        return RoomSearchParser.Parse(query, catalog);
+    }
+
+    /// <inheritdoc />
+    public async Task<SpacesResult<RoomSearchPage>> SearchAsync(RoomSearchCriteria criteria, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(criteria);
+        return RoomFilter.Search(await rows.RoomsAsync(ct), criteria);
+    }
+
+    /// <inheritdoc />
+    public Task<SpacesResult<RoomSearchPage>> SearchAsync(IUnitOfWorkScope scope, RoomSearchCriteria criteria, CancellationToken ct) =>
+        RoomSearch.SearchAsync(scope, criteria, ct);
+
     private static void CheckShape(string roomType, int floor, int? capacity, string bookingPolicy, Guid? priorityFacultyId, Dictionary<string, string[]> errors)
     {
         if (!RoomTypes.All.Contains(roomType))

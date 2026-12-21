@@ -379,12 +379,28 @@ endpoints:
 
   - id: getRoom
     request: { route: "GET /api/v1/rooms/{room}" }
-    outcomes:
+    outcomes: &roomsRead
       admin: allow
       general_secretariat: allow
       faculty_secretariat: allow
       dean_office: allow
       teacher: allow
+      student: deny
+      anonymous: unauthenticated
+
+  - id: listRooms
+    request: { route: "GET /api/v1/rooms" }
+    outcomes: *roomsRead
+
+  # Which rooms are free reveals the occupancy of every faculty, so it is for the secretariats and administrators only (P09.7).
+  - id: listAvailableRooms
+    request: { route: "GET /api/v1/rooms/availability?from=2030-01-01T08:00:00Z&to=2030-01-01T10:00:00Z" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
       student: deny
       anonymous: unauthenticated
 

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Modules.Spaces.Domain;
 using Genesis.Api.Modules.Spaces.Public;
+using Genesis.Contracts;
 using Genesis.Contracts.Spaces;
 
 namespace Genesis.Api.Modules.Spaces.Application;
@@ -22,6 +23,11 @@ internal sealed record RoomFeaturesView(IReadOnlyList<RoomFeatureDto> Features, 
 /// <param name="Feature">The entry in its API form.</param>
 /// <param name="ETag">The row's entity tag.</param>
 internal sealed record RoomFeatureView(RoomFeatureDto Feature, string ETag);
+
+/// <summary>One page of a room search with the entity tag of that page.</summary>
+/// <param name="Page">The rooms, with the cursor of the next page.</param>
+/// <param name="ETag">The tag of the query and of every room on the page.</param>
+internal sealed record RoomsView(Page<RoomDto> Page, string ETag);
 
 /// <summary>The mapping of Spaces rows to their API form and the entity tags they are served under.</summary>
 internal static class SpacesViews

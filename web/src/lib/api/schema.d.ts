@@ -484,7 +484,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Searches rooms by building, floor, minimum capacity, type, features, text, activity and purpose; the smallest sufficient room comes first with a minimum capacity. Answers 304 to a matching If-None-Match. */
+        get: operations["listRooms"];
         put?: never;
         /** Creates a room; features are validated against the catalog, a number already used in the building is 409. */
         post: operations["createRoom"];
@@ -522,6 +523,23 @@ export interface paths {
         get?: never;
         /** Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole. */
         put: operations["putRoomComposition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the active rooms that are free in an interval (from and to, or semester, week, day, start and end), with the filters of GET /rooms; the smallest sufficient room comes first with a minimum capacity. */
+        get: operations["listAvailableRooms"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -935,6 +953,15 @@ export interface components {
             hasMore: boolean;
         };
         /** @description A page of a cursor-paginated list (P09 §1). */
+        PageOfRoomDto: {
+            /** @description The items of this page, in the order of the list. */
+            items: components["schemas"]["RoomDto"][];
+            /** @description The opaque cursor of the next page, or null on the last page. */
+            nextCursor: null | string;
+            /** @description True when another page follows. */
+            hasMore: boolean;
+        };
+        /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfUserDto: {
             /** @description The items of this page, in the order of the list. */
             items: components["schemas"]["UserDto"][];
@@ -995,6 +1022,46 @@ export interface components {
              * @description The program the grant is scoped to, or null.
              */
             programId: null | string;
+        };
+        /** @description A room that is free in the interval asked for. */
+        RoomAvailabilityDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The building the room is in.
+             */
+            buildingId: string;
+            /** @description The code of that building. */
+            buildingCode: string;
+            /** @description The room number, unique inside its building. */
+            number: string;
+            /** @description Display name, when the room has one. */
+            name: null | string;
+            /**
+             * Format: int32
+             * @description Floor, negative below ground.
+             */
+            floor: number;
+            /**
+             * Format: int32
+             * @description Seats; null exactly for a `virtual` room.
+             */
+            capacity: null | number;
+            /** @description The type of the room. */
+            roomType: string;
+            /** @description The room's features: a JSON object keyed by the room-feature catalog. */
+            features: components["schemas"]["JsonElement"];
+            /** @description True for a room used only for events. */
+            eventsOnly: boolean;
+            /**
+             * Format: int32
+             * @description Position of the room among the free ones in the order asked for, from 1; with a minimum capacity, 1 is the smallest sufficient room.
+             */
+            capacityFit: number;
         };
         /** @description Body of `PUT /rooms/{id}/composition`: the complete set of parts of a divisible room. */
         RoomCompositionUpdate: {
@@ -4056,6 +4123,73 @@ export interface operations {
             };
         };
     };
+    listRooms: {
+        parameters: {
+            query?: {
+                building?: string[];
+                floor?: number;
+                minCapacity?: number;
+                type?: string[];
+                feature?: string[];
+                q?: string;
+                active?: boolean;
+                purpose?: string;
+                includeVirtual?: boolean;
+                sort?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfRoomDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
     createRoom: {
         parameters: {
             query?: never;
@@ -4359,6 +4493,79 @@ export interface operations {
             };
             /** @description Precondition Required */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listAvailableRooms: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                semester?: string;
+                week?: number;
+                day?: number;
+                start?: string;
+                end?: string;
+                building?: string[];
+                floor?: number;
+                minCapacity?: number;
+                type?: string[];
+                feature?: string[];
+                q?: string;
+                purpose?: string;
+                includeVirtual?: boolean;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomAvailabilityDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

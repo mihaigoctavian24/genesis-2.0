@@ -1,6 +1,7 @@
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Spaces.Public;
+using Genesis.Contracts;
 using Genesis.Contracts.Spaces;
 
 namespace Genesis.Api.Modules.Spaces.Application;
@@ -16,6 +17,32 @@ internal sealed class Rooms(IUnitOfWork unitOfWork, ICallerContext caller, RoomS
     {
         var room = await rows.RoomAsync(id, ct);
         return room is null ? SpacesValidation.NotFound<RoomInfo>("room") : SpacesResult.Success(room);
+    }
+
+    /// <summary>
+    /// One page of the rooms matching the search, from the cached list (D-44), with an entity tag over the query and the rooms on
+    /// the page. A parameter that is not valid, or a feature outside the catalog, is 400.
+    /// </summary>
+    /// <param name="query">The raw search parameters.</param>
+    /// <param name="queryString">The request's query string, which the entity tag is made specific to.</param>
+    /// <param name="ct">Cancellation.</param>
+    public async Task<SpacesResult<RoomsView>> SearchAsync(RoomSearchQuery query, string queryString, CancellationToken ct)
+    {
+        var criteria = await roomService.ParseSearchAsync(query, ct);
+        if (!criteria.IsSuccess)
+        {
+            return criteria.FailureAs<RoomsView>();
+        }
+
+        var found = await roomService.SearchAsync(criteria.Value, ct);
+        if (!found.IsSuccess)
+        {
+            return found.FailureAs<RoomsView>();
+        }
+
+        var page = found.Value;
+        var tag = SpacesViews.CollectionTag("rooms?" + queryString, page.Items.Select(i => i.ETag).Append("next:" + page.NextCursor));
+        return SpacesResult.Success(new RoomsView(new Page<RoomDto>([.. page.Items.Select(i => i.Room)], page.NextCursor, page.HasMore), tag));
     }
 
     /// <summary>Creates a room; a number already used in the building is 409, an invalid definition 422 with the field errors.</summary>
