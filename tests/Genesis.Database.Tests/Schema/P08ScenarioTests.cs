@@ -259,6 +259,25 @@ public sealed class P08ScenarioTests(ScenarioFixture fixture) : IClassFixture<Sc
         await s.ExpectErrorAsync("23514", "placement_version_editable", InsertPlacement, version, Sc.Series1, Sc.F1, "08:00", Sc.Room1, 5L);
     }
 
+    [Fact]
+    public async Task A_placement_cannot_be_moved_out_of_a_published_version()
+    {
+        // A-WR-06: the guard checked only the target version, so a published row could be moved into a draft.
+        await using var s = await Owner();
+        var published = Guid.CreateVersion7();
+        var draft = Guid.CreateVersion7();
+        await s.ExecAsync(
+            "INSERT INTO timetable_version (id, timetable_id, faculty_id, version_no, status) VALUES ($1, $3, $4, 7, 'draft'), ($2, $3, $4, 8, 'draft')",
+            published, draft, Sc.Timetable1, Sc.F1);
+        (await s.ExecAsync(InsertPlacement, published, Sc.Series1, Sc.F1, "08:00", Sc.Room1, 5L)).Should().Be(1);
+        await s.ExecAsync("UPDATE timetable_version SET status = 'published', published_at = now() WHERE id = $1", published);
+
+        await s.ExpectErrorAsync(
+            "23514", "placement_version_editable", "UPDATE placement SET version_id = $2 WHERE version_id = $1", published, draft);
+        await s.ExpectErrorAsync(
+            "23514", "placement_version_editable", "UPDATE placement SET start_time = '09:00' WHERE version_id = $1", published);
+    }
+
     // ---- runs and the outbox ----------------------------------------------------------------------------------
 
     [Fact]
