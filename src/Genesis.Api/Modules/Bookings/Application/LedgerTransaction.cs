@@ -99,6 +99,7 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
             ValidateProbe(probe);
         }
 
+        ThrowIfFailed();
         try
         {
             await using var command = new NpgsqlCommand(OverlapSql, scope.Connection, scope.Transaction);
@@ -119,9 +120,15 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
                     reader.IsDBNull(6) ? null : reader.GetGuid(6)));
             }
         }
-        catch (Exception exception) when (LedgerErrors.Translate(exception) is { } conflict)
+        catch (Exception exception)
         {
-            throw conflict;
+            scope.MarkFailed();
+            if (LedgerErrors.Translate(exception) is { } conflict)
+            {
+                throw conflict;
+            }
+
+            throw;
         }
 
         return overlaps;
@@ -129,6 +136,7 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
 
     public async Task CommitAsync(CancellationToken ct = default)
     {
+        ThrowIfFailed();
         try
         {
             await scope.CommitAsync(ct);
@@ -195,6 +203,7 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
 
     private async Task<int> RunAsync(string sql, object?[] values, CancellationToken ct)
     {
+        ThrowIfFailed();
         try
         {
             await using var command = new NpgsqlCommand(sql, scope.Connection, scope.Transaction);
@@ -205,9 +214,25 @@ internal sealed class LedgerTransaction(IUnitOfWorkScope scope, Guid semesterId)
 
             return await command.ExecuteNonQueryAsync(ct);
         }
-        catch (Exception exception) when (LedgerErrors.Translate(exception) is { } conflict)
+        catch (Exception exception)
         {
-            throw conflict;
+            scope.MarkFailed();
+            if (LedgerErrors.Translate(exception) is { } conflict)
+            {
+                throw conflict;
+            }
+
+            throw;
+        }
+    }
+
+    // A statement that fails aborts the PostgreSQL transaction, and COMMIT would then roll back silently, so every failure
+    // marks the scope failed and no later call may report success for work that is gone.
+    private void ThrowIfFailed()
+    {
+        if (scope.IsFailed)
+        {
+            throw new InvalidOperationException("The ledger transaction already failed; it can only be rolled back.");
         }
     }
 }

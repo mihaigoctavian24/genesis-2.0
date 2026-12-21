@@ -31,8 +31,17 @@ internal sealed class UnitOfWorkScope(
         return dbContext;
     }
 
+    public bool IsFailed { get; private set; }
+
+    public void MarkFailed() => IsFailed = true;
+
     public async Task CommitAsync(CancellationToken ct = default)
     {
+        if (IsFailed)
+        {
+            throw new InvalidOperationException("A step of this unit of work failed; it can only be rolled back.");
+        }
+
         await Transaction.CommitAsync(ct);
     }
 

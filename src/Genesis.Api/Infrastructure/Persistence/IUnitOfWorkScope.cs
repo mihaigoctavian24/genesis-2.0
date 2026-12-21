@@ -19,5 +19,15 @@ public interface IUnitOfWorkScope : IAsyncDisposable
     TContext CreateDbContext<TContext>()
         where TContext : DbContext;
 
+    /// <summary>Whether a step of the unit of work failed; a failed scope refuses <see cref="CommitAsync"/>.</summary>
+    bool IsFailed { get; }
+
+    /// <summary>
+    /// Records that a step failed. PostgreSQL answers COMMIT on an aborted transaction with a silent rollback, and a
+    /// failure behind a savepoint leaves the transaction healthy but incomplete; either way the work must not commit.
+    /// </summary>
+    void MarkFailed();
+
+    /// <summary>Commits; throws <see cref="InvalidOperationException"/> when the scope was marked failed.</summary>
     Task CommitAsync(CancellationToken ct = default);
 }

@@ -89,6 +89,35 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Ledger_after_a_caught_refusal_the_transaction_cannot_commit_and_nothing_persists()
+    {
+        await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_after_a_caught_refusal_the_transaction_cannot_commit_and_nothing_persists));
+        var sc = clone.Data;
+        await using var dataSource = ApiSource(clone);
+        var context = TestRlsContextProvider.ForFaculties(sc.User1, sc.F1);
+        var ledger = LedgerOver(dataSource);
+
+        await using (var first = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            await first.InsertBatchAsync([Draft(sc, "room", sc.Room1, 9)], Ct);
+            await first.CommitAsync(Ct);
+        }
+
+        await using (var tx = await ledger.BeginAsync(sc.OpenSemester, context, Ct))
+        {
+            await tx.InsertBatchAsync([Draft(sc, "teacher", sc.Teacher1, 9) with { Title = "Lost write" }], Ct);
+            var conflict = await Assert.ThrowsAsync<CommitmentConflictException>(() => tx.InsertBatchAsync([Draft(sc, "room", sc.Room1, 9)], Ct));
+            conflict.Code.Should().Be(ErrorCodes.CommitmentOverlap);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tx.FindOverlapsAsync([Draft(sc, "room", sc.Room2, 9)], Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tx.CommitAsync(Ct));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => tx.Scope.CommitAsync(Ct));
+        }
+
+        (await RowsAsync(clone, "SELECT 1 FROM commitment WHERE title = 'Lost write'")).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Ledger_another_faculty_is_refused_as_forbidden_not_as_an_overlap()
     {
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_another_faculty_is_refused_as_forbidden_not_as_an_overlap));
