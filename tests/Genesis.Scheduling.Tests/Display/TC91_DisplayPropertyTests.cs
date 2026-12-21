@@ -56,4 +56,8 @@ public sealed class TC91_DisplayPropertyTests
     [GenesisProperty]
     public bool TC_11_the_module_separator_follows_week_7_only_when_a_later_week_exists(WeekMask mask, WeekCount weeks) =>
         WeekStrip.Derive(mask, weeks.Value, "M2").ModuleSeparatorAfter == (weeks.Value > 7 ? 7 : null);
+
+    [GenesisProperty]
+    public bool TC_11_weeks_outside_the_strip_are_exactly_those_after_the_week_count(WeekMask mask, WeekCount weeks) =>
+        WeekStrip.HasWeeksOutside(mask, weeks.Value) == mask.Weeks().Any(week => week > weeks.Value);
 }
