@@ -122,7 +122,21 @@ public class NegativeProofTests
     public void SemesterLockRuleReportsPlantedHandWrittenLockSql()
     {
         var hits = SemesterLockRule.CheckSql(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"));
-        hits.Should().ContainSingle().Which.Should().Contain("TakesTheSemesterLockByHand.cs");
+        hits.Should().HaveCount(4);
+        hits.Should().Contain(h => h.StartsWith("Modules/Calendar/Application/TakesTheSemesterLockByHand.cs:", StringComparison.Ordinal));
+        hits.Should().Contain(h => h.StartsWith("Modules/Calendar/Application/TakesASessionLock.cs:", StringComparison.Ordinal));
+        hits.Should().Contain(h => h.StartsWith("Modules/Calendar/Application/TriesTheLock.cs:", StringComparison.Ordinal));
+        hits.Should().ContainSingle(h => h.StartsWith("Infrastructure/Persistence/PersistenceLocks.cs:", StringComparison.Ordinal))
+            .Which.Should().EndWith(":11", "the exclusive transaction-level lock on line 9 is allowed in the persistence infrastructure");
+    }
+
+    [Fact]
+    public void SemesterLockCoverageRuleReportsAPlantedWriteWithoutTheLock()
+    {
+        var hits = SemesterLockCoverageRule.Check(FixturesAssembly, FixtureModules + ".Calendar.Application", new HashSet<string>(StringComparer.Ordinal));
+        hits.Should().Equal("ForgetsTheSemesterLock.WriteAsync");
+        SemesterLockCoverageRule.Writers(FixturesAssembly, FixtureModules + ".Calendar.Application")
+            .Should().Equal("ForgetsTheSemesterLock.WriteAsync", "GuardedWriter.WriteAsync");
     }
 
     [Fact]
