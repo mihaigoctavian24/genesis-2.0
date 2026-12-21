@@ -95,7 +95,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
                 return NotFound();
             }
 
-            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(grid.Version)) is { } refused)
+            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(grid.Id, grid.Version)) is { } refused)
             {
                 return CalendarResult<TimeGridView>.Failed(refused);
             }
@@ -158,7 +158,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
         return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts);
     }
 
-    private static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Version));
+    private static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Id, grid.Version));
 
     private static bool SameWindows(IReadOnlyDictionary<string, DayWindowDto> left, IReadOnlyDictionary<string, DayWindowDto> right) =>
         left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var other) && other == pair.Value);

@@ -177,6 +177,19 @@ public sealed class TC102_SemesterLifecycleTests(PostgresFixture fixture) : IAsy
     }
 
     [Fact]
+    public async Task TC_102_b_the_tag_of_a_sibling_semester_created_in_the_same_transaction_does_not_match()
+    {
+        var sg = _data.AsSg();
+        var firstTag = await CalendarApiCalls.SemesterETagAsync(sg, _first.Id, Ct);
+        firstTag.Should().NotBe(await CalendarApiCalls.SemesterETagAsync(sg, _second.Id, Ct));
+        (await CalendarApiCalls.WeeksETagAsync(sg, _first.Id, Ct)).Should().NotBe(await CalendarApiCalls.WeeksETagAsync(sg, _second.Id, Ct));
+
+        using var response = await CalendarApiCalls.PatchSemesterAsync(sg, _second.Id, new { status = "planning" }, firstTag, Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.PreconditionFailed, "concurrency.precondition_failed", Ct);
+    }
+
+    [Fact]
     public async Task TC_102_b_an_unparseable_if_match_is_400_not_428()
     {
         using var response = await CalendarApiCalls.PatchSemesterAsync(_data.AsSg(), _second.Id, new { status = "planning" }, "42", Ct);

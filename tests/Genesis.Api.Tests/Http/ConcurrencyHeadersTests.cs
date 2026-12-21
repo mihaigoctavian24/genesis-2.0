@@ -17,18 +17,31 @@ public sealed class ConcurrencyHeadersTests
     }
 
     [Fact]
-    public void ForRowQuotesTheVersion() => ConcurrencyHeaders.ForRow(42).Should().Be("\"42\"");
+    public void ForRowQuotesTheIdAndTheVersion()
+    {
+        var id = Guid.Parse("019b3c00-0000-7000-8000-000000000001");
+
+        ConcurrencyHeaders.ForRow(id, 42).Should().Be("\"019b3c00000070008000000000000001.42\"");
+        ConcurrencyHeaders.ForRow(Guid.Parse("019b3c00-0000-7000-8000-000000000002"), 42).Should().NotBe(ConcurrencyHeaders.ForRow(id, 42), "rows saved together share the xmin");
+    }
 
     [Fact]
     public void ForCollectionIgnoresOrderAndTracksMembersAndVersions()
     {
-        var tag = ConcurrencyHeaders.ForCollection([("a", 1u), ("b", 2u)]);
+        var tag = ConcurrencyHeaders.ForCollection("s1", [("a", 1u), ("b", 2u)]);
 
-        ConcurrencyHeaders.ForCollection([("b", 2u), ("a", 1u)]).Should().Be(tag);
-        ConcurrencyHeaders.ForCollection([("a", 1u), ("b", 3u)]).Should().NotBe(tag);
-        ConcurrencyHeaders.ForCollection([("a", 1u)]).Should().NotBe(tag);
-        ConcurrencyHeaders.ForCollection([("a", 1u), ("b", 2u), ("c", 1u)]).Should().NotBe(tag);
+        ConcurrencyHeaders.ForCollection("s1", [("b", 2u), ("a", 1u)]).Should().Be(tag);
+        ConcurrencyHeaders.ForCollection("s1", [("a", 1u), ("b", 3u)]).Should().NotBe(tag);
+        ConcurrencyHeaders.ForCollection("s1", [("a", 1u)]).Should().NotBe(tag);
+        ConcurrencyHeaders.ForCollection("s1", [("a", 1u), ("b", 2u), ("c", 1u)]).Should().NotBe(tag);
         tag.Should().MatchRegex("^\"[A-Za-z0-9_-]{43}\"$");
+    }
+
+    [Fact]
+    public void ForCollectionIsScopedToItsOwner()
+    {
+        ConcurrencyHeaders.ForCollection("s2", [("a", 1u), ("b", 2u)]).Should().NotBe(ConcurrencyHeaders.ForCollection("s1", [("a", 1u), ("b", 2u)]));
+        ConcurrencyHeaders.ForCollection("s2", []).Should().NotBe(ConcurrencyHeaders.ForCollection("s1", []), "two semesters without phases do not share a tag");
     }
 
     [Theory]

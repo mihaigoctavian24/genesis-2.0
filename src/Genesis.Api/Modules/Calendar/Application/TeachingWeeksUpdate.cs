@@ -14,7 +14,7 @@ namespace Genesis.Api.Modules.Calendar.Application;
 
 /// <summary>The teaching weeks of a semester with the entity tag of the collection.</summary>
 /// <param name="Weeks">The weeks, by number.</param>
-/// <param name="ETag">The collection entity tag over (week number, row version).</param>
+/// <param name="ETag">The collection entity tag over the semester and (week number, row version).</param>
 internal sealed record WeeksView(IReadOnlyList<TeachingWeekDto> Weeks, string ETag);
 
 /// <summary>
@@ -53,7 +53,7 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
 
             var semester = loaded.Value;
             var weeks = await db.TeachingWeeks.Where(w => w.SemesterId == id).OrderBy(w => w.WeekNo).ToListAsync(ct);
-            if (Preconditions.Check(request, CollectionTag(weeks)) is { } refused)
+            if (Preconditions.Check(request, CollectionTag(id, weeks)) is { } refused)
             {
                 return CalendarResult<WeeksView>.Failed(refused);
             }
@@ -92,9 +92,9 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
         }
     }
 
-    /// <summary>The entity tag of a set of weeks: their numbers and row versions.</summary>
-    public static string CollectionTag(IEnumerable<TeachingWeek> weeks) =>
-        ConcurrencyHeaders.ForCollection(weeks.Select(w => (w.WeekNo.ToString(CultureInfo.InvariantCulture), w.Version)));
+    /// <summary>The entity tag of the weeks of a semester: the semester, then the week numbers and row versions.</summary>
+    public static string CollectionTag(Guid semesterId, IEnumerable<TeachingWeek> weeks) =>
+        ConcurrencyHeaders.ForCollection(semesterId.ToString("N"), weeks.Select(w => (w.WeekNo.ToString(CultureInfo.InvariantCulture), w.Version)));
 
     private static CalendarResult<IReadOnlyList<DateOnly>> ValidateBody(IReadOnlyList<TeachingWeekUpdate> body, Semester semester)
     {
@@ -264,7 +264,7 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
     private static async Task<WeeksView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
     {
         var rows = await db.TeachingWeeks.AsNoTracking().Where(w => w.SemesterId == semesterId).OrderBy(w => w.WeekNo).ToListAsync(ct);
-        return new WeeksView([.. rows.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))], CollectionTag(rows));
+        return new WeeksView([.. rows.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))], CollectionTag(semesterId, rows));
     }
 
     private sealed class PeriodPlan

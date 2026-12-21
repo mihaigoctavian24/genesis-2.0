@@ -97,7 +97,7 @@ internal sealed class SemesterQueries(IUnitOfWork unitOfWork, ICallerContext cal
             .OrderBy(w => w.WeekNo)
             .ToListAsync(ct);
         return CalendarResult<WeeksView>.Success(
-            new WeeksView([.. weeks.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))], TeachingWeeksUpdate.CollectionTag(weeks)));
+            new WeeksView([.. weeks.Select(w => new TeachingWeekDto(w.WeekNo, w.Monday, w.Parity ?? string.Empty))], TeachingWeeksUpdate.CollectionTag(id, weeks)));
     }
 
     /// <summary>The summary other modules use, or null when the semester does not exist or is invisible to the caller.</summary>

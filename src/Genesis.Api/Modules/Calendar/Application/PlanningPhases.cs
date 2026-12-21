@@ -12,7 +12,7 @@ namespace Genesis.Api.Modules.Calendar.Application;
 
 /// <summary>The planning phases of a semester with the entity tag of the collection.</summary>
 /// <param name="Phases">The phases ordered by number; empty until the general secretariat sets them.</param>
-/// <param name="ETag">The collection entity tag over (phase number, row version).</param>
+/// <param name="ETag">The collection entity tag over the semester and (phase number, row version).</param>
 internal sealed record PhasesView(IReadOnlyList<PlanningPhaseDto> Phases, string ETag);
 
 /// <summary>
@@ -68,7 +68,7 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
             }
 
             var existing = await db.PlanningPhases.Where(p => p.SemesterId == id).ToListAsync(ct);
-            if (Preconditions.Check(request, CollectionTag(existing)) is { } refused)
+            if (Preconditions.Check(request, CollectionTag(id, existing)) is { } refused)
             {
                 return CalendarResult<PhasesView>.Failed(refused);
             }
@@ -93,9 +93,9 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
         }
     }
 
-    /// <summary>The entity tag of a set of phases: their numbers and row versions.</summary>
-    public static string CollectionTag(IEnumerable<PlanningPhase> phases) =>
-        ConcurrencyHeaders.ForCollection(phases.Select(p => (p.PhaseNo.ToString(CultureInfo.InvariantCulture), p.Version)));
+    /// <summary>The entity tag of the phases of a semester: the semester, then the phase numbers and row versions.</summary>
+    public static string CollectionTag(Guid semesterId, IEnumerable<PlanningPhase> phases) =>
+        ConcurrencyHeaders.ForCollection(semesterId.ToString("N"), phases.Select(p => (p.PhaseNo.ToString(CultureInfo.InvariantCulture), p.Version)));
 
     public static PlanningPhaseDto ToDto(PlanningPhase phase) => new(phase.PhaseNo, phase.Name, phase.StartsOn, phase.EndsOn);
 
@@ -196,6 +196,6 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
     private static async Task<PhasesView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
     {
         var rows = await db.PlanningPhases.AsNoTracking().Where(p => p.SemesterId == semesterId).OrderBy(p => p.PhaseNo).ToListAsync(ct);
-        return new PhasesView([.. rows.Select(ToDto)], CollectionTag(rows));
+        return new PhasesView([.. rows.Select(ToDto)], CollectionTag(semesterId, rows));
     }
 }

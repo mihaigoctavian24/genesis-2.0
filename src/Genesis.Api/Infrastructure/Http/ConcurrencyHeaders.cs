@@ -24,17 +24,23 @@ internal enum PreconditionOutcome
 /// <summary>Strong entity tags and <c>If-Match</c> evaluation for optimistic concurrency on <c>xmin</c> row versions.</summary>
 internal static class ConcurrencyHeaders
 {
-    /// <summary>The tag of one row: its <c>xmin</c> in quotes.</summary>
-    public static string ForRow(uint xmin) => $"\"{xmin}\"";
+    /// <summary>
+    /// The tag of one row: its identifier and its <c>xmin</c>, in quotes. Rows written in one transaction share the
+    /// <c>xmin</c>; the identifier keeps their tags apart, so a tag sent to the wrong resource never matches.
+    /// </summary>
+    public static string ForRow(Guid id, uint xmin) => $"\"{id:N}.{xmin}\"";
 
     /// <summary>
-    /// The tag of a collection: base64url (unpadded) SHA-256 over the <c>key|version</c> lines sorted ordinally, quoted.
-    /// Independent of input order; changes when a member is added, removed or re-versioned.
+    /// The tag of a collection: base64url (unpadded) SHA-256 over the <paramref name="scope"/> (the owning resource, such
+    /// as the semester id) followed by the <c>key|version</c> lines sorted ordinally, quoted. Independent of input order;
+    /// changes when a member is added, removed or re-versioned, and differs between owners even for equal or empty members.
     /// </summary>
-    public static string ForCollection(IEnumerable<(string Key, uint Version)> members)
+    public static string ForCollection(string scope, IEnumerable<(string Key, uint Version)> members)
     {
+        ArgumentNullException.ThrowIfNull(scope);
         var lines = members.Select(member => $"{member.Key}|{member.Version}").ToList();
         lines.Sort(StringComparer.Ordinal);
+        lines.Insert(0, scope);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', lines)));
         return $"\"{Base64Url.EncodeToString(hash)}\"";
     }

@@ -53,7 +53,7 @@ internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerCont
             }
 
             var semester = loaded.Value;
-            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(semester.Version)) is { } refused)
+            if (Preconditions.Check(request, ConcurrencyHeaders.ForRow(semester.Id, semester.Version)) is { } refused)
             {
                 return CalendarResult<UpdatedSemester>.Failed(refused);
             }
@@ -68,7 +68,7 @@ internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerCont
             var weekCount = await db.TeachingWeeks.CountAsync(w => w.SemesterId == id, ct);
             await scope.CommitAsync(ct);
             return CalendarResult<UpdatedSemester>.Success(
-                new UpdatedSemester(SemesterQueries.ToDto(semester, weekCount), ConcurrencyHeaders.ForRow(semester.Version)));
+                new UpdatedSemester(SemesterQueries.ToDto(semester, weekCount), ConcurrencyHeaders.ForRow(semester.Id, semester.Version)));
         }
         catch (Exception exception) when (exception is not OperationCanceledException && CalendarErrors.Translate<UpdatedSemester>(exception) is { } failure)
         {
