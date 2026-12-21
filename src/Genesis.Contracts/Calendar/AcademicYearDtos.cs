@@ -20,8 +20,8 @@ public sealed record AcademicYearCreate(
     string Label,
     DateOnly StartDate,
     DateOnly EndDate,
-    Guid? CopyFrom,
-    IReadOnlyList<SemesterCreateItem>? Semesters);
+    Guid? CopyFrom = null,
+    IReadOnlyList<SemesterCreateItem>? Semesters = null);
 
 /// <summary>A semester created together with its academic year.</summary>
 /// <param name="Number">Semester number within the year (1 or 2).</param>

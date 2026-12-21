@@ -222,9 +222,9 @@ export interface components {
              * Format: uuid
              * @description Year whose semester structure is copied, or null.
              */
-            copyFrom: null | string;
+            copyFrom?: null | string;
             /** @description Semesters to create with the year, or null. */
-            semesters: null | components["schemas"]["SemesterCreateItem"][];
+            semesters?: null | components["schemas"]["SemesterCreateItem"][];
         };
         /** @description An academic year (P09 §3.1). */
         AcademicYearDto: {
@@ -259,9 +259,9 @@ export interface components {
              * Format: uuid
              * @description Faculty scope, or null for the whole university.
              */
-            facultyId: null | string;
+            facultyId?: null | string;
             /** @description Free note, or null. */
-            note: null | string;
+            note?: null | string;
         };
         /** @description A calendar exception: a holiday, a no-teaching day or a makeup day. */
         CalendarExceptionDto: {
@@ -494,17 +494,17 @@ export interface components {
         /** @description Body of `PATCH /semesters/{id}`; a null member is absent and leaves the value unchanged (F-15). */
         SemesterPatch: {
             /** @description New status, or null. */
-            status: null | string;
+            status?: null | string;
             /**
              * Format: date
              * @description New first day, or null.
              */
-            startDate: null | string;
+            startDate?: null | string;
             /**
              * Format: date
              * @description New last day, or null.
              */
-            endDate: null | string;
+            endDate?: null | string;
         };
         /** @description A teaching week of a semester. */
         TeachingWeekDto: {
@@ -569,18 +569,18 @@ export interface components {
         /** @description Body of `PATCH /time-grids/{id}`; a null member is absent (F-15). */
         TimeGridPatch: {
             /** @description New name, or null. */
-            name: null | string;
+            name?: null | string;
             /**
              * Format: int32
              * @description New tick length, or null.
              */
-            tickMinutes: null | number | string;
+            tickMinutes?: null | number | string;
             /** @description New windows, or null. */
-            dayWindow: null | {
+            dayWindow?: null | {
                 [key: string]: components["schemas"]["DayWindowDto"];
             };
             /** @description New start times, or null. */
-            startTimes: null | string[];
+            startTimes?: null | string[];
         };
     };
     responses: never;

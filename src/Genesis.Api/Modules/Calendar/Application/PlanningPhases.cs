@@ -99,8 +99,8 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
 
     public static PlanningPhaseDto ToDto(PlanningPhase phase) => new(phase.PhaseNo, phase.Name, phase.StartsOn, phase.EndsOn);
 
-    // The body is exactly the six phases 0 to 5, each ending no earlier than it starts, and every phase starting and ending
-    // no earlier than the one before it (UC-SG-01, 6a). A phase out of order is named by its number in `phases[n]`.
+    // The body is exactly the six phases 0 to 5, each within the calendar's date bounds and ending no earlier than it
+    // starts, and every phase starting and ending no earlier than the one before it (UC-SG-01, 6a). A phase out of order is named by its number in `phases[n]`.
     private static CalendarResult<PlanningPhaseInput[]> Validate(IReadOnlyList<PlanningPhaseInput>? body)
     {
         if (body is null)
@@ -132,6 +132,12 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
             else if (byNumber[item.PhaseNo] is not null)
             {
                 errors[path + ".phaseNo"] = [string.Create(CultureInfo.InvariantCulture, $"Phase {item.PhaseNo} is given twice.")];
+            }
+            else if (item.StartsOn < SemesterSetup.EarliestDate || item.EndsOn > SemesterSetup.LatestDate)
+            {
+                // A second barrier behind the required JSON members: a defaulted date (0001-01-01) is never stored.
+                errors[path] = [string.Create(CultureInfo.InvariantCulture, $"Phase dates must lie between {SemesterSetup.EarliestDate:yyyy-MM-dd} and {SemesterSetup.LatestDate:yyyy-MM-dd}.")];
+                byNumber[item.PhaseNo] = item;
             }
             else if (item.StartsOn > item.EndsOn)
             {

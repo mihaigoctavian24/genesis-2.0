@@ -1633,9 +1633,7 @@
         "required": [
           "label",
           "startDate",
-          "endDate",
-          "copyFrom",
-          "semesters"
+          "endDate"
         ],
         "type": "object",
         "properties": {
@@ -1709,9 +1707,7 @@
       "CalendarExceptionCreate": {
         "required": [
           "day",
-          "kind",
-          "facultyId",
-          "note"
+          "kind"
         ],
         "type": "object",
         "properties": {
@@ -2212,11 +2208,6 @@
         "description": "A semester (P09 §3.1)."
       },
       "SemesterPatch": {
-        "required": [
-          "status",
-          "startDate",
-          "endDate"
-        ],
         "type": "object",
         "properties": {
           "status": {
@@ -2376,12 +2367,6 @@
         "description": "A time grid: the teaching window of each weekday and the allowed start times."
       },
       "TimeGridPatch": {
-        "required": [
-          "name",
-          "tickMinutes",
-          "dayWindow",
-          "startTimes"
-        ],
         "type": "object",
         "properties": {
           "name": {

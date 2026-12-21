@@ -41,4 +41,4 @@ public sealed record SemesterCreate(
 /// <param name="StartDate">New first day, or null.</param>
 /// <param name="EndDate">New last day, or null.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record SemesterPatch(string? Status, DateOnly? StartDate, DateOnly? EndDate);
+public sealed record SemesterPatch(string? Status = null, DateOnly? StartDate = null, DateOnly? EndDate = null);

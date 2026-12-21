@@ -40,7 +40,7 @@ public sealed record TimeGridCreate(
 /// <param name="StartTimes">New start times, or null.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TimeGridPatch(
-    string? Name,
-    int? TickMinutes,
-    IReadOnlyDictionary<string, DayWindowDto>? DayWindow,
-    IReadOnlyList<string>? StartTimes);
+    string? Name = null,
+    int? TickMinutes = null,
+    IReadOnlyDictionary<string, DayWindowDto>? DayWindow = null,
+    IReadOnlyList<string>? StartTimes = null);

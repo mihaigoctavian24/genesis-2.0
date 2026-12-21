@@ -121,6 +121,36 @@ public sealed class SRS_CAL_08_PlanningPhaseTests(PostgresFixture fixture) : IAs
     }
 
     [Fact]
+    public async Task SRS_CAL_08_six_phases_without_dates_are_400_request_malformed_and_nothing_is_saved()
+    {
+        // Every member is required: the dates are never defaulted to 0001-01-01.
+        const string json = """[{"phaseNo":0},{"phaseNo":1},{"phaseNo":2},{"phaseNo":3},{"phaseNo":4},{"phaseNo":5}]""";
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/semesters/{_semesterId}/phases")
+        {
+            Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", await ETagAsync());
+
+        using var response = await _data.AsSg().SendAsync(request, Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.BadRequest, "request.malformed", Ct);
+        (await _data.AsSg().GetFromJsonAsync<PlanningPhaseDto[]>($"/api/v1/semesters/{_semesterId}/phases", Ct)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SRS_CAL_08_a_phase_dated_outside_the_calendar_bounds_is_422_naming_its_entry()
+    {
+        var phases = Ordered().ToList();
+        phases[0] = new PlanningPhaseInput(0, DateOnly.MinValue, DateOnly.MinValue);
+        phases[1] = new PlanningPhaseInput(1, DateOnly.MinValue, new DateOnly(2026, 8, 31));
+
+        var response = await PutAsync(phases, await ETagAsync());
+
+        var problem = await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.UnprocessableEntity, "validation.failed", Ct);
+        problem.Errors!.Keys.Should().Contain(["phases[0]", "phases[1]"]);
+    }
+
+    [Fact]
     public async Task SRS_CAL_08_the_phases_stay_editable_after_a_timetable_is_published()
     {
         await _data.PublishTimetableVersionAsync(_semesterId);
