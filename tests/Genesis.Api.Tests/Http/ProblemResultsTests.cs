@@ -60,6 +60,7 @@ public sealed class ProblemResultsTests
         ErrorCodes.CalendarTimeGridNameTaken.Should().Be("calendar.time_grid.name_taken");
         ErrorCodes.CalendarExceptionAlreadyExists.Should().Be("calendar.exception.already_exists");
         ErrorCodes.CalendarSemesterAlreadyExists.Should().Be("calendar.semester.already_exists");
+        ErrorCodes.CalendarSemesterOverlaps.Should().Be("calendar.semester.overlaps");
         ErrorCodes.CalendarSemesterBusy.Should().Be("calendar.semester_busy");
     }
 }

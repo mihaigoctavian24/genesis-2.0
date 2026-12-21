@@ -89,6 +89,18 @@ internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICalle
             plans.Add(planned.Value);
         }
 
+        // Semesters with the same number are left to the database's unique key (calendar.semester.already_exists).
+        for (var i = 0; i < plans.Count; i++)
+        {
+            for (var j = i + 1; j < plans.Count; j++)
+            {
+                if (plans[i].Number != plans[j].Number && SemesterSetup.Overlaps(plans[i].StartDate, plans[i].EndDate, plans[j].StartDate, plans[j].EndDate))
+                {
+                    return SemesterSetup.Overlap<AcademicYearDto>(plans[i].Number);
+                }
+            }
+        }
+
         var context = await caller.GetRlsContextAsync(ct);
         await using var scope = await unitOfWork.BeginAsync(context, ct);
         await using var db = scope.CreateDbContext<CalendarDbContext>();

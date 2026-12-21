@@ -53,6 +53,7 @@ function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boole
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_worker|EXECUTE
 function-acl|genesis.semester_has_published_timetable(p_semester uuid)|genesis_api|EXECUTE
 function-acl|genesis.semester_has_published_timetable(p_semester uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.tg_academic_year_semesters_within()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_api|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_worker|EXECUTE
@@ -82,6 +83,7 @@ function-acl|genesis.tg_override_revoke_guard()|genesis_worker|EXECUTE
 function-acl|genesis.tg_placement_guard()|genesis_api|EXECUTE
 function-acl|genesis.tg_placement_guard()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_placement_guard()|genesis_worker|EXECUTE
+function-acl|genesis.tg_semester_within_year()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_semester_writable()|genesis_api|EXECUTE
 function-acl|genesis.tg_semester_writable()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_semester_writable()|genesis_worker|EXECUTE
@@ -107,6 +109,7 @@ function|genesis.ctx_writable_proposal()|owner=genesis_migrator|secdef=false|con
 function|genesis.delivery_period_in_use(p_period uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.semester_has_published_timetable(p_semester uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.tg_academic_year_semesters_within()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_audit_event_append_only()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_commitment_leaf_group()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_commitment_no_truncate()|owner=genesis_migrator|secdef=false|config=
@@ -118,6 +121,7 @@ function|genesis.tg_course_offering_period_share()|owner=genesis_migrator|secdef
 function|genesis.tg_delivery_period_shrink_guard()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_override_revoke_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_placement_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.tg_semester_within_year()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_semester_writable()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_set_updated_at()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_student_group_parent_uncommitted()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
@@ -990,6 +994,7 @@ schema-acl|hangfire|genesis_worker|USAGE
 schema|genesis_meta|owner=genesis_migrator
 schema|genesis|owner=genesis_migrator
 schema|hangfire|owner=genesis_migrator
+trigger|genesis.academic_year|academic_year_semesters_within|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.academic_year|academic_year_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.action_token|action_token_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.app_user|app_user_updated_at|enabled=O|deferrable=false|initially_deferred=false
@@ -1055,6 +1060,7 @@ trigger|genesis.scheduling_rule|scheduling_rule_updated_at|enabled=O|deferrable=
 trigger|genesis.section_group|section_group_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.section_teacher|section_teacher_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.semester|semester_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.semester|semester_within_year|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.session_occurrence|session_occurrence_semester_writable|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.session_occurrence|session_occurrence_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.student_group|student_group_parent_uncommitted|enabled=O|deferrable=false|initially_deferred=false
