@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the academic years, newest first. */
+        /** Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators. */
         get: operations["listAcademicYears"];
         put?: never;
         /** Creates an academic year, optionally with its semesters. */

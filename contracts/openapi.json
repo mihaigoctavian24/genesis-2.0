@@ -46,7 +46,7 @@
         "tags": [
           "Calendar"
         ],
-        "summary": "Lists the academic years, newest first.",
+        "summary": "Lists the academic years, newest first; a year whose semesters are all in setup is listed only for the general secretariat and administrators.",
         "operationId": "listAcademicYears",
         "responses": {
           "200": {

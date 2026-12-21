@@ -49,7 +49,8 @@ internal sealed class CalendarServiceHarness : IAsyncDisposable
         Actor = actor;
         _dataSource = NpgsqlDataSource.Create(database.ConnectionString(DatabaseRoles.Api));
         UnitOfWork = new UnitOfWork(_dataSource, [new AuditInterceptorFactory(Writer)]);
-        Years = new AcademicYearService(UnitOfWork, new FixedCaller(actor, "general_secretariat"));
+        var caller = new FixedCaller(actor, "general_secretariat");
+        Years = new AcademicYearService(UnitOfWork, caller, new CalendarAccess(caller));
         Queries = ForCaller(actor, "general_secretariat");
         Semesters = new SemesterService(UnitOfWork, new FixedCaller(actor, "general_secretariat"), Queries);
     }

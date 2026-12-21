@@ -12,19 +12,28 @@ using Microsoft.EntityFrameworkCore;
 namespace Genesis.Api.Modules.Calendar.Application;
 
 /// <summary>Academic years: listing and creation with their semesters in one transaction (UC-SG-01, D-17).</summary>
-internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICallerContext caller)
+internal sealed partial class AcademicYearService(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
 {
     /// <summary>Longest label or name accepted from a request.</summary>
     public const int MaxTextLength = 100;
 
-    /// <summary>The academic years, newest first.</summary>
+    /// <summary>
+    /// The academic years, newest first. A year whose semesters are all still in setup exists only for the callers who may
+    /// see setup semesters, so it is omitted for everyone else.
+    /// </summary>
     public async Task<CalendarResult<IReadOnlyList<AcademicYearDto>>> ListAsync(CancellationToken ct)
     {
         var context = await caller.GetRlsContextAsync(ct);
         await using var scope = await unitOfWork.BeginAsync(context, ct);
         await using var db = scope.CreateDbContext<CalendarDbContext>();
 
-        var years = await db.AcademicYears.AsNoTracking().OrderByDescending(y => y.StartDate).ThenBy(y => y.Label).ToListAsync(ct);
+        var query = db.AcademicYears.AsNoTracking();
+        if (!await access.CanSeeSetupAsync(ct))
+        {
+            query = query.Where(y => db.Semesters.Any(s => s.AcademicYearId == y.Id && s.Status != SemesterStatus.Setup));
+        }
+
+        var years = await query.OrderByDescending(y => y.StartDate).ThenBy(y => y.Label).ToListAsync(ct);
         return CalendarResult<IReadOnlyList<AcademicYearDto>>.Success([.. years.Select(ToDto)]);
     }
 
