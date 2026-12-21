@@ -320,19 +320,19 @@ export interface components {
              * Format: int32
              * @description Lowest week of the period.
              */
-            firstWeek: number | string;
+            firstWeek: number;
             /**
              * Format: int32
              * @description Highest week of the period.
              */
-            lastWeek: number | string;
+            lastWeek: number;
             /**
              * Format: int64
              * @description Weeks as a bit set, bit (w - 1) for week w.
              */
-            weekMask: number | string;
+            weekMask: number;
             /** @description The same weeks as numbers. */
-            weeks: (number | string)[];
+            weeks: number[];
             /** @description True for a period created from the defaults. */
             isDefault: boolean;
         };
@@ -343,7 +343,7 @@ export interface components {
             /** @description Display label. */
             label: string;
             /** @description Weeks of the period. */
-            weeks: (number | string)[];
+            weeks: number[];
         };
         /**
          * @description The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's
@@ -376,7 +376,7 @@ export interface components {
              * Format: int32
              * @description Phase number.
              */
-            phaseNo: number | string;
+            phaseNo: number;
             /** @description Display name of the phase. */
             name: string;
             /**
@@ -396,7 +396,7 @@ export interface components {
              * Format: int32
              * @description Phase number.
              */
-            phaseNo: number | string;
+            phaseNo: number;
             /**
              * Format: date
              * @description First day of the phase.
@@ -422,7 +422,7 @@ export interface components {
              * Format: int32
              * @description Semester number within the year.
              */
-            number: number | string;
+            number: number;
             /**
              * Format: date
              * @description First day.
@@ -442,7 +442,7 @@ export interface components {
              * Format: int32
              * @description Semester number within the year (1 or 2).
              */
-            number: number | string;
+            number: number;
             /**
              * Format: date
              * @description First day of the semester.
@@ -472,7 +472,7 @@ export interface components {
              * Format: int32
              * @description Semester number within the year.
              */
-            number: number | string;
+            number: number;
             /**
              * Format: date
              * @description First day.
@@ -489,7 +489,7 @@ export interface components {
              * Format: int32
              * @description Number of teaching weeks.
              */
-            weekCount: number | string;
+            weekCount: number;
         };
         /** @description Body of `PATCH /semesters/{id}`; a null member is absent and leaves the value unchanged (F-15). */
         SemesterPatch: {
@@ -512,7 +512,7 @@ export interface components {
              * Format: int32
              * @description Week number, from 1.
              */
-            weekNo: number | string;
+            weekNo: number;
             /**
              * Format: date
              * @description Monday of the week.
@@ -537,7 +537,7 @@ export interface components {
              * Format: int32
              * @description Length of one grid tick in minutes.
              */
-            tickMinutes: number | string;
+            tickMinutes: number;
             /** @description Window per ISO weekday key. */
             dayWindow: {
                 [key: string]: components["schemas"]["DayWindowDto"];
@@ -558,7 +558,7 @@ export interface components {
              * Format: int32
              * @description Length of one grid tick in minutes.
              */
-            tickMinutes: number | string;
+            tickMinutes: number;
             /** @description Window per ISO weekday key (`"1"` to `"7"`). */
             dayWindow: {
                 [key: string]: components["schemas"]["DayWindowDto"];
@@ -574,7 +574,7 @@ export interface components {
              * Format: int32
              * @description New tick length, or null.
              */
-            tickMinutes?: null | number | string;
+            tickMinutes?: null | number;
             /** @description New windows, or null. */
             dayWindow?: null | {
                 [key: string]: components["schemas"]["DayWindowDto"];

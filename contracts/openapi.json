@@ -1848,40 +1848,24 @@
             "description": "Display label."
           },
           "firstWeek": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Lowest week of the period.",
             "format": "int32"
           },
           "lastWeek": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Highest week of the period.",
             "format": "int32"
           },
           "weekMask": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Weeks as a bit set, bit (w - 1) for week w.",
             "format": "int64"
           },
           "weeks": {
             "type": "array",
             "items": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             },
             "description": "The same weeks as numbers."
@@ -1912,11 +1896,7 @@
           "weeks": {
             "type": "array",
             "items": {
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ],
+              "type": "integer",
               "format": "int32"
             },
             "description": "Weeks of the period."
@@ -2010,11 +1990,7 @@
         "type": "object",
         "properties": {
           "phaseNo": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Phase number.",
             "format": "int32"
           },
@@ -2044,11 +2020,7 @@
         "type": "object",
         "properties": {
           "phaseNo": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Phase number.",
             "format": "int32"
           },
@@ -2082,11 +2054,7 @@
             "format": "uuid"
           },
           "number": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Semester number within the year.",
             "format": "int32"
           },
@@ -2121,11 +2089,7 @@
         "type": "object",
         "properties": {
           "number": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Semester number within the year (1 or 2).",
             "format": "int32"
           },
@@ -2173,11 +2137,7 @@
             "format": "uuid"
           },
           "number": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Semester number within the year.",
             "format": "int32"
           },
@@ -2196,11 +2156,7 @@
             "description": "One of `setup`, `planning`, `teaching`, `archived`."
           },
           "weekCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Number of teaching weeks.",
             "format": "int32"
           }
@@ -2246,11 +2202,7 @@
         "type": "object",
         "properties": {
           "weekNo": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Week number, from 1.",
             "format": "int32"
           },
@@ -2295,11 +2247,7 @@
             "description": "Display name."
           },
           "tickMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Length of one grid tick in minutes.",
             "format": "int32"
           },
@@ -2341,11 +2289,7 @@
             "description": "Display name."
           },
           "tickMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
+            "type": "integer",
             "description": "Length of one grid tick in minutes.",
             "format": "int32"
           },
@@ -2377,11 +2321,9 @@
             "description": "New name, or null."
           },
           "tickMinutes": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ],
             "description": "New tick length, or null.",
             "format": "int32"

@@ -234,6 +234,22 @@ public sealed class SRS_CAL_04_DeliveryPeriodTests(PostgresFixture fixture) : IA
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    [Fact]
+    public async Task A_week_sent_as_a_numeric_string_is_400_request_malformed()
+    {
+        // Strict number handling: integers are JSON numbers only, as the contract types them.
+        var etag = await CalendarApiCalls.PeriodsETagAsync(_data.AsSg(), _semester.Id, Ct);
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/semesters/{_semester.Id}/delivery-periods")
+        {
+            Content = new StringContent("""[{"code":"X","label":"X","weeks":["5"]}]""", System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("If-Match", etag);
+
+        using var response = await _data.AsSg().SendAsync(request, Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.BadRequest, "request.malformed", Ct);
+    }
+
     private async Task<HttpResponseMessage> PutAsync(IEnumerable<DeliveryPeriodInput> periods)
     {
         var client = _data.AsSg();
