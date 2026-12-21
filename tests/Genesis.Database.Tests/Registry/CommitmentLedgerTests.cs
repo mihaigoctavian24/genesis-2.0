@@ -356,22 +356,30 @@ public sealed class CommitmentLedgerTests(PostgresFixture fixture)
         await using var clone = await ScratchClone.CreateAsync(fixture, nameof(Ledger_cancel_and_confirm_leave_the_rows_of_another_semester_alone));
         var sc = clone.Data;
         var other = Guid.CreateVersion7();
+        var otherBooking = Guid.CreateVersion7();
         await using (var s = await Session.BeginAsync(clone.Database, DatabaseRoles.Migrator))
         {
             await s.ExecAsync(
                 "INSERT INTO semester (id, academic_year_id, number, start_date, end_date, status) " +
                 "SELECT $1, academic_year_id, 1, '2026-10-01', '2027-02-15', 'teaching' FROM semester WHERE id = $2",
                 other, sc.OpenSemester);
+            // The commitment's source must belong to the same semester (commitment_source_consistent), so the other
+            // semester gets its own booking; without the ledger's semester filter, confirm/cancel would reach this row
+            // and the database would refuse the write with GN001 (the lock of the other semester is not held).
+            await s.ExecAsync(
+                "INSERT INTO booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, requested_by, requesting_faculty_id) " +
+                "VALUES ($1, $2, $3, 'event', 'Other event', 'single', '2027-03-17T08:00:00Z', '2027-03-17T09:20:00Z', 'confirmed', $4, $5)",
+                otherBooking, other, sc.Room2, sc.User1, sc.F1);
             await s.LockAsync(other);
-            await sc.InsertCommitmentAsync(s, "room", sc.Room2, SqlHelpers.At(17, 8, 0), SqlHelpers.At(17, 9, 20), "held", semester: other);
+            await sc.InsertCommitmentAsync(s, "room", sc.Room2, SqlHelpers.At(17, 8, 0), SqlHelpers.At(17, 9, 20), "held", booking: otherBooking, semester: other);
             await s.CommitAsync();
         }
 
         await using var dataSource = ApiSource(clone);
         await using (var tx = await LedgerOver(dataSource).BeginAsync(sc.OpenSemester, TestRlsContextProvider.ForFaculties(sc.User1, sc.F1), Ct))
         {
-            (await tx.ConfirmHeldAsync("event", sc.EventBooking, Ct)).Should().Be(0);
-            (await tx.CancelBySourceAsync("event", sc.EventBooking, Ct)).Should().Be(0);
+            (await tx.ConfirmHeldAsync("event", otherBooking, Ct)).Should().Be(0);
+            (await tx.CancelBySourceAsync("event", otherBooking, Ct)).Should().Be(0);
             await tx.CommitAsync(Ct);
         }
 
