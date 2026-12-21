@@ -1,5 +1,6 @@
 using System.Net;
 using Genesis.Api.Tests.Infrastructure;
+using Genesis.TestSupport;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Genesis.Api.Tests.Auth;

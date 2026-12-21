@@ -1,7 +1,7 @@
 using System.Net;
 using System.Text;
 
-namespace Genesis.Api.Tests.Infrastructure;
+namespace Genesis.TestSupport;
 
 /// <summary>Serves a <see cref="TestIssuer"/>'s JWKS in place of the network and counts the fetches.</summary>
 public sealed class JwksHandler(TestIssuer issuer) : HttpMessageHandler

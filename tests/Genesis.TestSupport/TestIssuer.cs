@@ -4,7 +4,7 @@ using System.Text.Json;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
-namespace Genesis.Api.Tests.Infrastructure;
+namespace Genesis.TestSupport;
 
 /// <summary>An in-process OIDC issuer: generates signing keys, publishes their public JWKS and mints tokens.</summary>
 public sealed class TestIssuer : IDisposable

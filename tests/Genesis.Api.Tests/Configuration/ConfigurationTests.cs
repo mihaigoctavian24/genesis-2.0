@@ -1,6 +1,7 @@
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Tests.Infrastructure;
+using Genesis.TestSupport;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
