@@ -234,6 +234,42 @@ public sealed class SRS_CAL_10_TimeGridApiTests(PostgresFixture fixture) : IAsyn
     }
 
     [Fact]
+    public async Task SRS_CAL_10_a_row_changed_between_the_load_and_the_save_is_412_with_the_current_tag()
+    {
+        var tag = await CalendarApiCalls.TimeGridETagAsync(_data.AsSg(), ReducedAttendance, Ct);
+
+        // Another writer holds an uncommitted change of the row: the PATCH loads the old version, passes If-Match, then
+        // its UPDATE waits for the row and finds a new version once the writer commits.
+        await using var other = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator);
+        await other.ExecAsync("UPDATE time_grid SET name = 'Schimbat de altcineva' WHERE id = $1", ReducedAttendance);
+        var holder = await other.ScalarAsync<int>("SELECT pg_backend_pid()");
+        var patch = CalendarApiCalls.PatchTimeGridAsync(_data.AsSg(), ReducedAttendance, new { name = "Frecvență redusă nou" }, tag, Ct);
+
+        await using (var observer = await _data.Database.OpenAsync(DatabaseRoles.Migrator))
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                attempt.Should().BeLessThan(200, "the PATCH waits for the other writer's row lock");
+                await using var command = new Npgsql.NpgsqlCommand("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE $1 = ANY (pg_blocking_pids(pid)))", observer);
+                command.Parameters.Add(new Npgsql.NpgsqlParameter { Value = holder });
+                if (await command.ExecuteScalarAsync(Ct) is true)
+                {
+                    break;
+                }
+
+                await Task.Delay(25, Ct);
+            }
+        }
+
+        await other.CommitAsync();
+        using var response = await patch;
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.PreconditionFailed, "concurrency.precondition_failed", Ct);
+        response.Headers.ETag!.Tag.Should().Be(await CalendarApiCalls.TimeGridETagAsync(_data.AsSg(), ReducedAttendance, Ct));
+        (await _data.AsSg().GetFromJsonAsync<TimeGridDto>($"/api/v1/time-grids/{ReducedAttendance}", Ct))!.Name.Should().Be("Schimbat de altcineva");
+    }
+
+    [Fact]
     public async Task SRS_CAL_10_a_patch_is_validated_as_a_whole_so_narrowing_a_window_under_a_declared_start_is_422()
     {
         var tag = await CalendarApiCalls.TimeGridETagAsync(_data.AsSg(), Licence, Ct);

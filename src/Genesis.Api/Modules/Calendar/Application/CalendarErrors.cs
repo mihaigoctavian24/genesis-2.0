@@ -1,5 +1,6 @@
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Calendar.Application;
 
@@ -25,6 +26,16 @@ internal static class CalendarErrors
     public static CalendarResult<T>? Translate<T>(Exception exception)
     {
         ArgumentNullException.ThrowIfNull(exception);
+
+        // A row version changed under a write: a writer that does not take the semester lock (a migration, manual SQL)
+        // got there between the load and the save. It is the same stale state as a stale If-Match.
+        if (exception is DbUpdateConcurrencyException)
+        {
+            return CalendarResult<T>.Failed(
+                StatusCodes.Status412PreconditionFailed,
+                ErrorCodes.PreconditionFailed,
+                "The resource changed since it was read; fetch it again and retry.");
+        }
 
         var postgres = PostgresErrors.Unwrap(exception);
         if (postgres is null)

@@ -58,6 +58,15 @@ public sealed class CalendarErrorsTests(PostgresFixture fixture) : IAsyncLifetim
         CalendarErrors.Translate<int>(new InvalidOperationException("boom")).Should().BeNull();
 
     [Fact]
+    public void SRS_CAL_02_a_row_version_conflict_is_412_precondition_failed()
+    {
+        var result = CalendarErrors.Translate<int>(new DbUpdateConcurrencyException("0 rows affected"));
+
+        result!.Value.Failure.Status.Should().Be(412);
+        result.Value.Failure.Code.Should().Be("concurrency.precondition_failed");
+    }
+
+    [Fact]
     public void SRS_CAL_02_a_wrapped_database_error_is_found()
     {
         var wrapped = new DbUpdateException("save failed", Refusal("23505", "academic_year_label_uk"));
