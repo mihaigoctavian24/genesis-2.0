@@ -21,7 +21,8 @@ internal static class FeatureTypes
 /// <param name="Key">The catalog key.</param>
 /// <param name="ValueType">One of <see cref="FeatureTypes"/>.</param>
 /// <param name="Options">The allowed values of an enum feature; empty otherwise.</param>
-internal sealed record FeatureDefinition(string Key, string ValueType, IReadOnlyList<string> Options);
+/// <param name="IsFilterable">Whether a room search may filter on the feature.</param>
+internal sealed record FeatureDefinition(string Key, string ValueType, IReadOnlyList<string> Options, bool IsFilterable = true);
 
 /// <summary>One thing wrong with a room's features.</summary>
 /// <param name="Key">The feature key the problem is about; empty when it concerns the object as a whole.</param>

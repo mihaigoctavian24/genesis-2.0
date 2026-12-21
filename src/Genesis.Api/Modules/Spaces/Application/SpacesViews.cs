@@ -62,7 +62,10 @@ internal static class SpacesViews
         new(ToDto(definition), ConcurrencyHeaders.ForRow(KeyId(definition.Key), definition.Version));
 
     public static FeatureDefinition ToFeature(RoomFeatureDefinition definition) =>
-        new(definition.Key, definition.ValueType, definition.OptionsJson is null ? [] : JsonSerializer.Deserialize<string[]>(definition.OptionsJson) ?? []);
+        new(definition.Key, definition.ValueType, definition.OptionsJson is null ? [] : JsonSerializer.Deserialize<string[]>(definition.OptionsJson) ?? [], definition.IsFilterable);
+
+    public static FeatureDefinition ToFeature(RoomFeatureDto feature) =>
+        new(feature.Key, feature.ValueType, feature.Options ?? [], feature.IsFilterable);
 
     public static RoomDto ToDto(Room room, string buildingCode, IReadOnlyList<Guid> parts, IReadOnlyList<Guid> wholes) =>
         new(
