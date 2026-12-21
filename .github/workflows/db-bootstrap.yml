@@ -92,9 +92,13 @@ jobs:
             echo "::notice::init skipped: no STAGING_INIT_JSON"
             exit 0
           fi
+          # The file stays private to the runner user (umask 077), so the container runs as that same uid
+          # instead of the image's default user, which could not enter the 0700 directory.
           umask 077
           dir="$RUNNER_TEMP/init"
+          trap 'shred -u "$dir/init.json" 2>/dev/null || true; rm -rf "$dir"' EXIT
           mkdir -p "$dir"
           printf '%s' "$INIT_JSON" > "$dir/init.json"
-          trap 'shred -u "$dir/init.json" || true' EXIT
-          docker run --rm -e GENESIS_DB_CONNECTION -v "$dir:/init:ro" "$IMAGE" init --file /init/init.json
+          docker run --rm --user "$(id -u):$(id -g)" --read-only --tmpfs /tmp --cap-drop ALL \
+            --security-opt no-new-privileges -e GENESIS_DB_CONNECTION -v "$dir:/init:ro" \
+            "$IMAGE" init --file /init/init.json
