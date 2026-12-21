@@ -70,5 +70,32 @@ internal static class ConcurrencyHeaders
             : PreconditionOutcome.Mismatch;
     }
 
+    /// <summary>
+    /// Whether the request's <c>If-None-Match</c> names <paramref name="currentTag"/> (RFC 9110 §13.1.2): the comparison is weak,
+    /// so a <c>W/</c> prefix is ignored, and <c>*</c> matches. An absent or malformed header never matches (it is ignored,
+    /// not refused), so the client simply gets the full response.
+    /// </summary>
+    public static bool NotModified(HttpRequest request, string currentTag)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!request.Headers.TryGetValue(HeaderNames.IfNoneMatch, out var values)
+            || !EntityTagHeaderValue.TryParseStrictList(values, out var tags))
+        {
+            return false;
+        }
+
+        return tags.Any(tag => tag.Equals(EntityTagHeaderValue.Any)
+                               || string.Equals(tag.Tag.Value, currentTag, StringComparison.Ordinal));
+    }
+
+    /// <summary>The <c>304</c> answer to a matching <c>If-None-Match</c>: no body, the tag and <c>Cache-Control: private, no-cache</c> so the client revalidates.</summary>
+    public static IResult NotModifiedResult(HttpResponse response, string tag)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        SetETag(response, tag);
+        response.Headers.CacheControl = "private, no-cache";
+        return TypedResults.StatusCode(StatusCodes.Status304NotModified);
+    }
+
     public static void SetETag(HttpResponse response, string tag) => response.Headers.ETag = tag;
 }

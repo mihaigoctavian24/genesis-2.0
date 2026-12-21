@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.OpenApi;
 using Genesis.Api.Infrastructure.Persistence;
@@ -32,6 +33,7 @@ builder.AddGenesisRateLimiting();
 builder.Services.AddOptions<AuthHookOptions>().BindConfiguration(AuthOptions.SectionName);
 builder.Services.AddSingleton<StandardWebhookVerifier>();
 builder.AddGenesisRedis();
+builder.AddGenesisReferenceCache();
 builder.AddGenesisRealtime();
 builder.AddGenesisPersistence();
 if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(PersistenceSetup.ConnectionStringName)))

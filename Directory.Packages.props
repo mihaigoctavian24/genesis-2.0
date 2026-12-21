@@ -37,6 +37,8 @@
 
   <ItemGroup Label="Cache and realtime">
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="11.1.0" />
+    <PackageVersion Include="Microsoft.Extensions.Caching.StackExchangeRedis" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Label="Aspire">
