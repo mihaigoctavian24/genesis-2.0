@@ -3,6 +3,7 @@ using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Bookings.Application;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Database.Tests.Infrastructure;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Genesis.Database.Tests.Concurrency;
@@ -53,7 +54,8 @@ public sealed class CommitmentConcurrencyTests(PostgresFixture fixture)
         var data = clone.Data;
         await using var dataSource = new NpgsqlDataSourceBuilder(
             new NpgsqlConnectionStringBuilder(clone.Database.ConnectionString(DatabaseRoles.Api)) { MaxPoolSize = 120 }.ConnectionString).Build();
-        var ledger = new CommitmentLedger(new UnitOfWork(dataSource, []));
+        // The writers queue on the semester lock; the timeout is generous so a slow runner does not turn waiting into semester_busy.
+        var ledger = new CommitmentLedger(new UnitOfWork(dataSource, [], Options.Create(new PersistenceOptions { LockTimeout = TimeSpan.FromMinutes(2) })));
         var context = TestRlsContextProvider.ForFaculties(data.User1, data.F1);
 
         var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -62,7 +64,9 @@ public sealed class CommitmentConcurrencyTests(PostgresFixture fixture)
         barrier.SetResult();
         var outcomes = await Task.WhenAll(tasks);
 
-        outcomes.Should().OnlyContain(o => o == "committed" || o == ErrorCodes.CommitmentOverlap || o == ErrorCodes.CommitmentDeadlock);
+        // Serialized on the semester lock, two ledger transactions of one semester cannot deadlock (P08 §8.5): a deadlock
+        // here would mean the lock is missing or misplaced.
+        outcomes.Should().OnlyContain(o => o == "committed" || o == ErrorCodes.CommitmentOverlap);
         outcomes.Should().Contain("committed");
 
         await using var check = await Session.BeginAsync(clone.Database, DatabaseRoles.Migrator);
