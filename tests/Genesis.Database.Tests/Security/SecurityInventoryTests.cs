@@ -58,6 +58,12 @@ public sealed class SecurityInventoryTests(PostgresFixture fixture)
     [InlineData(DatabaseRoles.Admin, "CREATE TABLE public.stray_table (id int)", "no_application_objects_in_public", "stray_table")]
     [InlineData(DatabaseRoles.Migrator, "CREATE TABLE genesis.extra_table (id int)", "table_count_is_62", "63")]
     [InlineData(DatabaseRoles.Migrator, "DROP POLICY api_all ON genesis.room", "api_all_policy_count_is_55", "54")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT EXECUTE ON FUNCTION genesis.ctx_kind() TO PUBLIC", "public_has_no_execute_on_genesis_functions", "genesis.ctx_kind()")]
+    [InlineData(DatabaseRoles.Migrator, "ALTER FUNCTION genesis.tg_placement_guard() RESET search_path", "security_definer_functions_pin_search_path", "genesis.tg_placement_guard()")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT UPDATE ON genesis.audit_event TO genesis_api", "audit_event_not_writable_by_runtime_roles", "genesis_api | UPDATE")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT TRUNCATE ON genesis.audit_event TO genesis_worker", "audit_event_not_writable_by_runtime_roles", "genesis_worker | TRUNCATE")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT UPDATE (seed) ON genesis.generation_run TO genesis_worker", "worker_privileges_are_the_expected_set", "column generation_run.seed UPDATE")]
+    [InlineData(DatabaseRoles.Migrator, "GRANT SELECT ON genesis.app_user TO genesis_worker", "worker_privileges_are_the_expected_set", "table app_user SELECT")]
     public async Task A_weakened_security_surface_makes_verify_fail_and_name_the_invariant(string role, string mutation, string invariant, string evidence)
     {
         await using var database = await fixture.CloneAsync("verify_mutation");
