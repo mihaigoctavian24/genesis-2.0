@@ -39,6 +39,7 @@ public sealed class SRS_IAM_03_ProvisioningRaceTests(PostgresFixture postgres) :
     {
         var sub = Guid.CreateVersion7();
         var inviter = await IdentitySeed.UserAsync(_database, email: "inviter@ura.example");
+        await IdentitySeed.RoleAsync(_database, inviter, AppRoles.Admin);
         await ProvisioningSeed.InvitationAsync(_database, "race@ura.example", """[{"role":"teacher"}]""", inviter);
 
         // The delay holds the winner's transaction open, so the other request reaches the unique key while it is uncommitted.

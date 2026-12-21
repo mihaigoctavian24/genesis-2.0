@@ -60,7 +60,7 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
     {
         var unitOfWork = NewUnitOfWork();
         var provisioning = new IdentityProvisioning(unitOfWork, [], NewBus(cache), new MembershipAuditor(new DiscardingAccessAuditSink()), TimeProvider.System, NullLogger<IdentityProvisioning>.Instance);
-        return new CallerSnapshotReader(unitOfWork, cache, provisioning, new HttpContextAccessor());
+        return new CallerSnapshotReader(unitOfWork, cache, provisioning, new HttpContextAccessor(), NullLogger<CallerSnapshotReader>.Instance);
     }
 
     [Fact]

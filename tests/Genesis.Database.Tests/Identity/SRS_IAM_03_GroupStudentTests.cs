@@ -1,10 +1,15 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Identity;
 using Genesis.Database.Tests.Identity.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
+using Genesis.TestSupport;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Genesis.Database.Tests.Identity;
 
@@ -88,6 +93,28 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
 
     private Task<long> PendingCountAsync(string email, Guid group) =>
         ProvisioningSeed.ScalarAsync<long>(_database, "SELECT count(*) FROM genesis.pending_student_membership WHERE email = $1 AND student_group_id = $2", email, group);
+
+    [Fact]
+    public async Task AnAddInterleavedWithTheStudentsFirstSignInLinksTheNewAccountAndLeavesNoPendingRow()
+    {
+        var (_, _, secretary) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1);
+        var email = $"race{Guid.CreateVersion7():N}@{ProvisioningSeed.StudentDomain}";
+        var add = new InterleavedAdd(() => secretary.PostAsync(Students(Group), Body(email), Ct));
+        using var host = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IUserProvisioningParticipant>(add)));
+        var student = Guid.CreateVersion7();
+        using var studentClient = host.CreateClient();
+        studentClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", _factory.Issuer.CreateToken(student.ToString(), extraClaims: SupabaseClaims.For(email)));
+
+        // The secretary's add starts while the student's account is inserted but not yet committed.
+        (await studentClient.GetAsync("/api/v1/me", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var added = await add.Response!;
+
+        (await OutcomeAsync(added)).Should().Be("linked");
+        (await MembershipCountAsync(student, Group)).Should().Be(1);
+        (await PendingCountAsync(email, Group)).Should().Be(0);
+    }
 
     [Fact]
     public async Task AnAddressWithoutAnAccountWaitsAsPendingAndBecomesAMemberAtTheFirstSignIn()
@@ -274,5 +301,18 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         (await PendingCountAsync(email, Group)).Should().Be(0);
         (await secretary.DeleteAsync($"{Students(Group)}/pending?email={Uri.EscapeDataString(email)}", Ct)).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await secretary.DeleteAsync($"{Students(Group)}/pending", Ct)).StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    // Starts the secretary's request inside the provisioning transaction and keeps that transaction open for a while, the
+    // window in which an unserialised add would see no account and write a pending row.
+    private sealed class InterleavedAdd(Func<Task<HttpResponseMessage>> start) : IUserProvisioningParticipant
+    {
+        public Task<HttpResponseMessage>? Response { get; private set; }
+
+        public async Task OnUserProvisionedAsync(IUnitOfWorkScope scope, ProvisionedUser user, CancellationToken ct)
+        {
+            Response = Task.Run(start, ct);
+            await Task.Delay(TimeSpan.FromMilliseconds(700), ct);
+        }
     }
 }
