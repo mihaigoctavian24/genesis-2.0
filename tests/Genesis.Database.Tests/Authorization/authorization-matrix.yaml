@@ -181,7 +181,7 @@ endpoints:
     writes: [student_membership, pending_student_membership, audit_event]
     outcomes: &groupWrite
       admin: { aal1: mfa, aal2.own: allow, aal2.other_faculty: allow }
-      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.other_faculty: allow }
+      general_secretariat: deny
       faculty_secretariat: { own: allow, other_faculty: hidden }
       dean_office: deny
       teacher: deny

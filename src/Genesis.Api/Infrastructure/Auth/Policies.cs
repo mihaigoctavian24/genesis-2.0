@@ -21,6 +21,6 @@ public static class Policies
     /// <summary>Reading the students of a group: administrator, general secretariat, faculty secretariat or dean office (scope checked in the service).</summary>
     public const string GroupStudentsRead = "group-students.read";
 
-    /// <summary>Changing the students of a group: administrator, general secretariat or faculty secretariat (scope checked in the service).</summary>
+    /// <summary>Changing the students of a group: administrator or faculty secretariat (scope checked in the service); the general secretariat and the dean office only read (D-12).</summary>
     public const string GroupStudentsWrite = "group-students.write";
 }

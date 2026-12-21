@@ -257,7 +257,7 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
     }
 
     [Fact]
-    public async Task TheDeanReadsButDoesNotChangeAndTheGeneralSecretariatDoesBothInASecondFactorSession()
+    public async Task TheDeanAndTheGeneralSecretariatOnlyReadWhileTheAdministratorAlsoWrites()
     {
         var (_, _, dean) = await ActorAsync(AppRoles.DeanOffice, _scenario.F1);
         var (_, _, general) = await ActorAsync(AppRoles.GeneralSecretariat);
@@ -268,10 +268,15 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         (await dean.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await dean.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await general.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await general.PostAsync(Students(Group), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await admin.GetAsync(Students(_groupOfF2), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var generalWrite = await general.PostAsync(Students(Group), Body(email), Ct);
+        generalWrite.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await CodeAsync(generalWrite)).Should().Be("auth.forbidden");
         (await plainGeneral.GetAsync(Students(Group), Ct)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await PendingCountAsync(email, Group)).Should().Be(1);
+        (await PendingCountAsync(email, Group)).Should().Be(0);
+
+        (await admin.GetAsync(Students(_groupOfF2), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await admin.PostAsync(Students(_groupOfF2), Body(email), Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await PendingCountAsync(email, _groupOfF2)).Should().Be(1);
     }
 
     [Fact]
