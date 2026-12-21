@@ -40,6 +40,10 @@ export interface components {
             code: string;
             /** @description W3C trace id of the failed request; equals the `X-Correlation-Id` response header. */
             traceId: string;
+            /** @description Field-level validation messages keyed by field path; present on `validation.failed` problems. */
+            errors?: null | {
+                [key: string]: string[];
+            };
         };
         /** @description The authenticated caller, as identified by the `sub` claim of the access token. */
         MeDto: {

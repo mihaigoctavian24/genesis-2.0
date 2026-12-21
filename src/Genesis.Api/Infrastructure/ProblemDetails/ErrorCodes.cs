@@ -31,6 +31,48 @@ public static class ErrorCodes
     /// <summary>The semester lock was not granted within the lock timeout; the whole operation may be retried.</summary>
     public const string CommitmentSemesterBusy = "commitment.semester_busy";
 
+    /// <summary>A request body or parameter failed validation; used with 422 and the problem's <c>errors</c> member.</summary>
+    public const string ValidationFailed = "validation.failed";
+
+    /// <summary>A write arrived without <c>If-Match</c>; used with 428.</summary>
+    public const string PreconditionRequired = "concurrency.precondition_required";
+
+    /// <summary>The <c>If-Match</c> tag no longer matches the resource; used with 412.</summary>
+    public const string PreconditionFailed = "concurrency.precondition_failed";
+
+    /// <summary>The semester is archived and no longer accepts changes; used with 409.</summary>
+    public const string CalendarSemesterArchived = "calendar.semester_archived";
+
+    /// <summary>The week lies outside the semester's teaching weeks; used with 422.</summary>
+    public const string CalendarWeekOutsideSemester = "calendar.week_outside_semester";
+
+    /// <summary>The change would affect a semester that has published timetables; used with 409.</summary>
+    public const string CalendarSemesterHasPublishedTimetables = "calendar.semester.has_published_timetables";
+
+    /// <summary>The semester would exceed the supported number of weeks; used with 422.</summary>
+    public const string CalendarSemesterTooManyWeeks = "calendar.semester.too_many_weeks";
+
+    /// <summary>The delivery period is still referenced and cannot be removed or reshaped; used with 409.</summary>
+    public const string CalendarDeliveryPeriodInUse = "calendar.delivery_period.in_use";
+
+    /// <summary>The academic-year label is already taken; used with 409.</summary>
+    public const string CalendarAcademicYearLabelTaken = "calendar.academic_year.label_taken";
+
+    /// <summary>The requested semester status transition is not allowed; used with 409.</summary>
+    public const string CalendarSemesterInvalidTransition = "calendar.semester.invalid_transition";
+
+    /// <summary>The time-grid name is already taken; used with 409.</summary>
+    public const string CalendarTimeGridNameTaken = "calendar.time_grid.name_taken";
+
+    /// <summary>A calendar exception already exists for the date; used with 409.</summary>
+    public const string CalendarExceptionAlreadyExists = "calendar.exception.already_exists";
+
+    /// <summary>The semester already exists for the academic year and number; used with 409.</summary>
+    public const string CalendarSemesterAlreadyExists = "calendar.semester.already_exists";
+
+    /// <summary>The semester lock was not granted in time; used with 409, the whole operation may be retried.</summary>
+    public const string CalendarSemesterBusy = "calendar.semester_busy";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

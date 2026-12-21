@@ -24,4 +24,7 @@ public sealed record GenesisProblem
 
     /// <summary>W3C trace id of the failed request; equals the <c>X-Correlation-Id</c> response header.</summary>
     public required string TraceId { get; init; }
+
+    /// <summary>Field-level validation messages keyed by field path; present on <c>validation.failed</c> problems.</summary>
+    public IReadOnlyDictionary<string, string[]>? Errors { get; init; }
 }

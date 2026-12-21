@@ -89,6 +89,19 @@
           "traceId": {
             "type": "string",
             "description": "W3C trace id of the failed request; equals the `X-Correlation-Id` response header."
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Field-level validation messages keyed by field path; present on `validation.failed` problems."
           }
         },
         "description": "The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's\ndomain `code` and the `traceId` that correlates the response with logs and traces."
