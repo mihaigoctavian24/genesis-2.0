@@ -55,3 +55,17 @@ regexes = [
   '''RfcSecret\s*=\s*"GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"''',
   '''(NewPassword|Password)\s*=\s*"Parola-[a-z-]+-2027[AB]"''',
 ]
+
+# The component tests of the sign-in screen use a fictional password and a made-up authenticator key in scripted
+# Supabase answers. Neither protects anything.
+[[allowlists]]
+description = "Fictional password and authenticator key in the sign-in component tests"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''^web/src/components/auth/(SecondFactorStep|SignUpForm)\.test\.tsx$''',
+]
+regexes = [
+  '''secret:\s*"ABCDEF234567"''',
+  '''password:\s*"Parola-de-test-2027A"''',
+]
