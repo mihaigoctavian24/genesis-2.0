@@ -3096,6 +3096,815 @@
           }
         ]
       }
+    },
+    "/api/v1/buildings": {
+      "get": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match.",
+        "operationId": "listBuildings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BuildingDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Creates a building; a code already used is 409.",
+        "operationId": "createBuilding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/buildings/{id}": {
+      "patch": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building.",
+        "operationId": "patchBuilding",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuildingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/room-features": {
+      "get": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Lists the room-feature catalog; answers 304 to a matching If-None-Match.",
+        "operationId": "listRoomFeatures",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoomFeatureDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/room-features/{key}": {
+      "put": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Creates a room feature or replaces its definition; replacing needs If-Match, and a type or option rooms still use is 409.",
+        "operationId": "putRoomFeature",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomFeatureUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomFeatureDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomFeatureDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/rooms": {
+      "post": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Creates a room; features are validated against the catalog, a number already used in the building is 409.",
+        "operationId": "createRoom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/rooms/{id}": {
+      "get": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Returns one room with its parts and the entity tag its changes need; answers 304 to a matching If-None-Match.",
+        "operationId": "getRoom",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Changes a room; needs If-Match. Deactivating it, lowering its capacity or changing its type while a published timetable uses it is 409.",
+        "operationId": "patchRoom",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/rooms/{id}/composition": {
+      "put": {
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole.",
+        "operationId": "putRoomComposition",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomCompositionUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3174,6 +3983,115 @@
           }
         },
         "description": "An academic year (P09 §3.1)."
+      },
+      "BuildingCreate": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code: 1 to 16 characters from `A-Z`, `0-9`, `_` and `-`, starting with a letter or digit."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Postal address."
+          },
+          "geo": {
+            "description": "A JSON object; `lat` and `lng`, when present, are coordinates in degrees."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /buildings`."
+      },
+      "BuildingDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "address",
+          "geo",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Short unique code, such as `B` or `SC`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Postal address, when known."
+          },
+          "geo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Location as a JSON object (`lat` and `lng`), when known.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the building is deactivated; buildings are never deleted."
+          }
+        },
+        "description": "A building of the institution."
+      },
+      "BuildingPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name, or null."
+          },
+          "address": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New address, or null; an empty string clears it."
+          },
+          "geo": {
+            "description": "New location, or null."
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "False deactivates the building, true reactivates it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /buildings/{id}`; a null member is absent (F-15). The code never changes."
       },
       "CalendarExceptionCreate": {
         "required": [
@@ -3779,6 +4697,7 @@
         },
         "description": "What happened to one invitation row."
       },
+      "JsonElement": { },
       "MeDto": {
         "required": [
           "id",
@@ -4034,6 +4953,367 @@
           }
         },
         "description": "A role granted to an account."
+      },
+      "RoomCompositionUpdate": {
+        "required": [
+          "partRoomIds"
+        ],
+        "type": "object",
+        "properties": {
+          "partRoomIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The parts; an empty list makes the room indivisible."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PUT /rooms/{id}/composition`: the complete set of parts of a divisible room."
+      },
+      "RoomCreate": {
+        "required": [
+          "buildingId",
+          "number",
+          "roomType",
+          "floor"
+        ],
+        "type": "object",
+        "properties": {
+          "buildingId": {
+            "type": "string",
+            "description": "The building of the room.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "The room number, unique inside the building."
+          },
+          "roomType": {
+            "type": "string",
+            "description": "The type of the room."
+          },
+          "floor": {
+            "type": "integer",
+            "description": "Floor, negative below ground.",
+            "format": "int32"
+          },
+          "capacity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Seats; required for a physical room, absent for a `virtual` one.",
+            "format": "int32"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name."
+          },
+          "features": {
+            "description": "A JSON object keyed by the room-feature catalog; absent means none."
+          },
+          "priorityFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Required when the booking policy is not `open`.",
+            "format": "uuid"
+          },
+          "bookingPolicy": {
+            "type": "string",
+            "description": "One of `open`, `priority`, `restricted`; `open` when absent.",
+            "default": "open"
+          },
+          "eventsOnly": {
+            "type": "boolean",
+            "description": "Whether the room is used only for events.",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /rooms`."
+      },
+      "RoomDto": {
+        "required": [
+          "id",
+          "buildingId",
+          "buildingCode",
+          "number",
+          "name",
+          "floor",
+          "capacity",
+          "roomType",
+          "features",
+          "priorityFacultyId",
+          "bookingPolicy",
+          "isActive",
+          "eventsOnly",
+          "partRoomIds",
+          "wholeRoomIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "buildingId": {
+            "type": "string",
+            "description": "The building the room is in.",
+            "format": "uuid"
+          },
+          "buildingCode": {
+            "type": "string",
+            "description": "The code of that building."
+          },
+          "number": {
+            "type": "string",
+            "description": "The room number, unique inside its building."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display name, when the room has one."
+          },
+          "floor": {
+            "type": "integer",
+            "description": "Floor, negative below ground.",
+            "format": "int32"
+          },
+          "capacity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Seats; null exactly for a `virtual` room.",
+            "format": "int32"
+          },
+          "roomType": {
+            "type": "string",
+            "description": "One of `amphitheatre`, `lecture_room`, `seminar`, `lab`, `computer_lab`, `studio`, `sport`, `virtual`."
+          },
+          "features": {
+            "description": "The room's features: a JSON object keyed by the room-feature catalog.",
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "priorityFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty a priority or restricted room belongs to.",
+            "format": "uuid"
+          },
+          "bookingPolicy": {
+            "type": "string",
+            "description": "One of `open`, `priority`, `restricted`."
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the room is deactivated; rooms are never deleted."
+          },
+          "eventsOnly": {
+            "type": "boolean",
+            "description": "True for a room used only for events: left out of planning and never offered to the engine."
+          },
+          "partRoomIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The parts of a divisible room; empty when the room is not divisible."
+          },
+          "wholeRoomIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The divisible rooms this room is a part of."
+          }
+        },
+        "description": "A room."
+      },
+      "RoomFeatureDto": {
+        "required": [
+          "key",
+          "labelRo",
+          "labelEn",
+          "valueType",
+          "options",
+          "isFilterable",
+          "sortOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Catalog key, `^[a-z][a-z0-9_]*$`; the key a room's `features` object uses."
+          },
+          "labelRo": {
+            "type": "string",
+            "description": "Romanian label."
+          },
+          "labelEn": {
+            "type": "string",
+            "description": "English label."
+          },
+          "valueType": {
+            "type": "string",
+            "description": "One of `boolean`, `integer`, `enum`, `text`."
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The allowed values of an `enum` feature; null for every other type."
+          },
+          "isFilterable": {
+            "type": "boolean",
+            "description": "Whether the room search offers the feature as a filter."
+          },
+          "sortOrder": {
+            "type": "integer",
+            "description": "Position in the catalog listing.",
+            "format": "int32"
+          }
+        },
+        "description": "A room feature of the editable catalog (SRS-SPA-04)."
+      },
+      "RoomFeatureUpsert": {
+        "required": [
+          "labelRo",
+          "labelEn",
+          "valueType"
+        ],
+        "type": "object",
+        "properties": {
+          "labelRo": {
+            "type": "string",
+            "description": "Romanian label."
+          },
+          "labelEn": {
+            "type": "string",
+            "description": "English label."
+          },
+          "valueType": {
+            "type": "string",
+            "description": "One of `boolean`, `integer`, `enum`, `text`."
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The allowed values; required and non-empty for `enum`, absent otherwise."
+          },
+          "isFilterable": {
+            "type": "boolean",
+            "description": "Whether the room search offers the feature as a filter.",
+            "default": true
+          },
+          "sortOrder": {
+            "type": "integer",
+            "description": "Position in the catalog listing.",
+            "format": "int32",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PUT /room-features/{key}`: creates the feature or replaces its definition."
+      },
+      "RoomPatch": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New number."
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name; an empty string clears it."
+          },
+          "floor": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New floor.",
+            "format": "int32"
+          },
+          "capacity": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New capacity; a room that becomes `virtual` loses it, one that stops being virtual needs it.",
+            "format": "int32"
+          },
+          "roomType": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New type."
+          },
+          "features": {
+            "description": "The new features object, replacing the old one."
+          },
+          "priorityFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New priority faculty.",
+            "format": "uuid"
+          },
+          "bookingPolicy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New booking policy."
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "False deactivates the room, true reactivates it."
+          },
+          "eventsOnly": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the room is used only for events."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /rooms/{id}`; a null member is absent (F-15). Deactivating a room, lowering its capacity or changing\nits type is refused while a published timetable still uses the room."
       },
       "SemesterCreate": {
         "required": [
@@ -4438,6 +5718,9 @@
     },
     {
       "name": "Identity"
+    },
+    {
+      "name": "Spaces"
     }
   ]
 }

@@ -6,6 +6,12 @@ public static class Policies
     /// <summary>Writes to the academic calendar: general secretariat or administrator.</summary>
     public const string CalendarWrite = "calendar.write";
 
+    /// <summary>Writes to buildings, rooms and the room-feature catalog: general secretariat or administrator.</summary>
+    public const string SpacesWrite = "spaces.write";
+
+    /// <summary>Reading rooms: administrator, general secretariat, faculty secretariat, dean office or teacher.</summary>
+    public const string RoomsRead = "rooms.read";
+
     /// <summary>Identity administration: administrator.</summary>
     public const string IdentityAdmin = "identity.admin";
 

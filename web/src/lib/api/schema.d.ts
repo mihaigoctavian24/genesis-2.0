@@ -408,6 +408,127 @@ export interface paths {
         patch: operations["updateTimeGrid"];
         trace?: never;
     };
+    "/api/v1/buildings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. */
+        get: operations["listBuildings"];
+        put?: never;
+        /** Creates a building; a code already used is 409. */
+        post: operations["createBuilding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/buildings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building. */
+        patch: operations["patchBuilding"];
+        trace?: never;
+    };
+    "/api/v1/room-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the room-feature catalog; answers 304 to a matching If-None-Match. */
+        get: operations["listRoomFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/room-features/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Creates a room feature or replaces its definition; replacing needs If-Match, and a type or option rooms still use is 409. */
+        put: operations["putRoomFeature"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates a room; features are validated against the catalog, a number already used in the building is 409. */
+        post: operations["createRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns one room with its parts and the entity tag its changes need; answers 304 to a matching If-None-Match. */
+        get: operations["getRoom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes a room; needs If-Match. Deactivating it, lowering its capacity or changing its type while a published timetable uses it is 409. */
+        patch: operations["patchRoom"];
+        trace?: never;
+    };
+    "/api/v1/rooms/{id}/composition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole. */
+        put: operations["putRoomComposition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -453,6 +574,45 @@ export interface components {
              * @description Last day of the year.
              */
             endDate: string;
+        };
+        /** @description Body of `POST /buildings`. */
+        BuildingCreate: {
+            /** @description Unique code: 1 to 16 characters from `A-Z`, `0-9`, `_` and `-`, starting with a letter or digit. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Postal address. */
+            address?: null | string;
+            /** @description A JSON object; `lat` and `lng`, when present, are coordinates in degrees. */
+            geo?: unknown;
+        };
+        /** @description A building of the institution. */
+        BuildingDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description Short unique code, such as `B` or `SC`. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Postal address, when known. */
+            address: null | string;
+            geo: null | components["schemas"]["JsonElement"];
+            /** @description False once the building is deactivated; buildings are never deleted. */
+            isActive: boolean;
+        };
+        /** @description Body of `PATCH /buildings/{id}`; a null member is absent (F-15). The code never changes. */
+        BuildingPatch: {
+            /** @description New name, or null. */
+            name?: null | string;
+            /** @description New address, or null; an empty string clears it. */
+            address?: null | string;
+            /** @description New location, or null. */
+            geo?: unknown;
+            /** @description False deactivates the building, true reactivates it. */
+            isActive?: null | boolean;
         };
         /** @description Body of `POST /semesters/{id}/exceptions`. */
         CalendarExceptionCreate: {
@@ -721,6 +881,7 @@ export interface components {
             /** @description The problem code of a refused row, or null. */
             code: null | string;
         };
+        JsonElement: unknown;
         /** @description The authenticated caller as the database knows them (P09 §3.1, `GET /me`). */
         MeDto: {
             /**
@@ -834,6 +995,177 @@ export interface components {
              * @description The program the grant is scoped to, or null.
              */
             programId: null | string;
+        };
+        /** @description Body of `PUT /rooms/{id}/composition`: the complete set of parts of a divisible room. */
+        RoomCompositionUpdate: {
+            /** @description The parts; an empty list makes the room indivisible. */
+            partRoomIds: string[];
+        };
+        /** @description Body of `POST /rooms`. */
+        RoomCreate: {
+            /**
+             * Format: uuid
+             * @description The building of the room.
+             */
+            buildingId: string;
+            /** @description The room number, unique inside the building. */
+            number: string;
+            /** @description The type of the room. */
+            roomType: string;
+            /**
+             * Format: int32
+             * @description Floor, negative below ground.
+             */
+            floor: number;
+            /**
+             * Format: int32
+             * @description Seats; required for a physical room, absent for a `virtual` one.
+             */
+            capacity?: null | number;
+            /** @description Display name. */
+            name?: null | string;
+            /** @description A JSON object keyed by the room-feature catalog; absent means none. */
+            features?: unknown;
+            /**
+             * Format: uuid
+             * @description Required when the booking policy is not `open`.
+             */
+            priorityFacultyId?: null | string;
+            /**
+             * @description One of `open`, `priority`, `restricted`; `open` when absent.
+             * @default open
+             */
+            bookingPolicy: string;
+            /**
+             * @description Whether the room is used only for events.
+             * @default false
+             */
+            eventsOnly: boolean;
+        };
+        /** @description A room. */
+        RoomDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The building the room is in.
+             */
+            buildingId: string;
+            /** @description The code of that building. */
+            buildingCode: string;
+            /** @description The room number, unique inside its building. */
+            number: string;
+            /** @description Display name, when the room has one. */
+            name: null | string;
+            /**
+             * Format: int32
+             * @description Floor, negative below ground.
+             */
+            floor: number;
+            /**
+             * Format: int32
+             * @description Seats; null exactly for a `virtual` room.
+             */
+            capacity: null | number;
+            /** @description One of `amphitheatre`, `lecture_room`, `seminar`, `lab`, `computer_lab`, `studio`, `sport`, `virtual`. */
+            roomType: string;
+            /** @description The room's features: a JSON object keyed by the room-feature catalog. */
+            features: components["schemas"]["JsonElement"];
+            /**
+             * Format: uuid
+             * @description The faculty a priority or restricted room belongs to.
+             */
+            priorityFacultyId: null | string;
+            /** @description One of `open`, `priority`, `restricted`. */
+            bookingPolicy: string;
+            /** @description False once the room is deactivated; rooms are never deleted. */
+            isActive: boolean;
+            /** @description True for a room used only for events: left out of planning and never offered to the engine. */
+            eventsOnly: boolean;
+            /** @description The parts of a divisible room; empty when the room is not divisible. */
+            partRoomIds: string[];
+            /** @description The divisible rooms this room is a part of. */
+            wholeRoomIds: string[];
+        };
+        /** @description A room feature of the editable catalog (SRS-SPA-04). */
+        RoomFeatureDto: {
+            /** @description Catalog key, `^[a-z][a-z0-9_]*$`; the key a room's `features` object uses. */
+            key: string;
+            /** @description Romanian label. */
+            labelRo: string;
+            /** @description English label. */
+            labelEn: string;
+            /** @description One of `boolean`, `integer`, `enum`, `text`. */
+            valueType: string;
+            /** @description The allowed values of an `enum` feature; null for every other type. */
+            options: null | string[];
+            /** @description Whether the room search offers the feature as a filter. */
+            isFilterable: boolean;
+            /**
+             * Format: int32
+             * @description Position in the catalog listing.
+             */
+            sortOrder: number;
+        };
+        /** @description Body of `PUT /room-features/{key}`: creates the feature or replaces its definition. */
+        RoomFeatureUpsert: {
+            /** @description Romanian label. */
+            labelRo: string;
+            /** @description English label. */
+            labelEn: string;
+            /** @description One of `boolean`, `integer`, `enum`, `text`. */
+            valueType: string;
+            /** @description The allowed values; required and non-empty for `enum`, absent otherwise. */
+            options?: null | string[];
+            /**
+             * @description Whether the room search offers the feature as a filter.
+             * @default true
+             */
+            isFilterable: boolean;
+            /**
+             * Format: int32
+             * @description Position in the catalog listing.
+             * @default 0
+             */
+            sortOrder: number;
+        };
+        /**
+         * @description Body of `PATCH /rooms/{id}`; a null member is absent (F-15). Deactivating a room, lowering its capacity or changing
+         *     its type is refused while a published timetable still uses the room.
+         */
+        RoomPatch: {
+            /** @description New number. */
+            number?: null | string;
+            /** @description New name; an empty string clears it. */
+            name?: null | string;
+            /**
+             * Format: int32
+             * @description New floor.
+             */
+            floor?: null | number;
+            /**
+             * Format: int32
+             * @description New capacity; a room that becomes `virtual` loses it, one that stops being virtual needs it.
+             */
+            capacity?: null | number;
+            /** @description New type. */
+            roomType?: null | string;
+            /** @description The new features object, replacing the old one. */
+            features?: unknown;
+            /**
+             * Format: uuid
+             * @description New priority faculty.
+             */
+            priorityFacultyId?: null | string;
+            /** @description New booking policy. */
+            bookingPolicy?: null | string;
+            /** @description False deactivates the room, true reactivates it. */
+            isActive?: null | boolean;
+            /** @description Whether the room is used only for events. */
+            eventsOnly?: null | boolean;
         };
         /**
          * @description Body of `POST /semesters`. There is no copy member: copying exists only as `copyFrom` on
@@ -3360,6 +3692,646 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listBuildings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createBuilding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchBuilding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listRoomFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomFeatureDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    putRoomFeature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomFeatureUpsert"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomFeatureDto"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomFeatureDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    putRoomComposition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomCompositionUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
