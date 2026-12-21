@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnknownAccount, mapAuthError } from "./auth-errors";
+import { isPerAddressSendLimit, isUnknownAccount, mapAuthError } from "./auth-errors";
 
 describe("mapAuthError", () => {
   it("maps wrong credentials to the neutral message key", () => {
@@ -66,5 +66,13 @@ describe("isUnknownAccount", () => {
     expect(isUnknownAccount({ code: "otp_disabled" })).toBe(true);
     expect(isUnknownAccount({ code: "signup_disabled" })).toBe(true);
     expect(isUnknownAccount({ code: "invalid_credentials" })).toBe(false);
+  });
+});
+
+describe("isPerAddressSendLimit (WR-05)", () => {
+  it("recognises only the per-address sending interval", () => {
+    expect(isPerAddressSendLimit({ code: "over_email_send_rate_limit", status: 429 })).toBe(true);
+    expect(isPerAddressSendLimit({ code: "over_request_rate_limit", status: 429 })).toBe(false);
+    expect(isPerAddressSendLimit({ status: 429 })).toBe(false);
   });
 });

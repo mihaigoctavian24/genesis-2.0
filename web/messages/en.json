@@ -65,7 +65,7 @@
       "domain": "Use your university email address ({domains}).",
       "domainGeneric": "Use your university email address.",
       "weakPassword": "The password needs at least 12 characters, with lowercase, uppercase and a digit.",
-      "rateLimit": "You asked for too many codes. Try again in {seconds} seconds.",
+      "rateLimit": "Too many attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
       "emailNotConfirmed": "Confirm your email address with the code we sent, then sign in.",
       "invalidCode": "The code is not correct or has expired. Ask for a new one.",
       "generic": "Something went wrong. Try again.",

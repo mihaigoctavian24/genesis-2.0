@@ -115,4 +115,17 @@ describe("RecoveryForm", () => {
     expect(auth.updateUser).not.toHaveBeenCalled();
     expect(byButton(container, "Verifică")).toBeTruthy();
   });
+
+  it("answers the per-address sending interval like a sent code (WR-05)", async () => {
+    auth.resetPasswordForEmail.mockResolvedValue({
+      data: {},
+      error: { code: "over_email_send_rate_limit", status: 429 },
+    });
+    const { container } = await render(
+      createElement(RecoveryForm, { email: "", onDone: vi.fn(), onBack: vi.fn() }),
+    );
+    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await submit(container.querySelector("form")!);
+    expect(container.textContent).toContain("Ți-am trimis un cod de 6 cifre la ana@stud.rau.ro.");
+  });
 });

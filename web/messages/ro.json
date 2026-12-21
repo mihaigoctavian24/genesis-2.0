@@ -65,7 +65,7 @@
       "domain": "Folosește adresa ta de email a universității ({domains}).",
       "domainGeneric": "Folosește adresa ta de email a universității.",
       "weakPassword": "Parola trebuie să aibă cel puțin 12 caractere, cu litere mici, litere mari și cifre.",
-      "rateLimit": "Ai cerut prea multe coduri. Încearcă din nou peste {seconds} secunde.",
+      "rateLimit": "Prea multe încercări. Încearcă din nou peste {seconds, plural, one {# secundă} few {# secunde} other {# de secunde}}.",
       "emailNotConfirmed": "Confirmă adresa de email cu codul primit, apoi intră.",
       "invalidCode": "Codul nu e corect sau a expirat. Cere un cod nou.",
       "generic": "Ceva nu a mers. Încearcă din nou.",

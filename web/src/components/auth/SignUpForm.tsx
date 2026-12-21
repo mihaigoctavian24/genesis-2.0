@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { mapAuthError } from "./auth-errors";
+import { isPerAddressSendLimit, mapAuthError } from "./auth-errors";
 import { PasswordField, TextField } from "./AuthField";
 import { EmailCodeForm } from "./EmailCodeForm";
 import { errorTextClass, limeButtonClass, linkButtonClass } from "./styles";
@@ -50,7 +50,8 @@ export function SignUpForm({ email: initialEmail, onSignedIn, onBack }: SignUpFo
     // A refusal by the sign-up hook arrives as a 400 "unknown"; mapAuthError turns it into the domain message.
     const { error } = await createBrowserSupabase().auth.signUp({ email: email.trim(), password });
     setBusy(false);
-    if (error) {
+    // A recent sign-up of this address is answered like a new one: the confirmation code sent then is still valid.
+    if (error && !isPerAddressSendLimit(error)) {
       const mapped = mapAuthError(error, "signUp");
       if (mapped.key === "domain") {
         setEmailError(errorText(mapped));

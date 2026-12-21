@@ -105,4 +105,33 @@ describe("SignInForm", () => {
     await settle();
     expect(on.onCode).toHaveBeenCalledWith("nou@stud.rau.ro");
   });
+
+  it("answers the per-address sending interval like a sent code, so it never tells that the account exists (WR-05)", async () => {
+    auth.signInWithOtp.mockResolvedValue({
+      data: {},
+      error: { code: "over_email_send_rate_limit", status: 429, message: "after 40 seconds" },
+    });
+    const on = handlers();
+    const { container } = await render(createElement(SignInForm, { email: "", ...on }));
+    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    byButton(container, "Primește un cod pe email").click();
+    await settle();
+    expect(on.onCode).toHaveBeenCalledWith("ana@stud.rau.ro");
+    expect(container.textContent).not.toContain("Prea multe");
+  });
+
+  it("shows the neutral message for a per-client limit (IN-05)", async () => {
+    auth.signInWithPassword.mockResolvedValue({
+      data: {},
+      error: { code: "over_request_rate_limit", status: 429, message: "after 30 seconds" },
+    });
+    const { container } = await render(createElement(SignInForm, { email: "", ...handlers() }));
+    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Parolă"), "oricare");
+    await submit(container.querySelector("form")!);
+    expect(container.textContent).toContain(
+      "Prea multe încercări. Încearcă din nou peste 30 de secunde.",
+    );
+    expect(container.textContent).not.toContain("coduri");
+  });
 });
