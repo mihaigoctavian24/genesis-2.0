@@ -15,6 +15,16 @@ public static class ErrorCodes
 
     public const string Unexpected = "platform.unexpected";
 
+    public const string CommitmentOverlap = "commitment.overlap";
+
+    public const string CommitmentOverrideCoverage = "commitment.override_coverage";
+
+    public const string CommitmentSemesterLockMissing = "commitment.semester_lock_missing";
+
+    public const string CommitmentDeadlock = "commitment.deadlock";
+
+    public const string CommitmentForbidden = "commitment.forbidden";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {
