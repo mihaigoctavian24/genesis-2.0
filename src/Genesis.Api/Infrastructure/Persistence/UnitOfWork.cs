@@ -11,8 +11,6 @@ internal sealed class UnitOfWork(
     IEnumerable<IUnitOfWorkInterceptorFactory> interceptorFactories,
     IOptions<PersistenceOptions>? options = null) : IUnitOfWork, ILedgerUnitOfWork
 {
-    private const string LockSql = "SELECT pg_advisory_xact_lock(1195724371, hashtext($1))";
-
     // Transaction-scoped (is_local = true): the settings vanish at commit or rollback, so a pooled connection never carries a context over.
     private const string SetContextSql =
         "SELECT set_config('genesis.user_id',$1,true), set_config('genesis.faculty_ids',$2,true), "
@@ -52,9 +50,7 @@ internal sealed class UnitOfWork(
                 // The semester lock is the first statement of the transaction (ADR-0014); it is a separate command from the context.
                 if (ledgerSemesterId is { } semesterId)
                 {
-                    var lockCommand = new NpgsqlBatchCommand(LockSql);
-                    lockCommand.Parameters.Add(new NpgsqlParameter { Value = "publish:" + semesterId.ToString("D", CultureInfo.InvariantCulture) });
-                    batch.BatchCommands.Add(lockCommand);
+                    SemesterLock.AddTo(batch, semesterId);
                 }
 
                 var contextCommand = new NpgsqlBatchCommand(SetContextSql);
