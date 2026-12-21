@@ -11,8 +11,10 @@ namespace Genesis.Api.Modules.Identity.Application;
 /// <see cref="IStudentMembershipLinker"/> over the caller's scope. A student with an account is linked at once and their
 /// cached snapshot is dropped after the commit, so <c>student_without_group</c> ends on their next request.
 /// </summary>
-internal sealed class StudentMembershipLinker(AccessChangeBus accessChanges) : IStudentMembershipLinker
+internal sealed class StudentMembershipLinker(AccessChangeBus accessChanges, MembershipAuditor auditor) : IStudentMembershipLinker
 {
+    private const string Source = "group_link";
+
     public async Task<LinkOutcome> LinkByEmailAsync(IUnitOfWorkScope scope, Guid groupId, string email, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
@@ -41,6 +43,7 @@ internal sealed class StudentMembershipLinker(AccessChangeBus accessChanges) : I
 
             db.PendingStudentMemberships.Add(new PendingStudentMembership(address, groupId, scope.Context.UserId));
             await db.SaveChangesAsync(ct);
+            await auditor.PendingAddedAsync(scope, db, groupId, Source, ct);
             return LinkOutcome.Pending;
         }
 
@@ -60,6 +63,12 @@ internal sealed class StudentMembershipLinker(AccessChangeBus accessChanges) : I
         var leftover = await db.PendingStudentMemberships.Where(p => p.Email == address && p.StudentGroupId == groupId).ToListAsync(ct);
         db.PendingStudentMemberships.RemoveRange(leftover);
         await db.SaveChangesAsync(ct);
+        await auditor.MembershipAddedAsync(scope, db, account.Id, groupId, Source, ct);
+        if (leftover.Count > 0)
+        {
+            await auditor.PendingRemovedAsync(scope, db, groupId, Source, ct);
+        }
+
         accessChanges.Invalidate(scope, account.Id);
         return LinkOutcome.Linked;
     }

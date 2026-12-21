@@ -17,10 +17,12 @@ internal sealed partial class IdentityProvisioning(
     IUnitOfWork unitOfWork,
     IEnumerable<IUserProvisioningParticipant> participants,
     AccessChangeBus accessChanges,
+    MembershipAuditor auditor,
     TimeProvider clock,
     ILogger<IdentityProvisioning> logger)
 {
     private const int MaxDisplayNameLength = 120;
+    private const string FirstSignIn = "first_sign_in";
 
     private static readonly JsonSerializerOptions GrantOptions = new(JsonSerializerDefaults.Web);
 
@@ -72,7 +74,7 @@ internal sealed partial class IdentityProvisioning(
             var displayName = localPart.Length > MaxDisplayNameLength ? localPart[..MaxDisplayNameLength] : localPart;
             var isStudent = EmailDomains.IsStudent(domain, institution);
             var provisioned = isStudent
-                ? await ProvisionStudentAsync(db, subject, email, displayName, ct)
+                ? await ProvisionStudentAsync(scope, db, subject, email, displayName, ct)
                 : await ProvisionStaffAsync(db, subject, email, displayName, ct);
             if (!provisioned)
             {
@@ -97,7 +99,7 @@ internal sealed partial class IdentityProvisioning(
         }
     }
 
-    private static async Task<bool> ProvisionStudentAsync(IdentityDbContext db, Guid subject, string email, string displayName, CancellationToken ct)
+    private async Task<bool> ProvisionStudentAsync(IUnitOfWorkScope scope, IdentityDbContext db, Guid subject, string email, string displayName, CancellationToken ct)
     {
         db.AppUsers.Add(new AppUser(subject, email, displayName));
         await db.SaveChangesAsync(ct);
@@ -111,6 +113,12 @@ internal sealed partial class IdentityProvisioning(
         }
 
         await db.SaveChangesAsync(ct);
+        foreach (var link in pending)
+        {
+            await auditor.MembershipAddedAsync(scope, db, subject, link.StudentGroupId, FirstSignIn, ct);
+            await auditor.PendingRemovedAsync(scope, db, link.StudentGroupId, FirstSignIn, ct);
+        }
+
         return true;
     }
 

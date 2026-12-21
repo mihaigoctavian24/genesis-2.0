@@ -18,7 +18,8 @@ internal sealed class GroupStudentService(
     ICallerContext caller,
     IFacultyScopeAuthorizer facultyScope,
     IStudentMembershipLinker linker,
-    AccessChangeBus accessChanges)
+    AccessChangeBus accessChanges,
+    MembershipAuditor auditor)
 {
     private const int MaxEmailLength = 254;
 
@@ -91,6 +92,7 @@ internal sealed class GroupStudentService(
 
         db.StudentMemberships.Remove(membership);
         await db.SaveChangesAsync(ct);
+        await auditor.MembershipRemovedAsync(scope, db, userId, groupId, "group_unlink", ct);
         accessChanges.Invalidate(scope, userId);
         await scope.CommitAsync(ct);
         return IdentityResult<bool>.Success(true);
@@ -121,6 +123,7 @@ internal sealed class GroupStudentService(
 
         db.PendingStudentMemberships.Remove(pending);
         await db.SaveChangesAsync(ct);
+        await auditor.PendingRemovedAsync(scope, db, groupId, "group_unlink", ct);
         await scope.CommitAsync(ct);
         return IdentityResult<bool>.Success(true);
     }

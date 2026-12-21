@@ -52,7 +52,7 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
     private CallerSnapshotReader NewReader(ICallerSnapshotCache cache)
     {
         var unitOfWork = NewUnitOfWork();
-        var provisioning = new IdentityProvisioning(unitOfWork, [], new AccessChangeBus(cache), TimeProvider.System, NullLogger<IdentityProvisioning>.Instance);
+        var provisioning = new IdentityProvisioning(unitOfWork, [], new AccessChangeBus(cache), new MembershipAuditor(new DiscardingAccessAuditSink()), TimeProvider.System, NullLogger<IdentityProvisioning>.Instance);
         return new CallerSnapshotReader(unitOfWork, cache, provisioning, new HttpContextAccessor());
     }
 
@@ -238,5 +238,11 @@ public sealed class SRS_IAM_05_CallerSnapshotTests(PostgresFixture postgres, Red
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
             Messages.Add($"{logLevel}: {formatter(state, exception)}");
+    }
+
+    // The reader never provisions here, so nothing reaches the sink.
+    private sealed class DiscardingAccessAuditSink : IAccessAuditSink
+    {
+        public Task RecordAsync(IUnitOfWorkScope scope, AccessAuditEvent auditEvent, CancellationToken ct) => Task.CompletedTask;
     }
 }

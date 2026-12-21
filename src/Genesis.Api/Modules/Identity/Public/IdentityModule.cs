@@ -25,6 +25,7 @@ public static class IdentityModule
         services.TryAddScoped<InstitutionDomains>();
         services.TryAddScoped<InvitationService>();
         services.TryAddScoped<UserService>();
+        services.TryAddScoped<MembershipAuditor>();
         services.TryAddScoped<IStudentMembershipLinker, StudentMembershipLinker>();
         services.TryAddScoped<GroupStudentService>();
         return services;
