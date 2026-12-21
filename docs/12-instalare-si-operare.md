@@ -395,12 +395,22 @@ Producția are o poartă manuală, pentru că momentul unui deploy contează în
 
 | Imagine | Bază | Conținut | Observații |
 |---------|------|----------|------------|
-| `genesis-api` | imaginea ASP.NET Core 11 `noble-chiseled-extra` (fără *shell* și fără manager de pachete; include ICU și datele de fus orar necesare pentru limba română și `Europe/Bucharest`) | API-ul publicat în mod `Release`, șabloanele de email | utilizator neprivilegiat; sistem de fișiere doar pentru citire, cu `/tmp` în memorie; portul 8080 |
-| `genesis-worker` | imaginea runtime .NET 11 `noble-chiseled-extra` | workerul, cu motorul și biblioteca de planificare | fără porturi expuse; perioadă de oprire de 120 s |
+| `genesis-api` | imaginea ASP.NET Core 11 `resolute-chiseled-extra` (Ubuntu 26.04; fără *shell* și fără manager de pachete; include ICU și datele de fus orar necesare pentru limba română și `Europe/Bucharest`) | API-ul publicat în mod `Release`, șabloanele de email | utilizator neprivilegiat; sistem de fișiere doar pentru citire, cu `/tmp` în memorie; portul 8080 |
+| `genesis-worker` | imaginea ASP.NET Core 11 `resolute-chiseled-extra` (pentru endpointurile de sănătate) | workerul, cu motorul și biblioteca de planificare | utilizator neprivilegiat; portul 8081 doar pentru `/health/*`, în rețeaua internă, nepublicat pe gazdă; perioadă de oprire de 120 s |
 | `genesis-web` | Node.js 26 (`node:26-slim`), cu ieșirea *standalone* a Next.js | aplicația web | doar în varianta B |
 | `genesis-migrator` | imaginea minimală de dependențe .NET 11 | pachetul autonom de migrații și scriptul schemei cozii de joburi | rulează ca job unic înainte de fiecare deploy |
 
+.NET 11 nu are imagini *chiseled* pe Ubuntu 24.04 (*noble*): Microsoft le publică doar pe Ubuntu 26.04 (*resolute*), de aceea API-ul și workerul pornesc din `resolute-chiseled-extra`.
+
 Pipeline-ul atașează fiecărei imagini SBOM-ul (CycloneDX, pentru componentele .NET și npm) și atestarea provenienței, o semnează cu identitatea OIDC a fluxului de CI și o scanează înainte de publicare (vezi [Securitate](11-securitate.md#67-dependențele-și-lanțul-de-aprovizionare)).
+
+SBOM-ul este și inventarul licențelor (SRS-LEG-07), așa că nu rămâne doar un artefact de CI cu retenție limitată: la fiecare build pe `main`, jobul `sbom-attest` îl publică drept atestare semnată (`actions/attest`, predicat CycloneDX) legată de *digestul* imaginii, în API-ul de atestări GitHub și în GHCR, lângă imagine. SBOM-ul .NET se atașează imaginilor `genesis-api` și `genesis-worker`, iar cel npm imaginii `genesis-web`. Se verifică și se extrage cu:
+
+```bash
+gh attestation verify oci://ghcr.io/mihaigoctavian24/genesis-api@sha256:<digest> \
+  --owner mihaigoctavian24 --predicate-type https://cyclonedx.org/bom \
+  --format json --jq '.[0].verificationResult.statement.predicate'
+```
 
 ### 8.3 Verificările pe cererea de integrare
 
