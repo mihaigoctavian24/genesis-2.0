@@ -54,7 +54,7 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
             {
                 return await InviteOnceAsync(request.Rows, context, secretariatFaculties, ct);
             }
-            catch (Exception exception) when (attempt == 0 && IdentityErrors.IsUniqueViolation(exception))
+            catch (Exception exception) when (attempt == 0 && exception is not OperationCanceledException && IdentityErrors.IsUniqueViolation(exception))
             {
             }
             catch (Exception exception) when (exception is not OperationCanceledException && IdentityErrors.Translate<InvitationResultDto>(exception) is { } failure)
@@ -249,7 +249,7 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
     {
         var email = EmailDomains.Normalize(row?.Email ?? string.Empty);
         var domain = EmailDomains.DomainOf(email);
-        if (row is null || email.Length > MaxEmailLength || email.Any(char.IsWhiteSpace) || domain is null)
+        if (row is null || email.Length > MaxEmailLength || !EmailDomains.IsWellFormed(email) || domain is null)
         {
             return Refused(index, email, ErrorCodes.ValidationFailed);
         }

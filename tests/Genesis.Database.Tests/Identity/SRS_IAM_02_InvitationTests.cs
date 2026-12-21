@@ -153,10 +153,13 @@ public sealed class SRS_IAM_02_InvitationTests(PostgresFixture postgres) : IAsyn
                 new InvitationRow("dean-without-faculty@ura.example", AppRoles.DeanOffice),
                 new InvitationRow("unknown-faculty@ura.example", AppRoles.Teacher, Guid.CreateVersion7()),
                 new InvitationRow("program-elsewhere@ura.example", AppRoles.Teacher, _scenario.F2, _scenario.Program1),
-                new InvitationRow("bad-role@ura.example", "wizard", _scenario.F1)),
+                new InvitationRow("bad-role@ura.example", "wizard", _scenario.F1),
+                new InvitationRow("two@ats@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("@ura.example", AppRoles.Teacher, _scenario.F1),
+                new InvitationRow("ctl\u0001char@ura.example", AppRoles.Teacher, _scenario.F1)),
             Ct));
 
-        result.Rows.Should().HaveCount(5).And.OnlyContain(r => r.Outcome == "refused" && r.Code == "validation.failed");
+        result.Rows.Should().HaveCount(8).And.OnlyContain(r => r.Outcome == "refused" && r.Code == "validation.failed");
     }
 
     [Fact]

@@ -835,6 +835,7 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `identity.not_provisioned` | 403 | identitate fără cont provizionat, cont suspendat sau dezactivat ori email schimbat |
 | `identity.invitation.domain_not_allowed` | 422 | invitația de personal pe un domeniu de student, sau adăugarea într-o grupă a unei adrese care nu e pe domeniul studenților |
 | `identity.invitation.not_pending` | 409 | revocarea unei invitații care nu mai e în așteptare |
+| `identity.concurrent_change` | 409 | o cerere simultană scrie aceleași rânduri (de exemplu, aceeași adresă invitată de două ori deodată) și reîncercarea s-a lovit din nou de cheie; cererea se poate repeta |
 | `identity.user.invalid_transition` | 409 | tranziție de stare nepermisă pentru contul respectiv |
 | `identity.user.role_not_assignable` | 403 | rol sau cont pe care apelantul nu îl poate atribui, retrage sau gestiona (SG pentru `admin` și `general_secretariat`) |
 | `concurrency.precondition_required` / `concurrency.precondition_failed` | 428 / 412 | `If-Match` lipsă / depășit |

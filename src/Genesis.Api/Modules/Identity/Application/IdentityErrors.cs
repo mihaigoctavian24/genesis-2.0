@@ -15,6 +15,7 @@ internal static class IdentityErrors
     public const string UniqueViolation = "23505";
 
     private const string CheckViolation = "23514";
+    private const string ForeignKeyViolation = "23503";
 
     /// <summary>Whether <paramref name="exception"/> is a unique-key violation, looking through EF wrappers.</summary>
     public static bool IsUniqueViolation(Exception exception) =>
@@ -34,12 +35,26 @@ internal static class IdentityErrors
                 "The resource changed since it was read; fetch it again and retry.");
         }
 
-        return PostgresErrors.Unwrap(exception)?.SqlState == CheckViolation
-            ? IdentityResult<T>.Failed(
+        return PostgresErrors.Unwrap(exception)?.SqlState switch
+        {
+            CheckViolation => IdentityResult<T>.Failed(
                 StatusCodes.Status422UnprocessableEntity,
                 ErrorCodes.ValidationFailed,
-                "The request did not pass validation.")
-            : null;
+                "The request did not pass validation."),
+
+            // A retry that met the key again: another request keeps writing the same rows.
+            UniqueViolation => IdentityResult<T>.Failed(
+                StatusCodes.Status409Conflict,
+                ErrorCodes.IdentityConcurrentChange,
+                "A simultaneous request changed the same data; read it again and retry."),
+
+            // A row this one refers to (a group, a faculty, a program) was deleted meanwhile.
+            ForeignKeyViolation => IdentityResult<T>.Failed(
+                StatusCodes.Status404NotFound,
+                ErrorCodes.NotFound,
+                "Something the request refers to no longer exists."),
+            _ => null,
+        };
     }
 
     /// <summary>Null when the request's <c>If-Match</c> names <paramref name="currentTag"/> or is <c>*</c>; otherwise 428, 400 or 412 with the current tag.</summary>

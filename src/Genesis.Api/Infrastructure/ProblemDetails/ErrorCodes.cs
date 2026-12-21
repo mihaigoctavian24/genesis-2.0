@@ -31,6 +31,9 @@ public static class ErrorCodes
     /// <summary>The account's status does not allow the requested change (for example reactivating an active account); used with 409.</summary>
     public const string IdentityUserInvalidTransition = "identity.user.invalid_transition";
 
+    /// <summary>A simultaneous request kept writing the same identity rows, so this one could not complete; used with 409.</summary>
+    public const string IdentityConcurrentChange = "identity.concurrent_change";
+
     /// <summary>The invitation is no longer pending and cannot be revoked; used with 409.</summary>
     public const string IdentityInvitationNotPending = "identity.invitation.not_pending";
 

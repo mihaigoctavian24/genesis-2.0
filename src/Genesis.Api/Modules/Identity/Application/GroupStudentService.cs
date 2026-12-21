@@ -55,7 +55,7 @@ internal sealed class GroupStudentService(
         ArgumentNullException.ThrowIfNull(request);
 
         var email = EmailDomains.Normalize(request.Email ?? string.Empty);
-        if (email.Length > MaxEmailLength || email.Any(char.IsWhiteSpace) || EmailDomains.DomainOf(email) is null)
+        if (email.Length > MaxEmailLength || !EmailDomains.IsWellFormed(email))
         {
             return IdentityResult<GroupStudentAddResult>.Invalid(new Dictionary<string, string[]> { ["email"] = ["Give a valid e-mail address."] });
         }
@@ -69,6 +69,10 @@ internal sealed class GroupStudentService(
             }
             catch (Exception exception) when (attempt == 0 && exception is not OperationCanceledException && IdentityErrors.IsUniqueViolation(exception))
             {
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException && IdentityErrors.Translate<GroupStudentAddResult>(exception) is { } failure)
+            {
+                return failure;
             }
         }
     }

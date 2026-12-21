@@ -116,6 +116,20 @@ public sealed class SRS_IAM_03_GroupStudentTests(PostgresFixture postgres, Redis
         (await PendingCountAsync(email, Group)).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData("two@ats@stud.ura.example")]
+    [InlineData("@stud.ura.example")]
+    [InlineData("no-domain@")]
+    public async Task AnAddressThatNoProviderAcceptsIsRefusedAsInvalid(string email)
+    {
+        var (_, _, client) = await ActorAsync(AppRoles.FacultySecretariat, _scenario.F1);
+
+        var response = await client.PostAsync(Students(Group), Body(email), Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await CodeAsync(response)).Should().Be("validation.failed");
+    }
+
     [Fact]
     public async Task AnAddressWithoutAnAccountWaitsAsPendingAndBecomesAMemberAtTheFirstSignIn()
     {

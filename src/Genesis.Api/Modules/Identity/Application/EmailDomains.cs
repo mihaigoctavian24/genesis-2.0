@@ -12,6 +12,20 @@ internal static class EmailDomains
         return email.Trim().ToLowerInvariant();
     }
 
+    /// <summary>
+    /// Whether a normalised address has the shape an identity provider accepts: exactly one <c>@</c>, a non-empty local
+    /// part and domain, and no white space or control characters. Quoted local parts are not supported.
+    /// </summary>
+    public static bool IsWellFormed(string email)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        var at = email.IndexOf('@', StringComparison.Ordinal);
+        return at > 0
+            && at < email.Length - 1
+            && email.IndexOf('@', at + 1) < 0
+            && !email.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
+    }
+
     /// <summary>The part after the last <c>@</c>, or null when the address has no local part or no domain.</summary>
     public static string? DomainOf(string email)
     {
