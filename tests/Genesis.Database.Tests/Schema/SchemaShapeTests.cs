@@ -141,7 +141,7 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task ContextFunctionsExistAndTolerateMissingContext()
     {
-        Assert.Equal(7L, await ScalarAsync<long>(
+        Assert.Equal(11L, await ScalarAsync<long>(
             "SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'genesis' AND p.proname LIKE 'ctx\\_%'"));
         Assert.True(await ScalarAsync<bool>("SELECT genesis.ctx_user_id() IS NULL"));
         Assert.Equal("{}", await ScalarAsync<string>("SELECT genesis.ctx_faculty_ids()::text"));
@@ -210,4 +210,72 @@ public sealed class SchemaShapeTests(PostgresFixture fixture) : IAsyncLifetime
     [InlineData("time_grid", 3)]
     public async Task ReferenceDataIsPresent(string table, long expected) =>
         Assert.Equal(expected, await ScalarAsync<long>($"SELECT count(*) FROM genesis.{table}"));
+
+    [Fact]
+    public async Task EveryTableHasRowLevelSecurityAndNoneIsForced()
+    {
+        Assert.Equal(62L, await ScalarAsync<long>(
+            """
+            SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p') AND c.relrowsecurity
+            """));
+        Assert.Equal(0L, await ScalarAsync<long>(
+            """
+            SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p') AND (NOT c.relrowsecurity OR c.relforcerowsecurity)
+            """));
+    }
+
+    [Fact]
+    public async Task PolicyCountsMatchTheDesign()
+    {
+        Assert.Equal(83L, await ScalarAsync<long>("SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis'"));
+        Assert.Equal(56L, await ScalarAsync<long>(
+            "SELECT count(*) FROM pg_policies WHERE schemaname = 'genesis' AND policyname = 'api_all'"));
+    }
+
+    [Theory]
+    [InlineData("genesis_api", "audit_event", "UPDATE", false)]
+    [InlineData("genesis_api", "audit_event", "DELETE", false)]
+    [InlineData("genesis_api", "audit_event", "INSERT", true)]
+    [InlineData("genesis_api", "audit_event", "SELECT", true)]
+    [InlineData("genesis_api", "generation_snapshot", "UPDATE", false)]
+    [InlineData("genesis_api", "commitment", "INSERT", true)]
+    [InlineData("genesis_worker", "commitment", "INSERT", false)]
+    [InlineData("genesis_worker", "commitment", "UPDATE", false)]
+    [InlineData("genesis_worker", "commitment", "DELETE", false)]
+    [InlineData("genesis_worker", "audit_event", "INSERT", true)]
+    [InlineData("genesis_worker", "audit_event", "UPDATE", false)]
+    [InlineData("genesis_worker", "audit_event", "DELETE", false)]
+    [InlineData("genesis_worker", "placement", "INSERT", true)]
+    [InlineData("genesis_worker", "timetable_version", "INSERT", true)]
+    [InlineData("genesis_worker", "generation_run", "SELECT", true)]
+    [InlineData("genesis_worker", "generation_run", "INSERT", false)]
+    public async Task TablePrivilegesFollowTheDesign(string role, string table, string privilege, bool expected) =>
+        Assert.Equal(expected, await ScalarAsync<bool>($"SELECT has_table_privilege('{role}', 'genesis.{table}', '{privilege}')"));
+
+    [Fact]
+    public async Task WorkerCanUpdateOnlyTheRunStateColumns()
+    {
+        Assert.True(await ScalarAsync<bool>(
+            "SELECT has_column_privilege('genesis_worker', 'genesis.generation_run', 'heartbeat_at', 'UPDATE')"));
+        Assert.False(await ScalarAsync<bool>(
+            "SELECT has_column_privilege('genesis_worker', 'genesis.generation_run', 'timetable_id', 'UPDATE')"));
+    }
+
+    [Theory]
+    [InlineData("anon")]
+    [InlineData("authenticated")]
+    [InlineData("service_role")]
+    public async Task SupabaseApiRolesHaveNoAccessToTheSchema(string role)
+    {
+        Assert.True(await ScalarAsync<bool>($"SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{role}')")
+            || await ScalarAsync<bool>(
+                $"""
+                SELECT NOT has_schema_privilege('{role}', 'genesis', 'USAGE') AND NOT EXISTS (
+                    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'genesis' AND c.relkind IN ('r', 'p')
+                      AND has_table_privilege('{role}', c.oid, 'SELECT, INSERT, UPDATE, DELETE'))
+                """));
+    }
 }
