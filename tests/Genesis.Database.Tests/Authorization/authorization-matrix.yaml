@@ -1,0 +1,43 @@
+# Access contract of the API (D-23, TC-73; P13 section 3.10, P12 tables P12.7 and P12.8).
+#
+# One row per endpoint, keyed by its operation id (the name the route is registered under). A test sends the request to the
+# real API for every role and checks the answer; another test fails when an endpoint has no row or a row names no endpoint.
+#
+# request.route   "METHOD /path"; {name} values are filled in by the test fixtures (rel.* values depend on the relation).
+# writes          tables a refused request must leave untouched; required on every row that is not a GET.
+# success         status of an allowed request (default 200).
+# relation        what the caller stands in to the resource when a key says nothing: own (the caller's own faculty, own
+#                 invitation, own account), other_faculty (the other faculty), unrelated (someone else's).
+# outcomes        per role: one word, or a map keyed by aal1 | aal2 | own | other_faculty | unrelated (or aal2.own ...).
+#                 Elevated roles (admin, general_secretariat) are called in a second-factor session unless the key says aal1.
+#
+# Words: allow (success status) | deny (403) | hidden (404) | mfa (403 auth.mfa_required) | unauthenticated (401).
+version: 1
+endpoints:
+  # Operations and identity
+  - id: healthLive
+    request: { route: "GET /health/live" }
+    outcomes: &everyone
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: allow
+      anonymous: allow
+
+  - id: healthReady
+    request: { route: "GET /health/ready" }
+    outcomes: *everyone
+
+  - id: authBeforeUserCreatedHook
+    request: { route: "POST /api/v1/auth/hooks/before-user-created" }
+    writes: []
+    outcomes: &signatureOnly
+      admin: unauthenticated
+      general_secretariat: unauthenticated
+      faculty_secretariat: unauthenticated
+      dean_office: unauthenticated
+      teacher: unauthenticated
+      student: unauthenticated
+      anonymous: unauthenticated

@@ -1,0 +1,419 @@
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Database.Tests.Identity.Infrastructure;
+using Genesis.Database.Tests.Infrastructure;
+using Genesis.TestSupport;
+using Npgsql;
+
+namespace Genesis.Database.Tests.Authorization;
+
+/// <summary>A request ready to send, with the client that carries the caller's token.</summary>
+public sealed record PreparedRequest(HttpClient Client, HttpRequestMessage Message);
+
+/// <summary>
+/// Seeds the scenario of the authorization matrix once per test class (faculties A and B with a group each, a calendar
+/// year and semester, an institution) and builds, for each case, a fresh caller of the case's role and fresh targets for the
+/// request's templates, so an allowed write never changes what a later row sees. Callers are fresh too, which keeps one
+/// caller's rate limit out of the other rows.
+/// </summary>
+public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixture redis) : IAsyncLifetime
+{
+    private const string StaffDomain = ProvisioningSeed.StaffDomain;
+    private const int FirstYear = 2030;
+    private const int LastYear = 2190;
+
+    private static int _sequence;
+
+    private TestDatabase _database = null!;
+
+    public IdentityApiFactory Factory { get; private set; } = null!;
+
+    public Scenario Scenario { get; private set; } = null!;
+
+    /// <summary>A group of faculty B: the "other faculty" of the faculty-scoped rows.</summary>
+    public Guid GroupOfFacultyB { get; private set; }
+
+    /// <summary>A user who sent invitations that no case's caller sent.</summary>
+    public Guid Inviter { get; private set; }
+
+    public async ValueTask InitializeAsync()
+    {
+        _database = await postgres.CloneAsync("authorization_matrix");
+        Scenario = await ScenarioBuilder.BuildAsync(_database);
+        await ProvisioningSeed.InstitutionAsync(_database);
+        Inviter = await IdentitySeed.UserAsync(_database, email: $"inviter@{StaffDomain}");
+
+        var program = Guid.CreateVersion7();
+        GroupOfFacultyB = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.program (id, faculty_id, code, name, cycle, language, study_form, calendar_mode, time_grid_id, duration_years) " +
+            "SELECT $1, $2, 'PB', 'Program B', 'bachelor', 'ro', 'full_time', 'standard', (SELECT id FROM genesis.time_grid ORDER BY name LIMIT 1), 3",
+            program,
+            Scenario.F2);
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.student_group (id, program_id, academic_year_id, parent_id, kind, study_year, code, label) " +
+            "SELECT $1, $2, academic_year_id, NULL, 'year', 1, 'YB', 'Year B' FROM genesis.student_group WHERE id = $3",
+            GroupOfFacultyB,
+            program,
+            Scenario.YearGroup);
+        Factory = new IdentityApiFactory(_database, redis.ConnectionString) { HookSecret = "v1,whsec_" + Convert.ToBase64String(new byte[24]) };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Factory.Dispose();
+        await _database.DisposeAsync();
+    }
+
+    /// <summary>Counts and hashes the rows of <paramref name="tables"/>, as the table owner, so the rows' content is compared and not only their number.</summary>
+    public async Task<IReadOnlyDictionary<string, string>> FingerprintAsync(IEnumerable<string> tables)
+    {
+        ArgumentNullException.ThrowIfNull(tables);
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        await using var connection = await _database.OpenAsync(DatabaseRoles.Migrator);
+        foreach (var table in tables)
+        {
+            if (!TableName().IsMatch(table))
+            {
+                throw new ArgumentException($"'{table}' is not a table name.", nameof(tables));
+            }
+
+            await using var command = new NpgsqlCommand(
+                $"SELECT count(*)::text || ':' || coalesce(sum(hashtextextended(t::text, 0)), 0)::text FROM genesis.{table} t",
+                connection);
+            result[table] = (string)(await command.ExecuteScalarAsync())!;
+        }
+
+        return result;
+    }
+
+    /// <summary>Builds the request of <paramref name="endpoint"/> for the caller of <paramref name="matrixCase"/>.</summary>
+    public async Task<PreparedRequest> PrepareAsync(MatrixEndpoint endpoint, MatrixCase matrixCase)
+    {
+        ArgumentNullException.ThrowIfNull(endpoint);
+        ArgumentNullException.ThrowIfNull(matrixCase);
+
+        var caller = await NewCallerAsync(matrixCase);
+        var context = new CaseContext(matrixCase, caller.Id);
+        var route = await ResolveAsync(endpoint.Route, context);
+        if (endpoint.Query is not null)
+        {
+            route += "?" + await ResolveAsync(endpoint.Query, context);
+        }
+
+        var message = new HttpRequestMessage(new HttpMethod(endpoint.Method), route);
+        if (endpoint.Body is not null)
+        {
+            message.Content = new StringContent(await ResolveAsync(endpoint.Body, context), Encoding.UTF8, "application/json");
+        }
+
+        foreach (var (name, value) in endpoint.Headers)
+        {
+            message.Headers.TryAddWithoutValidation(name, value);
+        }
+
+        var client = Factory.CreateClient();
+        if (caller.Email is not null)
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+                "Bearer",
+                Factory.Issuer.CreateToken(caller.Id.ToString(), extraClaims: SupabaseClaims.For(caller.Email, matrixCase.Aal)));
+        }
+
+        return new PreparedRequest(client, message);
+    }
+
+    private async Task<(Guid Id, string? Email)> NewCallerAsync(MatrixCase matrixCase)
+    {
+        if (matrixCase.Role == "anonymous")
+        {
+            return (Guid.CreateVersion7(), null);
+        }
+
+        var id = Guid.CreateVersion7();
+        var email = matrixCase.Role == "student" ? $"s{id:N}@{ProvisioningSeed.StudentDomain}" : $"{id:N}@{StaffDomain}";
+        await IdentitySeed.UserAsync(_database, email: email, id: id);
+        var faculty = matrixCase.Role is "faculty_secretariat" or "dean_office" or "teacher" ? Scenario.F1 : (Guid?)null;
+        await IdentitySeed.RoleAsync(_database, id, matrixCase.Role, faculty);
+        if (matrixCase.Role == "student")
+        {
+            await IdentitySeed.MembershipAsync(_database, id, Scenario.LeafGroup);
+        }
+
+        return (id, email);
+    }
+
+    private async Task<string> ResolveAsync(string template, CaseContext context)
+    {
+        var builder = new StringBuilder();
+        var position = 0;
+        foreach (Match match in Token().Matches(template))
+        {
+            builder.Append(template, position, match.Index - position);
+            builder.Append(await ValueAsync(match.Groups[1].Value, context));
+            position = match.Index + match.Length;
+        }
+
+        builder.Append(template, position, template.Length - position);
+        return builder.ToString();
+    }
+
+    private async Task<string> ValueAsync(string token, CaseContext context)
+    {
+        if (context.Values.TryGetValue(token, out var known))
+        {
+            return known;
+        }
+
+        var value = token switch
+        {
+            "rel.group" => (context.Case.Relation == "other_faculty" ? GroupOfFacultyB : Scenario.LeafGroup).ToString(),
+            "rel.member" => await NewMemberAsync(Guid.Parse(await ValueAsync("rel.group", context))),
+            "rel.pendingEmail" => await NewPendingAsync(Guid.Parse(await ValueAsync("rel.group", context))),
+            "rel.user" => await RelatedUserAsync(context),
+            "rel.suspendedUser" => await NewUserAsync(AppRoles.Teacher, Scenario.F1, "suspended"),
+            "rel.invitation" => await NewInvitationAsync(context.Case.Relation == "own" && context.Case.Role != "anonymous" ? context.CallerId : Inviter),
+            "semester" => (await NewSemesterAsync()).Id.ToString(),
+            "exception" => await NewExceptionAsync(Guid.Parse(await ValueAsync("semester", context))),
+            "timeGrid" => await NewTimeGridAsync(),
+            "body.academicYear" => AcademicYearBody(),
+            "body.semester" => await SemesterBodyAsync(),
+            "body.semesterPatch" => SemesterPatchBody(await SemesterOfAsync(context)),
+            "body.weeks" => WeeksBody(await SemesterOfAsync(context)),
+            "body.periods" => """[{"code":"M1","label":"Module one","weeks":[1,2,3,4,5,6,7]}]""",
+            "body.phases" => PhasesBody(await SemesterOfAsync(context)),
+            "body.exception" => ExceptionBody(await SemesterOfAsync(context)),
+            "body.timeGrid" => TimeGridBody(),
+            "body.timeGridPatch" => $$"""{"name":"Grid {{Guid.CreateVersion7():N}}"}""",
+            "body.invite" => InviteBody(),
+            "body.roles" => $$"""{"roles":[{"role":"teacher","facultyId":"{{Scenario.F1}}","programId":null}]}""",
+            "body.me" => """{"language":"ro"}""",
+            "body.institution" => await InstitutionBodyAsync(),
+            "body.studentEmail" => $$"""{"email":"new{{Guid.CreateVersion7():N}}@{{ProvisioningSeed.StudentDomain}}"}""",
+            _ => throw new InvalidOperationException($"The matrix names an unknown template value '{{{token}}}'."),
+        };
+        context.Values[token] = value;
+        return value;
+    }
+
+    private async Task<string> RelatedUserAsync(CaseContext context) => context.Case.Relation switch
+    {
+        "own" => context.CallerId.ToString(),
+        "other_faculty" => await NewUserAsync(AppRoles.Teacher, Scenario.F2, "active"),
+        _ => await NewUserAsync(AppRoles.Teacher, Scenario.F1, "active"),
+    };
+
+    private async Task<string> NewUserAsync(string role, Guid faculty, string status)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.UserAsync(_database, status, $"{id:N}@{StaffDomain}", id);
+        await IdentitySeed.RoleAsync(_database, id, role, faculty);
+        return id.ToString();
+    }
+
+    private async Task<string> NewMemberAsync(Guid group)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.UserAsync(_database, email: $"m{id:N}@{ProvisioningSeed.StudentDomain}", id: id);
+        await IdentitySeed.RoleAsync(_database, id, AppRoles.Student);
+        await IdentitySeed.MembershipAsync(_database, id, group);
+        return id.ToString();
+    }
+
+    private async Task<string> NewPendingAsync(Guid group)
+    {
+        var email = $"p{Guid.CreateVersion7():N}@{ProvisioningSeed.StudentDomain}";
+        await ProvisioningSeed.PendingAsync(_database, email, group);
+        return email;
+    }
+
+    private async Task<string> NewInvitationAsync(Guid invitedBy)
+    {
+        var id = await ProvisioningSeed.InvitationAsync(
+            _database,
+            $"i{Guid.CreateVersion7():N}@{StaffDomain}",
+            $$"""[{"role":"teacher","facultyId":"{{Scenario.F1}}"}]""",
+            invitedBy);
+        return id.ToString();
+    }
+
+    private async Task<string> NewExceptionAsync(Guid semester)
+    {
+        var id = Guid.CreateVersion7();
+        var day = (await SemesterDatesAsync(semester)).Start.AddDays(2);
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.calendar_exception (id, semester_id, day, kind) VALUES ($1, $2, $3, 'holiday')",
+            id,
+            semester,
+            day);
+        return id.ToString();
+    }
+
+    /// <summary>Creates a time grid through the API as a general secretariat in a second-factor session.</summary>
+    private async Task<string> NewTimeGridAsync()
+    {
+        var id = Guid.CreateVersion7();
+        var email = $"g{id:N}@{StaffDomain}";
+        await IdentitySeed.UserAsync(_database, email: email, id: id);
+        await IdentitySeed.RoleAsync(_database, id, AppRoles.GeneralSecretariat);
+        using var client = Factory.CreateClientFor(id, email, "aal2");
+        using var response = await client.PostAsync(
+            "/api/v1/time-grids",
+            new StringContent(TimeGridBody(), Encoding.UTF8, "application/json"),
+            TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return json.RootElement.GetProperty("id").GetString()!;
+    }
+
+    private static string TimeGridBody() =>
+        $$$"""{"name":"Grid {{{Guid.CreateVersion7():N}}}","tickMinutes":10,"dayWindow":{"1":{"start":"08:30","end":"19:20"}},"startTimes":["08:30","10:00"]}""";
+
+    private static string AcademicYearBody()
+    {
+        var year = NextYear();
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""{"label":"{{year}}-{{year + 1}}","startDate":"{{year}}-09-01","endDate":"{{year + 1}}-08-31"}""");
+    }
+
+    private async Task<string> SemesterBodyAsync()
+    {
+        var year = await NewYearAsync();
+        var start = FirstMonday(year.Year);
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $$"""{"academicYearId":"{{year.Id}}","number":1,"startDate":"{{start:yyyy-MM-dd}}","endDate":"{{start.AddDays(14 * 7 - 1):yyyy-MM-dd}}","vacations":[]}""");
+    }
+
+    private static string SemesterPatchBody((Guid Id, DateOnly Start, DateOnly End) semester) =>
+        string.Create(CultureInfo.InvariantCulture, $$"""{"startDate":"{{semester.Start:yyyy-MM-dd}}"}""");
+
+    private static string WeeksBody((Guid Id, DateOnly Start, DateOnly End) semester) =>
+        "[" + string.Join(',', Enumerable.Range(0, 14).Select(n => string.Create(CultureInfo.InvariantCulture, $$"""{"monday":"{{semester.Start.AddDays(7 * n):yyyy-MM-dd}}"}"""))) + "]";
+
+    private static string PhasesBody((Guid Id, DateOnly Start, DateOnly End) semester)
+    {
+        var day = semester.Start.AddDays(-200);
+        var phases = Enumerable.Range(0, 6).Select(n =>
+            string.Create(CultureInfo.InvariantCulture, $$"""{"phaseNo":{{n}},"startsOn":"{{day.AddDays(n * 10):yyyy-MM-dd}}","endsOn":"{{day.AddDays((n * 10) + 9):yyyy-MM-dd}}"}"""));
+        return "[" + string.Join(',', phases) + "]";
+    }
+
+    private static string ExceptionBody((Guid Id, DateOnly Start, DateOnly End) semester) =>
+        string.Create(CultureInfo.InvariantCulture, $$"""{"day":"{{semester.Start.AddDays(3):yyyy-MM-dd}}","kind":"holiday","note":"Holiday"}""");
+
+    private string InviteBody() =>
+        $$"""{"rows":[{"email":"t{{Guid.CreateVersion7():N}}@{{StaffDomain}}","role":"teacher","facultyId":"{{Scenario.F1}}","programId":null}]}""";
+
+    private async Task<string> InstitutionBodyAsync()
+    {
+        await using var connection = await _database.OpenAsync(DatabaseRoles.Migrator);
+        await using var command = new NpgsqlCommand(
+            "SELECT name, short_name, allowed_email_domains, student_email_domains FROM genesis.institution LIMIT 1",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        return JsonSerializer.Serialize(new
+        {
+            name = reader.GetString(0),
+            shortName = reader.GetString(1),
+            logoUrl = (string?)null,
+            allowedEmailDomains = reader.GetFieldValue<string[]>(2),
+            studentEmailDomains = reader.GetFieldValue<string[]>(3),
+        });
+    }
+
+    private async Task<(Guid Id, DateOnly Start, DateOnly End)> SemesterOfAsync(CaseContext context) =>
+        await SemesterDatesAsync(Guid.Parse(await ValueAsync("semester", context)));
+
+    private async Task<(Guid Id, DateOnly Start, DateOnly End)> SemesterDatesAsync(Guid semester)
+    {
+        await using var connection = await _database.OpenAsync(DatabaseRoles.Migrator);
+        await using var command = new NpgsqlCommand("SELECT start_date, end_date FROM genesis.semester WHERE id = $1", connection);
+        command.Parameters.Add(new NpgsqlParameter { Value = semester });
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        return (semester, DateOnly.FromDateTime(reader.GetDateTime(0)), DateOnly.FromDateTime(reader.GetDateTime(1)));
+    }
+
+    private async Task<(Guid Id, int Year)> NewYearAsync()
+    {
+        var year = NextYear();
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.academic_year (id, label, start_date, end_date) VALUES ($1, $2, $3, $4)",
+            id,
+            string.Create(CultureInfo.InvariantCulture, $"{year}-{year + 1}"),
+            new DateOnly(year, 9, 1),
+            new DateOnly(year + 1, 8, 31));
+        return (id, year);
+    }
+
+    /// <summary>A planning semester of 14 weeks in a year of its own, so no two cases overlap.</summary>
+    private async Task<(Guid Id, DateOnly Start, DateOnly End)> NewSemesterAsync()
+    {
+        var year = await NewYearAsync();
+        var start = FirstMonday(year.Year);
+        var end = start.AddDays((14 * 7) - 1);
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.semester (id, academic_year_id, number, start_date, end_date, status) VALUES ($1, $2, 1, $3, $4, 'planning')",
+            id,
+            year.Id,
+            start,
+            end);
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.teaching_week (semester_id, week_no, monday) SELECT $1, n, $2::date + (n - 1) * 7 FROM generate_series(1, 14) AS n",
+            id,
+            start);
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.delivery_period (id, semester_id, code, label, first_week, last_week, week_mask, is_default) VALUES ($1, $2, 'M1', 'Module one', 1, 7, 127, true)",
+            Guid.CreateVersion7(),
+            id);
+        return (id, start, end);
+    }
+
+    private static DateOnly FirstMonday(int year)
+    {
+        var day = new DateOnly(year, 9, 20);
+        while (day.DayOfWeek != DayOfWeek.Monday)
+        {
+            day = day.AddDays(1);
+        }
+
+        return day;
+    }
+
+    private static int NextYear()
+    {
+        var year = FirstYear + Interlocked.Increment(ref _sequence);
+        return year > LastYear ? throw new InvalidOperationException("The matrix ran out of calendar years.") : year;
+    }
+
+    [GeneratedRegex(@"\{([a-zA-Z][A-Za-z0-9_.]*)\}")]
+    private static partial Regex Token();
+
+    [GeneratedRegex("^[a-z_]+$")]
+    private static partial Regex TableName();
+
+    private sealed class CaseContext(MatrixCase matrixCase, Guid callerId)
+    {
+        public MatrixCase Case { get; } = matrixCase;
+
+        public Guid CallerId { get; } = callerId;
+
+        public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
+    }
+}

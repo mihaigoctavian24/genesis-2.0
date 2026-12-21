@@ -55,12 +55,12 @@ public static class ServiceDefaultsExtensions
         {
             Predicate = registration => registration.Tags.Contains(LiveTag),
             ResponseWriter = WriteStatusOnly,
-        }).AllowAnonymous();
+        }).WithName("healthLive").AllowAnonymous();
 
         app.MapHealthChecks("/health/ready", new HealthCheckOptions
         {
             ResponseWriter = WriteStatusOnly,
-        }).AllowAnonymous();
+        }).WithName("healthReady").AllowAnonymous();
 
         return app;
     }
