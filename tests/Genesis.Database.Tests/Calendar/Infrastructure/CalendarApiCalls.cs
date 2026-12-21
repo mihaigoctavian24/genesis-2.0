@@ -51,6 +51,18 @@ internal static class CalendarApiCalls
     public static Task<HttpResponseMessage> PutWeeksAsync(HttpClient client, Guid semesterId, IEnumerable<DateOnly> mondays, string? ifMatch, CancellationToken ct) =>
         SendAsync(client, HttpMethod.Put, $"/api/v1/semesters/{semesterId}/weeks", mondays.Select(m => new TeachingWeekUpdate(m)).ToArray(), ifMatch, ct);
 
+    /// <summary>The current collection entity tag of the delivery periods of a semester.</summary>
+    public static async Task<string> PeriodsETagAsync(HttpClient client, Guid semesterId, CancellationToken ct)
+    {
+        using var response = await client.GetAsync($"/api/v1/semesters/{semesterId}/delivery-periods", ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return response.Headers.ETag!.Tag;
+    }
+
+    /// <summary><c>PUT /semesters/{id}/delivery-periods</c> with an optional <c>If-Match</c>.</summary>
+    public static Task<HttpResponseMessage> PutPeriodsAsync(HttpClient client, Guid semesterId, IEnumerable<DeliveryPeriodInput> periods, string? ifMatch, CancellationToken ct) =>
+        SendAsync(client, HttpMethod.Put, $"/api/v1/semesters/{semesterId}/delivery-periods", periods.ToArray(), ifMatch, ct);
+
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, HttpMethod method, string uri, object body, string? ifMatch, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(method, uri) { Content = JsonContent.Create(body, body.GetType()) };

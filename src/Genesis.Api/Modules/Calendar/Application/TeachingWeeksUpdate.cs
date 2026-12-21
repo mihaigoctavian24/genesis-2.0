@@ -9,7 +9,6 @@ using Genesis.Contracts.Calendar;
 using Genesis.Scheduling.Calendar;
 using Genesis.Scheduling.Model;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Genesis.Api.Modules.Calendar.Application;
 
@@ -24,8 +23,6 @@ internal sealed record WeeksView(IReadOnlyList<TeachingWeekDto> Weeks, string ET
 /// </summary>
 internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
 {
-    private const string PeriodInUseSql = "SELECT genesis.delivery_period_in_use($1)";
-
     /// <summary>
     /// Replaces the weeks under the semester lock. Order of refusals: lock wait (409 busy), published timetable (409), unknown or
     /// invisible (404), archived (409), missing or stale <c>If-Match</c> (428, 412), then the body (422), periods left outside the
@@ -198,9 +195,7 @@ internal sealed class TeachingWeeksUpdate(IUnitOfWork unitOfWork, ICallerContext
         var shrinking = plan.Changes.Where(c => !c.Period.WeekMask.Except(c.Mask).IsEmpty).Select(c => c.Period).Concat(plan.Removals);
         foreach (var period in shrinking)
         {
-            await using var command = new NpgsqlCommand(PeriodInUseSql, scope.Connection, scope.Transaction);
-            command.Parameters.Add(new NpgsqlParameter { Value = period.Id });
-            if (await command.ExecuteScalarAsync(ct) is true)
+            if (await PeriodUsage.IsInUseAsync(scope, period.Id, ct))
             {
                 return new CalendarFailure(
                     StatusCodes.Status409Conflict,
