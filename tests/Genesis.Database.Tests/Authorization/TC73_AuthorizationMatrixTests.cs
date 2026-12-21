@@ -1,6 +1,7 @@
 using System.Net;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Contracts.Errors;
+using Genesis.Database.Tests.Identity.Infrastructure;
 
 namespace Genesis.Database.Tests.Authorization;
 
@@ -42,14 +43,22 @@ public sealed class TC73_AuthorizationMatrixTests(MatrixFixtures fixtures) : ICl
         using var response = await client.SendAsync(message, TestContext.Current.CancellationToken);
 
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        // The answer must come from the endpoint the row names: a route typo or a changed template would otherwise reach
+        // the fallback, whose 401 and 404 look like the expected refusals.
+        response.Headers.TryGetValues(IdentityApiFactory.EndpointHeader, out var served).Should().BeTrue(
+            because: $"the request {message.Method} {message.RequestUri} matched no endpoint ({(int)response.StatusCode} {body})");
+        served!.Single().Should().Be(matrixCase.OperationId);
+
         switch (matrixCase.Expected)
         {
             case MatrixOutcome.Allow:
                 ((int)response.StatusCode).Should().Be(endpoint.SuccessStatus, because: body);
                 break;
             case MatrixOutcome.Deny:
+                // Refused for the role, not because the caller is unknown, suspended or anything else.
                 response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);
-                (await CodeAsync(response, body)).Should().NotBe(ErrorCodes.AuthMfaRequired);
+                (await CodeAsync(response, body)).Should().Be(matrixCase.ExpectedCode ?? ErrorCodes.Forbidden, because: body);
                 break;
             case MatrixOutcome.Mfa:
                 response.StatusCode.Should().Be(HttpStatusCode.Forbidden, because: body);

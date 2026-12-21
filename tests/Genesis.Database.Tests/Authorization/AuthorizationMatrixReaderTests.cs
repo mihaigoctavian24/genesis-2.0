@@ -108,6 +108,41 @@ public sealed class AuthorizationMatrixReaderTests(MatrixFixtures fixtures) : IC
     }
 
     [Fact]
+    public void Two_keys_that_name_the_same_caller_fail_naming_the_row()
+    {
+        const string yaml = """
+            version: 1
+            endpoints:
+              - id: readThing
+                request: { route: "GET /a" }
+                outcomes: { admin: { aal2: allow, aal2.own: deny } }
+            """;
+
+        var failure = Assert.Throws<MatrixFormatException>(() => AuthorizationMatrix.Parse(yaml));
+
+        failure.Message.Should().Contain("Row 'readThing'").And.Contain("aal2.own").And.Contain("same caller");
+    }
+
+    [Fact]
+    public void A_deny_may_name_the_refusal_code_and_no_other_outcome_may()
+    {
+        const string yaml = """
+            version: 1
+            endpoints:
+              - id: readThing
+                request: { route: "GET /a" }
+                outcomes: { admin: { aal2: "deny:identity.user.role_not_assignable" }, teacher: deny }
+            """;
+
+        var cases = AuthorizationMatrix.Parse(yaml).Single().Cases;
+
+        cases.Single(c => c.Role == "admin").ExpectedCode.Should().Be("identity.user.role_not_assignable");
+        cases.Single(c => c.Role == "teacher").ExpectedCode.Should().BeNull();
+        Assert.Throws<MatrixFormatException>(() => AuthorizationMatrix.Parse(yaml.Replace("deny:identity", "allow:identity", StringComparison.Ordinal)))
+            .Message.Should().Contain("only deny may name a code");
+    }
+
+    [Fact]
     public void The_file_next_to_the_tests_parses()
     {
         AuthorizationMatrix.LoadFile().Should().NotBeEmpty();

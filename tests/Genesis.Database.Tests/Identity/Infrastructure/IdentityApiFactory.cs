@@ -42,6 +42,12 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
     /// <summary>The web application's address the host is configured with (<c>Web:BaseUrl</c>); null leaves the default.</summary>
     public string? WebBaseUrl { get; set; }
 
+    /// <summary>The response header that names the endpoint the request was routed to, when <see cref="EchoEndpointName"/> is set.</summary>
+    public const string EndpointHeader = "X-Test-Endpoint";
+
+    /// <summary>Whether every response says which endpoint served it (<see cref="EndpointHeader"/>); set before the first request.</summary>
+    public bool EchoEndpointName { get; set; }
+
     /// <summary>Every log line the host wrote, formatted with its structured values and exception text.</summary>
     public LogCapture Logs { get; } = new();
 
@@ -103,6 +109,11 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IStartupFilter, ProbeStartupFilter>();
+            if (EchoEndpointName)
+            {
+                services.AddSingleton<IStartupFilter, EndpointEchoStartupFilter>();
+            }
+
             // preserveStaticLogger keeps this host's sink off the process-wide Log.Logger, which parallel factories would overwrite.
             services.AddSerilog((_, logger) => logger.WithoutRequestQueryStrings().Enrich.FromLogContext().WriteTo.Sink(Logs), preserveStaticLogger: true);
         });
@@ -118,6 +129,31 @@ public sealed class IdentityApiFactory(TestDatabase database, string? redisConne
     }
 
     internal sealed record RlsProbe(Guid UserId, string[] Roles, Guid[] FacultyIds, string SettingRoles, string SettingFacultyIds, string SettingUserId);
+
+    /// <summary>
+    /// Names, on the way out, the endpoint routing chose for the request, so a test can tell a refusal of the endpoint it
+    /// meant from the fallback's answer to a path that matched nothing.
+    /// </summary>
+    private sealed class EndpointEchoStartupFilter : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, pipeline) =>
+            {
+                context.Response.OnStarting(() =>
+                {
+                    if (context.GetEndpoint()?.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName is { } name)
+                    {
+                        context.Response.Headers[EndpointHeader] = name;
+                    }
+
+                    return Task.CompletedTask;
+                });
+                return pipeline(context);
+            });
+            next(app);
+        };
+    }
 
     /// <summary>A test-only endpoint reporting what the request's context and the database session carry.</summary>
     private sealed class ProbeStartupFilter : IStartupFilter

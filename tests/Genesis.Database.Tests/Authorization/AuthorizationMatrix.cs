@@ -24,7 +24,13 @@ public enum MatrixOutcome
 }
 
 /// <summary>One expanded row of the matrix: an endpoint, a caller and what must happen.</summary>
-public sealed record MatrixCase(string OperationId, string Role, string Aal, string Relation, MatrixOutcome Expected)
+/// <param name="OperationId">The endpoint's operation id.</param>
+/// <param name="Role">The caller's role, or <c>anonymous</c>.</param>
+/// <param name="Aal">The assurance level of the caller's session.</param>
+/// <param name="Relation">How the target relates to the caller's faculty.</param>
+/// <param name="Expected">What the API must answer.</param>
+/// <param name="ExpectedCode">The problem code a refusal must carry when it is not the outcome's usual one (written <c>deny:code</c>).</param>
+public sealed record MatrixCase(string OperationId, string Role, string Aal, string Relation, MatrixOutcome Expected, string? ExpectedCode = null)
 {
     /// <summary>The display name of the test.</summary>
     public string Name => $"TC_73_{OperationId}_{Role}_{Aal}_{Relation}";
@@ -145,9 +151,19 @@ public static class AuthorizationMatrix
                 throw new MatrixFormatException($"Row '{id}': unknown role '{roleKey}'.");
             }
 
-            foreach (var (key, outcome) in Flatten(id, roleKey, spec))
+            foreach (var (key, outcome, code) in Flatten(id, roleKey, spec))
             {
-                cases.Add(ToCase(id, roleKey, key, outcome, relation));
+                var matrixCase = ToCase(id, roleKey, key, outcome, relation) with { ExpectedCode = code };
+
+                // Two keys that name the same caller (aal2 and aal2.own when own is the default) would make two theory
+                // rows with one name.
+                if (cases.Any(c => c.Role == matrixCase.Role && c.Aal == matrixCase.Aal && c.Relation == matrixCase.Relation))
+                {
+                    throw new MatrixFormatException(
+                        $"Row '{id}', role '{roleKey}': key '{key}' names the same caller ({matrixCase.Aal}, {matrixCase.Relation}) as another key.");
+                }
+
+                cases.Add(matrixCase);
             }
         }
 
@@ -169,17 +185,19 @@ public static class AuthorizationMatrix
             cases);
     }
 
-    private static IEnumerable<(string Key, MatrixOutcome Outcome)> Flatten(string id, string role, object? spec)
+    private static IEnumerable<(string Key, MatrixOutcome Outcome, string? Code)> Flatten(string id, string role, object? spec)
     {
         switch (spec)
         {
             case string word:
-                yield return ("*", ParseOutcome(id, role, word));
+                var (outcome, code) = ParseOutcome(id, role, word);
+                yield return ("*", outcome, code);
                 break;
             case IDictionary<object, object> map:
                 foreach (var (key, value) in map)
                 {
-                    yield return (Convert.ToString(key, CultureInfo.InvariantCulture)!, ParseOutcome(id, role, Convert.ToString(value, CultureInfo.InvariantCulture)));
+                    var (mapped, mappedCode) = ParseOutcome(id, role, Convert.ToString(value, CultureInfo.InvariantCulture));
+                    yield return (Convert.ToString(key, CultureInfo.InvariantCulture)!, mapped, mappedCode);
                 }
 
                 break;
@@ -188,15 +206,29 @@ public static class AuthorizationMatrix
         }
     }
 
-    private static MatrixOutcome ParseOutcome(string id, string role, string? word) => word switch
+    // "deny" alone expects auth.forbidden; "deny:<code>" names the refusal another rule gives (for example
+    // deny:identity.user.role_not_assignable for a change to one's own account).
+    private static (MatrixOutcome Outcome, string? Code) ParseOutcome(string id, string role, string? word)
     {
-        "allow" => MatrixOutcome.Allow,
-        "deny" => MatrixOutcome.Deny,
-        "hidden" => MatrixOutcome.Hidden,
-        "mfa" => MatrixOutcome.Mfa,
-        "unauthenticated" => MatrixOutcome.Unauthenticated,
-        _ => throw new MatrixFormatException($"Row '{id}', role '{role}': unknown outcome '{word}'."),
-    };
+        var colon = word?.IndexOf(':', StringComparison.Ordinal) ?? -1;
+        var name = colon < 0 ? word : word![..colon];
+        var code = colon < 0 ? null : word![(colon + 1)..];
+        if (code is not null && (name != "deny" || code.Length == 0))
+        {
+            throw new MatrixFormatException($"Row '{id}', role '{role}': only deny may name a code, as deny:<code>.");
+        }
+
+        var outcome = name switch
+        {
+            "allow" => MatrixOutcome.Allow,
+            "deny" => MatrixOutcome.Deny,
+            "hidden" => MatrixOutcome.Hidden,
+            "mfa" => MatrixOutcome.Mfa,
+            "unauthenticated" => MatrixOutcome.Unauthenticated,
+            _ => throw new MatrixFormatException($"Row '{id}', role '{role}': unknown outcome '{word}'."),
+        };
+        return (outcome, code);
+    }
 
     // A key is "*" (the role's default caller), an assurance level ("aal1"), a relation ("own"), or both joined by a dot ("aal2.own").
     private static MatrixCase ToCase(string id, string role, string key, MatrixOutcome outcome, string defaultRelation)

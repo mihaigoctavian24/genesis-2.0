@@ -11,7 +11,9 @@
 # outcomes        per role: one word, or a map keyed by aal1 | aal2 | own | other_faculty | unrelated (or aal2.own ...).
 #                 Elevated roles (admin, general_secretariat) are called in a second-factor session unless the key says aal1.
 #
-# Words: allow (success status) | deny (403) | hidden (404) | mfa (403 auth.mfa_required) | unauthenticated (401).
+# Words: allow (success status) | deny (403 auth.forbidden) | deny:<code> (403 with another code, for a refusal by another
+# rule) | hidden (404) | mfa (403 auth.mfa_required) | unauthenticated (401). Every answer must come from the endpoint the
+# row names (the test host reports which one served it). A write an elevated role may make also needs an aal1 key.
 version: 1
 endpoints:
   # Operations and identity
@@ -77,7 +79,15 @@ endpoints:
       route: "PATCH /api/v1/me"
       body: "{body.me}"
     writes: [app_user, audit_event]
-    outcomes: *authenticated
+    # A write an elevated role may make is tried without the second factor too: one's own settings need none.
+    outcomes:
+      admin: { aal1: allow, aal2: allow }
+      general_secretariat: { aal1: allow, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: allow
+      anonymous: unauthenticated
 
   # Accounts, roles and invitations
   - id: listUsers
@@ -105,7 +115,7 @@ endpoints:
     relation: unrelated
     outcomes:
       admin: { aal1: mfa, aal2: allow }
-      general_secretariat: { aal1: mfa, aal2: allow, aal2.own: deny }
+      general_secretariat: { aal1: mfa, aal2: allow, aal2.own: "deny:identity.user.role_not_assignable" }
       faculty_secretariat: deny
       dean_office: deny
       teacher: deny
