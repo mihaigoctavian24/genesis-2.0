@@ -119,6 +119,12 @@ c_after_byprefix() { insert_after '        };' '    public static int Extra => 1
 # shellcheck disable=SC2329
 c_modify_migration() { printf 'changed\n' >> "$m/20261222090000_InitialSchema.cs"; }
 # shellcheck disable=SC2329
+c_delete_migration() { git rm --quiet "$m/20261222090000_InitialSchema.cs"; }
+# shellcheck disable=SC2329
+c_rename_migration() { git mv "$m/20261222090000_InitialSchema.cs" "$m/20261222090001_InitialSchema.cs"; }
+# shellcheck disable=SC2329
+c_rename_sql() { git mv "$m/Sql/ReviewHardening/0010_x.sql" "$m/Sql/ReviewHardening/0011_x.sql"; }
+# shellcheck disable=SC2329
 c_add_to_published_dir() { printf 'select 2;\n' > "$m/Sql/ReviewHardening/0020_y.sql"; }
 # shellcheck disable=SC2329
 c_new_sql_dir() { mkdir -p "$m/Sql/NewDir"; printf 'select 3;\n' > "$m/Sql/NewDir/x.sql"; }
@@ -135,6 +141,9 @@ run_case "insert a constant between published lists" 1 c_new_constant_in_publish
 run_case "insert a ByPrefix entry before the last one" 1 c_byprefix_not_at_end
 run_case "add a member after ByPrefix" 1 c_after_byprefix
 run_case "modify a published migration" 1 c_modify_migration
+run_case "delete a published migration" 1 c_delete_migration
+run_case "rename a published migration" 1 c_rename_migration
+run_case "rename a published SQL file" 1 c_rename_sql
 run_case "add a file to a published SQL directory" 1 c_add_to_published_dir
 run_case "add a new SQL directory" 0 c_new_sql_dir
 
@@ -144,6 +153,19 @@ if [ "$actual" = "2" ]; then
   echo "ok   unresolvable base ref (exit 2)"
 else
   echo "FAIL unresolvable base ref: expected exit 2, got ${actual}"
+  fail=1
+fi
+
+# A base that shares no history with HEAD: the gate must say so and use its own exit code.
+g checkout --quiet --orphan unrelated
+g commit --quiet -m unrelated
+g checkout --quiet -B "case" base
+actual=0
+message="$(bash scripts/check-migrations-immutable.sh unrelated 2>&1 >/dev/null)" || actual=$?
+if [ "$actual" = "3" ] && [[ "$message" == *"no merge base"* ]]; then
+  echo "ok   no merge base with the base ref (exit 3)"
+else
+  echo "FAIL no merge base: expected exit 3 with a message, got ${actual}: ${message}"
   fail=1
 fi
 

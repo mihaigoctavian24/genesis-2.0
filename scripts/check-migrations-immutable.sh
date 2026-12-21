@@ -11,7 +11,8 @@
 #   2. the ByPrefix initializer: the base entries must be a prefix of the new ones (new entries go at its end);
 #   3. the rest of the file must be unchanged.
 # The check compares file contents, so it does not depend on how git aligns the diff.
-# Exit codes: 0 clean, 1 violation, 2 the base ref cannot be resolved (fails closed: nothing was checked).
+# Exit codes: 0 clean, 1 violation, 2 the base ref cannot be resolved, 3 the base ref and HEAD share no history
+# (unrelated histories or a too shallow clone). 2 and 3 fail closed: nothing was checked.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -26,7 +27,10 @@ if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
   exit 2
 fi
 
-merge_base="$(git merge-base "${base}" HEAD)"
+if ! merge_base="$(git merge-base "${base}" HEAD)"; then
+  echo "no merge base between ${base} and HEAD (unrelated histories or a too shallow clone): migrations were not checked" >&2
+  exit 3
+fi
 # No pipe and no `|| true` here: a failing git diff stops the script under set -e instead of passing silently.
 diff_out="$(git diff --name-status --no-renames "${merge_base}" HEAD -- "$path")"
 
