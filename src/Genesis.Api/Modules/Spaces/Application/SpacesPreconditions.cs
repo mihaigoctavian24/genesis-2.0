@@ -34,4 +34,23 @@ internal static class SpacesPreconditions
                 CurrentETag: currentTag),
         };
     }
+
+    /// <summary>
+    /// Like <see cref="Check"/>, for a resource whose row tag a client only gets back from its own write: a list carries the tag
+    /// of the whole collection, so a stale row tag is still accepted when the request names the current tag of the collection
+    /// (<paramref name="collectionTag"/> is computed only then).
+    /// </summary>
+    public static async Task<SpacesFailure?> CheckRowOrCollectionAsync(HttpRequest request, string rowTag, Func<Task<string>> collectionTag)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(collectionTag);
+
+        var refused = Check(request, rowTag);
+        if (refused is not { Status: StatusCodes.Status412PreconditionFailed })
+        {
+            return refused;
+        }
+
+        return Check(request, await collectionTag()) is null ? null : refused;
+    }
 }

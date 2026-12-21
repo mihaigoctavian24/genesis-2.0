@@ -89,7 +89,7 @@ internal sealed partial class RoomFeatures(
             else
             {
                 definition = existing;
-                if (SpacesPreconditions.Check(request, SpacesViews.ToView(definition).ETag) is { } refused)
+                if (await RefusedAsync(db, request, definition, ct) is { } refused)
                 {
                     return SpacesResult.Failed<RoomFeaturePut>(refused);
                 }
@@ -151,6 +151,16 @@ internal sealed partial class RoomFeatures(
             return failure;
         }
     }
+
+    // The row tag only comes back from the PUT itself, so a client that has read the catalog could never replace an entry; the
+    // tag of the catalog (the ETag of the list) is accepted as well, since it names the state of every entry, this one included.
+    private static Task<SpacesFailure?> RefusedAsync(SpacesDbContext db, HttpRequest request, RoomFeatureDefinition definition, CancellationToken ct) =>
+        SpacesPreconditions.CheckRowOrCollectionAsync(
+            request,
+            SpacesViews.ToView(definition).ETag,
+            async () => SpacesViews.CollectionTag(
+                "room-features",
+                (await db.RoomFeatureDefinitions.AsNoTracking().ToListAsync(ct)).Select(f => SpacesViews.ToView(f).ETag)));
 
     private static string[]? CheckType(RoomFeatureUpsert body, Dictionary<string, string[]> errors)
     {

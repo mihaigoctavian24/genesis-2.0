@@ -61,7 +61,13 @@ internal sealed class Buildings(
                 return SpacesValidation.NotFound<BuildingInfo>("building");
             }
 
-            if (SpacesPreconditions.Check(request, SpacesViews.ToInfo(building).ETag) is { } refused)
+            // The list only carries the tag of the collection, so that one is accepted as well as the row's own.
+            if (await SpacesPreconditions.CheckRowOrCollectionAsync(
+                    request,
+                    SpacesViews.ToInfo(building).ETag,
+                    async () => SpacesViews.CollectionTag(
+                        "buildings",
+                        (await db.Buildings.AsNoTracking().ToListAsync(ct)).Select(b => SpacesViews.ToInfo(b).ETag))) is { } refused)
             {
                 return SpacesResult.Failed<BuildingInfo>(refused);
             }
