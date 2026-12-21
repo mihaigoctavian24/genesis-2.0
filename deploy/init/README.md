@@ -1,0 +1,42 @@
+# Fișiere de inițializare
+
+Comanda `genesis-migrator init --file <fișier>` instalează o universitate nouă: completează rândul unic `institution`, creează facultățile și emite invitațiile pentru primul administrator și pentru primul cont al secretariatului general. Rulează după `migrate`, cu rolul `genesis_migrator`, într-o singură tranzacție, și nu apelează niciun serviciu extern.
+
+## Fișierele din acest director
+
+- `example.json`: o universitate fictivă (`universitate.example`), pentru a vedea formatul.
+- `development.json`: domeniile de demonstrație `ura.example` și `stud.ura.example` și facultățile setului demo, pentru mediul local.
+
+Toate adresele sunt fictive. Fișierele reale pentru staging și producție **nu** se pun în repo: adresele primelor conturi sunt date personale. Ele stau într-un secret sau într-un fișier al operatorului, în afara depozitului.
+
+## Format
+
+```json
+{
+  "institution": {
+    "name": "…", "shortName": "…", "logoUrl": null,
+    "timeZone": "Europe/Bucharest", "defaultLanguage": "ro",
+    "allowedEmailDomains": ["universitate.example", "stud.universitate.example"],
+    "studentEmailDomains": ["stud.universitate.example"]
+  },
+  "faculties": [{ "shortCode": "FI", "name": "…", "nameEn": "…", "color": "#283593" }],
+  "firstAdmin": { "email": "…", "displayName": "…" },
+  "firstGeneralSecretariat": { "email": "…", "displayName": "…" },
+  "invitationValidDays": 30
+}
+```
+
+Reguli verificate înainte de orice scriere (la o eroare comanda se oprește cu codul 2 și nu modifică nimic):
+
+- câmpurile necunoscute sunt refuzate;
+- domeniile sunt scrise cu litere mici, fără `@` și fără spații; `studentEmailDomains` este inclus în `allowedEmailDomains`;
+- adresele celor două invitații sunt scrise cu litere mici, pe un domeniu permis care nu este de student;
+- codurile facultăților sunt unice.
+
+## Rulare
+
+```bash
+genesis-migrator init --file deploy/init/development.json --connection "<șirul de conexiune genesis_migrator>"
+```
+
+Șirul de conexiune poate veni și din variabila `GENESIS_DB_CONNECTION`. A doua rulare cu același fișier nu schimbă nimic. Un fișier cu altă identitate a instituției (alt nume sau alte domenii) este refuzat cu codul 1, iar baza de date rămâne neschimbată. Evenimentele de audit ale instalării sunt scrise cu actorul `system`.

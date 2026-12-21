@@ -28,6 +28,7 @@ jobs:
     outputs:
       api_digest: ${{ steps.digests.outputs.api }}
       worker_digest: ${{ steps.digests.outputs.worker }}
+      migrator_digest: ${{ steps.digests.outputs.migrator }}
       web_digest: ${{ steps.web.outputs.digest }}
     env:
       # Images are pushed under a candidate tag; the sha-* tag is added only after the scan and the signature,
@@ -66,6 +67,13 @@ jobs:
           -p ContainerRepository=mihaigoctavian24/genesis-worker
           -p ContainerImageTags=${{ env.CANDIDATE }}
 
+      - name: Publish migrator image
+        run: >
+          dotnet publish src/Genesis.Migrator -c Release /t:PublishContainer
+          -p ContainerRegistry=ghcr.io
+          -p ContainerRepository=mihaigoctavian24/genesis-migrator
+          -p ContainerImageTags=${{ env.CANDIDATE }}
+
       # The public values the browser bundle needs come from repository variables; empty when unset, which
       # leaves a build-verification image (Vercel builds the deployed web app with its own environment).
       - name: Build and push web image
@@ -82,13 +90,13 @@ jobs:
             NEXT_PUBLIC_SUPABASE_URL=${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
 
-      - name: Resolve api and worker digests
+      - name: Resolve api, worker and migrator digests
         id: digests
         run: |
           set -euo pipefail
-          for name in api worker; do
+          for name in api worker migrator; do
             digest=$(docker buildx imagetools inspect "ghcr.io/mihaigoctavian24/genesis-${name}:${CANDIDATE}" --format '{{json .Manifest}}' | jq -r '.digest')
-            case "$digest" in sha256:*) ;; *) echo "no digest for ${name}" >&2; exit 1 ;; esac
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::missing ${name} digest" >&2; exit 1; }
             echo "${name}=${digest}" >> "$GITHUB_OUTPUT"
           done
 
@@ -115,6 +123,17 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+      - name: Trivy scan migrator
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          image-ref: ghcr.io/mihaigoctavian24/genesis-migrator@${{ steps.digests.outputs.migrator }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
       - name: Trivy scan web
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
@@ -130,17 +149,20 @@ jobs:
         env:
           API_DIGEST: ${{ steps.digests.outputs.api }}
           WORKER_DIGEST: ${{ steps.digests.outputs.worker }}
+          MIGRATOR_DIGEST: ${{ steps.digests.outputs.migrator }}
           WEB_DIGEST: ${{ steps.web.outputs.digest }}
         run: |
           set -euo pipefail
           cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}"
           cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST}"
+          cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-migrator@${MIGRATOR_DIGEST}"
           cosign sign --yes "ghcr.io/mihaigoctavian24/genesis-web@${WEB_DIGEST}"
 
       - name: Tag the scanned and signed digests
         env:
           API_DIGEST: ${{ steps.digests.outputs.api }}
           WORKER_DIGEST: ${{ steps.digests.outputs.worker }}
+          MIGRATOR_DIGEST: ${{ steps.digests.outputs.migrator }}
           WEB_DIGEST: ${{ steps.web.outputs.digest }}
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
@@ -148,6 +170,7 @@ jobs:
           set -euo pipefail
           bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-api "$API_DIGEST" "$TAG"
           bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-worker "$WORKER_DIGEST" "$TAG"
+          bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-migrator "$MIGRATOR_DIGEST" "$TAG"
           bash scripts/tag-by-digest.sh ghcr.io mihaigoctavian24/genesis-web "$WEB_DIGEST" "$TAG"
 
   # Separate from the image job on purpose: installing the npm tree runs no lifecycle script here, and even if
@@ -233,6 +256,16 @@ jobs:
           # The artifact-metadata storage record is an organisation feature; the attestation is what persists.
           create-storage-record: false
 
+      - name: Attest SBOM (migrator)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/mihaigoctavian24/genesis-migrator
+          subject-digest: ${{ needs.images.outputs.migrator_digest }}
+          sbom-path: sbom/dotnet.cdx.json
+          push-to-registry: true
+          # The artifact-metadata storage record is an organisation feature; the attestation is what persists.
+          create-storage-record: false
+
       - name: Attest SBOM (web)
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -306,14 +339,35 @@ jobs:
         env:
           API_DIGEST: ${{ needs.images.outputs.api_digest }}
           WORKER_DIGEST: ${{ needs.images.outputs.worker_digest }}
+          MIGRATOR_DIGEST: ${{ needs.images.outputs.migrator_digest }}
           IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/main.yml@refs/heads/main
         run: |
           set -euo pipefail
-          for ref in "ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}" "ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST}"; do
+          # An empty or malformed digest must fail here, not turn into a verification of an empty reference.
+          for pair in "api=${API_DIGEST}" "worker=${WORKER_DIGEST}" "migrator=${MIGRATOR_DIGEST}"; do
+            name=${pair%%=*}
+            digest=${pair#*=}
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::missing ${name} digest" >&2; exit 1; }
+          done
+          for ref in "ghcr.io/mihaigoctavian24/genesis-api@${API_DIGEST}" "ghcr.io/mihaigoctavian24/genesis-worker@${WORKER_DIGEST}" "ghcr.io/mihaigoctavian24/genesis-migrator@${MIGRATOR_DIGEST}"; do
             cosign verify --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" > /dev/null
             echo "signature ok: $ref"
           done
+
+      # Runs on the runner, never on the VM: the migrator credential exists only in GitHub secrets. Dormant until
+      # the staging database is bootstrapped and STAGING_DB_ENABLED is set.
+      - name: Migrate database
+        if: ${{ vars.STAGING_DB_ENABLED == 'true' }}
+        env:
+          MIGRATOR_DIGEST: ${{ needs.images.outputs.migrator_digest }}
+          GENESIS_DB_CONNECTION: ${{ secrets.STAGING_DB_MIGRATOR_CONNECTION }}
+        run: |
+          set -euo pipefail
+          [ -n "$GENESIS_DB_CONNECTION" ] || { echo "::error::STAGING_DB_MIGRATOR_CONNECTION is not set" >&2; exit 1; }
+          image="ghcr.io/mihaigoctavian24/genesis-migrator@${MIGRATOR_DIGEST}"
+          docker run --rm -e GENESIS_DB_CONNECTION "$image" migrate
+          docker run --rm -e GENESIS_DB_CONNECTION "$image" verify
 
       - name: Log the VM in to GHCR
         env:
@@ -332,6 +386,9 @@ jobs:
           ssh -F "$SSH_CONFIG" staging "bash /opt/genesis/deploy/staging/deploy.sh '${API_DIGEST}' '${WORKER_DIGEST}'"
 
       - name: Smoke tests
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
           base="https://${API_HOST}"
@@ -363,6 +420,14 @@ jobs:
           fi
           echo "$tls11" | grep -qi 'protocol version' \
             || { echo "TLS 1.1 was not refused with a protocol_version alert:" >&2; echo "$tls11" >&2; exit 1; }
+
+          # The genesis schema must not be exposed by the Supabase Data API (PGRST106: schema not in the allow-list).
+          [ -n "${SUPABASE_URL:-}" ] || { echo "::error::SUPABASE_URL is not set" >&2; exit 1; }
+          data_api=$(curl -s -o "$RUNNER_TEMP/data-api.json" -w '%{http_code}' "$SUPABASE_URL/rest/v1/institution" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" -H 'Accept-Profile: genesis' || true)
+          [ "$data_api" = "406" ] || { echo "Data API answered $data_api for the genesis profile, expected 406" >&2; exit 1; }
+          grep -q 'PGRST106' "$RUNNER_TEMP/data-api.json" \
+            || { echo "Data API 406 body does not carry PGRST106" >&2; exit 1; }
 
           headers=$(curl -s -o /dev/null -D - "$base/api/v1/me")
           echo "$headers" | head -1 | grep -q ' 401' || { echo "expected 401 on /api/v1/me" >&2; exit 1; }

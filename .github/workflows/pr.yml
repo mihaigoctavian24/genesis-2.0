@@ -86,6 +86,13 @@ jobs:
       - name: actionlint
         run: bash scripts/lint-workflows.sh
 
+      - name: Published migrations are immutable
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          bash scripts/check-migrations-immutable.sh origin/main
+
   dotnet-test:
     name: dotnet-test
     needs: static
@@ -107,13 +114,54 @@ jobs:
         run: dotnet build genesis.slnx -c Release --no-restore
 
       - name: dotnet test
-        run: dotnet test --solution genesis.slnx -c Release --no-build
+        run: dotnet test --solution genesis.slnx -c Release --no-build --filter-not-trait "Category=Database"
 
       - name: Upload test results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results-${{ github.sha }}
+          path: "**/TestResults/**"
+          if-no-files-found: ignore
+
+  database:
+    name: database (${{ matrix.pg }})
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - pg: "17"
+            image: "postgres:17@sha256:1b1eb5b6a5814539681da4115da7c68dba070af277f94e0a771b05d3b2ff4b3a"
+          - pg: "18"
+            image: "postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579"
+    env:
+      GENESIS_TEST_PG_IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+
+      - name: dotnet restore
+        run: dotnet restore genesis.slnx --locked-mode
+
+      - name: dotnet build
+        run: dotnet build genesis.slnx -c Release --no-restore
+
+      - name: Database tests
+        run: dotnet test --project tests/Genesis.Database.Tests -c Release --no-build
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: database-test-results-${{ matrix.pg }}-${{ github.sha }}
           path: "**/TestResults/**"
           if-no-files-found: ignore
 

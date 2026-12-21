@@ -1,0 +1,100 @@
+name: db-bootstrap
+
+# Manual, one-off administration of the staging database. `bootstrap` creates the genesis_* roles and schemas with
+# the postgres admin credential; `init` loads the first institution, faculties and administrators and is skipped
+# (green) when no init file is configured.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: Step to run
+        type: choice
+        options: [bootstrap, init]
+        default: bootstrap
+      image_ref:
+        description: Migrator image tag (default sha-<commit> of the dispatched ref)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: db-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  run:
+    name: ${{ inputs.step }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Resolve and verify the migrator image
+        id: image
+        env:
+          IMAGE_REF: ${{ inputs.image_ref }}
+          DEFAULT_TAG: sha-${{ github.sha }}
+          IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/main.yml@refs/heads/main
+        run: |
+          set -euo pipefail
+          tag=${IMAGE_REF:-$DEFAULT_TAG}
+          ref="ghcr.io/mihaigoctavian24/genesis-migrator:${tag}"
+          if ! digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest'); then
+            echo "::error::genesis-migrator image ${ref} not published yet; run main.yml first" >&2
+            exit 1
+          fi
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] \
+            || { echo "::error::genesis-migrator image ${ref} not published yet; run main.yml first" >&2; exit 1; }
+          cosign verify --certificate-identity "$IDENTITY" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "ghcr.io/mihaigoctavian24/genesis-migrator@${digest}" > /dev/null
+          echo "signature ok: ${digest}"
+          echo "ref=ghcr.io/mihaigoctavian24/genesis-migrator@${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Bootstrap roles and schemas
+        if: ${{ inputs.step == 'bootstrap' }}
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          GENESIS_DB_CONNECTION: ${{ secrets.STAGING_DB_ADMIN_CONNECTION }}
+          GENESIS_MIGRATOR_PASSWORD: ${{ secrets.STAGING_DB_MIGRATOR_PASSWORD }}
+          GENESIS_API_PASSWORD: ${{ secrets.STAGING_DB_API_PASSWORD }}
+          GENESIS_WORKER_PASSWORD: ${{ secrets.STAGING_DB_WORKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in GENESIS_DB_CONNECTION GENESIS_MIGRATOR_PASSWORD GENESIS_API_PASSWORD GENESIS_WORKER_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::${v} is not configured in the staging environment" >&2; exit 1; }
+          done
+          docker run --rm -e GENESIS_DB_CONNECTION -e GENESIS_MIGRATOR_PASSWORD -e GENESIS_API_PASSWORD \
+            -e GENESIS_WORKER_PASSWORD "$IMAGE" bootstrap
+
+      - name: Load the first installation data
+        if: ${{ inputs.step == 'init' }}
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          INIT_JSON: ${{ secrets.STAGING_INIT_JSON }}
+          GENESIS_DB_CONNECTION: ${{ secrets.STAGING_DB_MIGRATOR_CONNECTION }}
+        run: |
+          set -euo pipefail
+          if [ -z "$INIT_JSON" ]; then
+            echo "::notice::init skipped: no STAGING_INIT_JSON"
+            exit 0
+          fi
+          umask 077
+          dir="$RUNNER_TEMP/init"
+          mkdir -p "$dir"
+          printf '%s' "$INIT_JSON" > "$dir/init.json"
+          trap 'shred -u "$dir/init.json" || true' EXIT
+          docker run --rm -e GENESIS_DB_CONNECTION -v "$dir:/init:ro" "$IMAGE" init --file /init/init.json

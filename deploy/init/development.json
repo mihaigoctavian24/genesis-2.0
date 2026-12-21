@@ -1,0 +1,87 @@
+{
+  "institution": {
+    "name": "Universitatea Demo",
+    "shortName": "UDEMO",
+    "logoUrl": null,
+    "timeZone": "Europe/Bucharest",
+    "defaultLanguage": "ro",
+    "allowedEmailDomains": [
+      "ura.example",
+      "stud.ura.example"
+    ],
+    "studentEmailDomains": [
+      "stud.ura.example"
+    ]
+  },
+  "faculties": [
+    {
+      "shortCode": "AI",
+      "name": "Facultatea de Afaceri Internaționale",
+      "nameEn": "School of International Business",
+      "color": "#2E7D6B"
+    },
+    {
+      "shortCode": "ARH",
+      "name": "Facultatea de Arhitectură",
+      "nameEn": "School of Architecture",
+      "color": "#8D6E63"
+    },
+    {
+      "shortCode": "DR",
+      "name": "Facultatea de Drept",
+      "nameEn": "School of Law",
+      "color": "#7B1E3A"
+    },
+    {
+      "shortCode": "EFSK",
+      "name": "Facultatea de Educație Fizică, Sport și Kinetoterapie",
+      "nameEn": "School of Physical Education, Sport and Kinesiotherapy",
+      "color": "#E65100"
+    },
+    {
+      "shortCode": "FC",
+      "name": "Facultatea de Finanțe și Contabilitate",
+      "nameEn": "School of Finance and Accounting",
+      "color": "#1565C0"
+    },
+    {
+      "shortCode": "IM",
+      "name": "Facultatea de Informatică Managerială",
+      "nameEn": "School of Computer Science for Business Management",
+      "color": "#283593"
+    },
+    {
+      "shortCode": "MM",
+      "name": "Facultatea de Management-Marketing",
+      "nameEn": "School of Management-Marketing",
+      "color": "#AD1457"
+    },
+    {
+      "shortCode": "PSE",
+      "name": "Facultatea de Psihologie și Științele Educației",
+      "nameEn": "School of Psychology and Educational Sciences",
+      "color": "#6A1B9A"
+    },
+    {
+      "shortCode": "SM",
+      "name": "Facultatea de Științe Medicale",
+      "nameEn": "School of Medical Sciences",
+      "color": "#00838F"
+    },
+    {
+      "shortCode": "TMO",
+      "name": "Facultatea de Turism și Managementul Ospitalității",
+      "nameEn": "School of Tourism and Hospitality Management",
+      "color": "#558B2F"
+    }
+  ],
+  "firstAdmin": {
+    "email": "admin@ura.example",
+    "displayName": "Administrator Demo"
+  },
+  "firstGeneralSecretariat": {
+    "email": "secretariat@ura.example",
+    "displayName": "Secretariat General Demo"
+  },
+  "invitationValidDays": 30
+}

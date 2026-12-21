@@ -1,0 +1,18 @@
+{
+  "institution": {
+    "name": "Universitatea Exemplu",
+    "shortName": "UEX",
+    "logoUrl": null,
+    "timeZone": "Europe/Bucharest",
+    "defaultLanguage": "ro",
+    "allowedEmailDomains": ["universitate.example", "stud.universitate.example"],
+    "studentEmailDomains": ["stud.universitate.example"]
+  },
+  "faculties": [
+    { "shortCode": "FI", "name": "Facultatea de Informatică", "nameEn": "School of Computer Science", "color": "#283593" },
+    { "shortCode": "FD", "name": "Facultatea de Drept", "nameEn": "School of Law", "color": "#7B1E3A" }
+  ],
+  "firstAdmin": { "email": "admin@universitate.example", "displayName": "Administrator Exemplu" },
+  "firstGeneralSecretariat": { "email": "secretariat@universitate.example", "displayName": "Secretariat General Exemplu" },
+  "invitationValidDays": 30
+}

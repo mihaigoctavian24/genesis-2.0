@@ -21,6 +21,7 @@ Toate tabelele aplicației stau în schema **`genesis`**, nu în `public`. Motiv
 | Schemă | Conținut | Proprietar | Acces |
 |--------|----------|------------|-------|
 | `genesis` | tabelele, vederile, funcțiile și *triggerele* aplicației | `genesis_migrator` | `genesis_api`, `genesis_worker` (§17) |
+| `genesis_meta` | istoricul migrațiilor | `genesis_migrator` | doar `genesis_migrator`; rolurile de rulare nu au acces |
 | `hangfire` | tabelele cozii de joburi | `genesis_migrator` | `genesis_api`, `genesis_worker`; fără RLS (date interne, fără date personale) |
 | `auth` | conturile furnizorului de identitate | furnizorul de identitate | niciun acces din aplicație; legătura se face doar prin identificatorul utilizatorului |
 | `public` | nefolosită | — | fără obiecte ale aplicației |
@@ -779,7 +780,7 @@ erDiagram
 
 | Tabel | Conținut |
 |-------|----------|
-| `institution` | Un singur rând: nume, siglă, fus orar, limbă implicită, setări: domeniile de email permise (`allowed_email_domains`) și, dintre ele, cele ale studenților (`student_email_domains`), apoi alte reguli (de exemplu regulile de aprobare a forței majore). |
+| `institution` | Un singur rând: nume, siglă, fus orar, limbă implicită, domeniile de email permise (`allowed_email_domains`, coloană `text[]`) și domeniile studenților (`student_email_domains`, coloană `text[]`; ambele sunt goale până la inițializarea instalării), apoi setări cu alte reguli (de exemplu regulile de aprobare a forței majore). |
 | `faculty` | Nume, cod scurt, culoare, clădirea principală. |
 | `app_user` | Identificatorul este cel din tokenul furnizorului de identitate; email, nume afișat, limbă, stare (`active`, `suspended`, `deactivated`). Rândul se creează la prima autentificare, pe un email verificat de furnizor și dintr-un domeniu permis: pentru personal, dacă emailul corespunde unei invitații valide; pentru studenți, dacă emailul e pe domeniul studenților, cu rolul `student` și fără grupă până la legarea de către secretariat (ADR-0017). |
 | `user_invitation` | Invitațiile trimise personalului de aplicație, până la prima autentificare: emailul, rolurile acordate, cine a invitat, starea, termenul. |
@@ -930,7 +931,7 @@ Toate operațiile care scriu în registru — publicarea, aplicarea unei propune
 
 1. lacătul consultativ pe semestru, ca primă instrucțiune: `SELECT pg_advisory_xact_lock(hashtext('publish:' || semester_id))`;
 2. reverificarea pe starea curentă;
-3. scrierea în lot, cu `INSERT … SELECT … FROM unnest(…)` (importul binar `COPY` nu este acceptat de PostgreSQL pe tabelele cu RLS);
+3. scrierea în lot, cu `INSERT … SELECT … FROM unnest(…)` (importul binar `COPY` nu este acceptat de PostgreSQL pe tabelele cu RLS); baza de date verifică, cu *triggere* pe instrucțiune, că sesiunea ține lacătul semestrului atins și refuză scrierea, mutarea unui rând în alt semestru și golirea tabelului fără el;
 4. commitul, la care rulează triggerele amânate.
 
 Tranzacțiile rulează în `READ COMMITTED`, pentru ca reverificarea de după lacăt să vadă tot ce au comis operațiile serializate anterior (motivul este explicat în [Arhitectura](04-arhitectura.md#62-publicarea-serializată)). O coliziune de amprentă între două semestre doar serializează inutil două operații. Dacă reverificarea scapă ceva din cauza unui defect, constrângerea anulează tranzacția cu `23P01`, iar API-ul răspunde cu un conflict explicit: nu se poate ajunge la o sală rezervată de două ori.
@@ -1087,7 +1088,7 @@ Jurnalul de audit (`audit_event`) răspunde cerinței N-05: cine a mutat ce, cin
 | `faculty_id`, `semester_id` | filtrarea pe facultate și arhivarea |
 | `correlation_id` | corelarea cererii HTTP cu joburile și evenimentele produse de ea |
 
-Jurnalul este ***append-only***: rolul aplicației nu are drept de actualizare sau ștergere asupra lui, iar ștergerea se face doar odată cu semestrul, în contextul de retenție. Jurnalul nu conține adrese IP sau identificatori de browser; acestea stau doar în jurnalele tehnice, 30 de zile. Decanatul și secretariatele își văd jurnalul facultății proprii.
+Jurnalul este ***append-only***: rolul aplicației nu are drept de actualizare sau ștergere asupra lui, un *trigger* refuză modificarea sau golirea lui chiar și proprietarului, iar ștergerea se face doar odată cu semestrul, în contextul de retenție. Jurnalul nu conține adrese IP sau identificatori de browser; acestea stau doar în jurnalele tehnice, 30 de zile. Decanatul și secretariatele își văd jurnalul facultății proprii.
 
 ### 16.2 Istoricul în model
 
@@ -1125,7 +1126,7 @@ Autorizarea principală este în API: politici pe rol și verificări pe resurs�
 
 | Rol | Folosit de | Drepturi |
 |-----|------------|----------|
-| `genesis_migrator` | jobul de migrații, doar în fluxul de livrare | proprietarul schemelor `genesis` și `hangfire`; DDL; nefolosit la rulare |
+| `genesis_migrator` | imaginea de migrare, doar în fluxul de livrare | proprietarul schemelor `genesis`, `genesis_meta` și `hangfire`; DDL; nefolosit la rulare |
 | `genesis_api` | API-ul, inclusiv serverul de joburi al cozilor lui | citire și scriere pe tabelele aplicației, supuse RLS; fără actualizare sau ștergere pe jurnalul de audit; fără actualizare pe snapshot-uri |
 | `genesis_worker` | workerul de generare | citește rularea și snapshot-ul din context; actualizează doar coloanele de stare ale rulării; inserează versiunea și plasările rezultate și evenimentele de audit ale rulării |
 | `anon`, `authenticated` | interfața de date Supabase | niciun drept asupra schemei `genesis` |

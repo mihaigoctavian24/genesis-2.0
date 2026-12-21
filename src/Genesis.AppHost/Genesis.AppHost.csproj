@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Genesis.Api\Genesis.Api.csproj" />
     <ProjectReference Include="..\Genesis.Worker\Genesis.Worker.csproj" />
+    <ProjectReference Include="..\Genesis.Migrator\Genesis.Migrator.csproj" />
   </ItemGroup>
 
 </Project>

@@ -155,7 +155,7 @@ Universitatea pilot nu oferă acces la directorul ei de conturi, deci autentific
 
 Ecranul de autentificare are un singur buton, „Intră în GENESIS”, care deschide fereastra de autentificare. **SSO-ul** (OAuth/OIDC cu Microsoft Entra ID sau Google Workspace, ori SAML 2.0, pe planurile furnizorului care îl includ) rămâne o capacitate opțională, pentru o instituție care are director propriu: se activează din configurația instalării și abia atunci apare și butonul lui.
 
-**Domeniile permise.** Se acceptă doar adrese din lista de domenii a instituției, `institution.settings.allowed_email_domains`; la universitatea pilot, `rau.ro` pentru personal și `stud.rau.ro` pentru studenți (cel din urmă trecut și în `student_email_domains`). Lista se verifică de două ori: în furnizorul de identitate, printr-un *hook* care refuză crearea unui utilizator din alt domeniu, și în API, la legarea contului de profilul aplicației.
+**Domeniile permise.** Se acceptă doar adrese din lista de domenii a instituției, coloana `institution.allowed_email_domains`; la universitatea pilot, `rau.ro` pentru personal și `stud.rau.ro` pentru studenți (cel din urmă trecut și în `student_email_domains`). Lista se verifică de două ori: în furnizorul de identitate, printr-un *hook* care refuză crearea unui utilizator din alt domeniu, și în API, la legarea contului de profilul aplicației.
 
 **Protecțiile autentificării.** Încercările de autentificare și trimiterile de cod sunt limitate pe adresă și pe IP, iar mesajele de eroare nu spun dacă un email există. Emailul trebuie verificat (prin cod sau prin linkul de confirmare) înainte ca un cont să primească vreun acces.
 
@@ -403,7 +403,7 @@ Primele cinci straturi sunt în aplicație; ultimele patru sunt în baza de date
 
 ### 5.2 Schema `genesis` și rolurile furnizorului
 
-Tabelele aplicației stau în schema `genesis`, care **nu** este expusă prin API-ul de date al furnizorului (PostgREST). Schema `public`, accesibilă implicit cu cheia publică `anon`, nu se folosește: dacă cineva ar uita acolo o politică RLS, datele ar fi expuse. RLS este activat pe toate tabelele, fără nicio politică pentru rolurile `anon` și `authenticated` ale furnizorului, iar drepturile pe schemă le sunt revocate explicit. Accesul prin orice cale a furnizorului este deci zero, chiar dacă schema ar fi expusă din greșeală.
+Tabelele aplicației stau în schema `genesis`, care **nu** este expusă prin API-ul de date al furnizorului (PostgREST). Schema `public`, accesibilă implicit cu cheia publică `anon`, nu se folosește: dacă cineva ar uita acolo o politică RLS, datele ar fi expuse. RLS este activat pe toate tabelele, fără nicio politică pentru rolurile `anon` și `authenticated` ale furnizorului, iar drepturile pe schemă le sunt revocate explicit. Accesul prin orice cale a furnizorului este deci zero, chiar dacă schema ar fi expusă din greșeală. Istoricul migrațiilor stă într-o schemă separată, `genesis_meta`, inaccesibilă rolurilor de rulare, iar dreptul de execuție asupra funcțiilor din schema `genesis` e revocat de la `PUBLIC`. Drepturile se acordă explicit, la crearea fiecărui tabel nou: schema nu are drepturi implicite pentru tabele viitoare.
 
 ### 5.3 Rolurile bazei de date
 
@@ -668,7 +668,7 @@ Adresa IP nu se păstrează în audit, ci doar în jurnalele tehnice, timp de 30
 
 Imuabilitatea are trei niveluri:
 
-1. **Drepturi.** Rolurile aplicației au doar drept de inserare pe tabela de audit; drepturile de modificare și ștergere le sunt revocate, iar proprietarul tabelei nu este folosit de procesele aplicației. Ștergerea odată cu un semestru arhivat se face doar prin procedura de retenție.
+1. **Drepturi.** Rolurile aplicației au doar drept de inserare pe tabela de audit; drepturile de modificare și ștergere le sunt revocate, iar proprietarul tabelei nu este folosit de procesele aplicației. Ștergerea odată cu un semestru arhivat se face doar prin procedura de retenție. Un *trigger* al bazei de date refuză orice `UPDATE`, `DELETE` sau `TRUNCATE` pe jurnal, chiar și proprietarului tabelei, în afara contextului de retenție, ca jurnalul să rămână *append-only* și față de rolul de migrare.
 2. **Sigiliul zilnic.** Un job zilnic calculează amprenta SHA-256 a evenimentelor zilei, înlănțuită cu amprenta zilei anterioare, și o scrie într-o tabelă de sigilii și într-o arhivă externă cu blocarea obiectelor (*write once, read many*). Sigiliul zilnic, în locul unui lanț pe fiecare rând, evită serializarea inserărilor concurente, dar face detectabilă orice alterare a unei zile sigilate.
 3. **Atomicitatea.** Evenimentul de audit al unei operații critice se scrie în aceeași tranzacție cu operația: dacă scrierea lui eșuează, operația nu are loc.
 

@@ -28,6 +28,7 @@ internal static class InfrastructureFreeRule
         "Genesis.Api",
         "Genesis.Worker",
         "Genesis.AppHost",
+        "Genesis.Migrator",
     ];
 
     /// <summary>Types of <paramref name="assembly"/> that depend on infrastructure or on a Genesis namespace not in <paramref name="allowedGenesis"/>.</summary>

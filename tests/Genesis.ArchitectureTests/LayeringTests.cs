@@ -73,4 +73,15 @@ public class LayeringTests
         ProjectReferenceRule.Check(Csproj("Genesis.Worker"), "Genesis.Contracts", "Genesis.Scheduling", "Genesis.Engine", "Genesis.ServiceDefaults")
             .Should().BeEmpty("LR-7: Worker references only Contracts, Scheduling, Engine, ServiceDefaults");
     }
+
+    [Fact]
+    public void LR8MigratorIsAnIsolatedHost()
+    {
+        ProjectReferenceRule.Check(Csproj("Genesis.Migrator"))
+            .Should().BeEmpty("LR-8: Genesis.Migrator references no Genesis project (D-02)");
+        ProjectReferenceRule.References(Csproj("Genesis.Api"))
+            .Should().NotContain("Genesis.Migrator", "LR-8: Api never references the migrator (D-02)");
+        ProjectReferenceRule.References(Csproj("Genesis.Worker"))
+            .Should().NotContain("Genesis.Migrator", "LR-8: Worker never references the migrator (D-02)");
+    }
 }

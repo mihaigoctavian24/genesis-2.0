@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Genesis.Migrator</RootNamespace>
+    <ContainerRepository>genesis-migrator</ContainerRepository>
+    <ContainerFamily>resolute-chiseled-extra</ContainerFamily>
+    <ContainerImageTags>latest</ContainerImageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ContainerLabel Include="org.opencontainers.image.source" Value="https://github.com/mihaigoctavian24/genesis-2.0" />
+    <ContainerLabel Include="org.opencontainers.image.licenses" Value="MIT" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Bootstrap\*.sql" />
+    <EmbeddedResource Include="Migrations\Sql\**\*.sql" />
+    <EmbeddedResource Include="Verify\*.sql" />
+  </ItemGroup>
+
+</Project>

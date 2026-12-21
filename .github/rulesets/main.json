@@ -31,7 +31,9 @@
           { "context": "supply" },
           { "context": "dependency-review" },
           { "context": "analyze (csharp)" },
-          { "context": "analyze (javascript-typescript)" }
+          { "context": "analyze (javascript-typescript)" },
+          { "context": "database (17)" },
+          { "context": "database (18)" }
         ]
       }
     }

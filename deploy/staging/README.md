@@ -62,6 +62,16 @@ Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semn
 - verifică `/health/ready` prin Caddy și că worker-ul a scris un heartbeat după pornire;
 - abia apoi mută `.env.images.new` peste `.env.images`. La eșec revine la digesturile din `.env.images` (ultimul deploy reușit) și iese cu eroare.
 
+## 4.2 Baza de date
+
+Schema aplicației (`genesis`) stă în baza de date PostgreSQL a proiectului Supabase și se administrează doar cu `genesis-migrator`, niciodată cu `supabase db push`. Schema `genesis` nu se adaugă la schemele expuse ale Supabase.
+
+- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging`. El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediului `staging` și în fișierul de mediu al VM-ului (mod 600).
+- `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM.
+- Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.staging` sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
+- `init` se rulează doar cu un fișier al operatorului, păstrat în afara depozitului; `deploy/init/example.json` conține doar date fictive.
+- Varianta B, dacă migrarea trebuie rulată de pe VM: `MIGRATOR_DIGEST=sha256:<digest> MIGRATOR_DB_CONNECTION='<șir de conexiune>' docker compose -f compose.staging.yml --env-file .env.staging --profile migrate run --rm migrator`. Profilul `migrate` nu pornește la `up`, iar credențialul se dă doar pe linia de comandă.
+
 ## 5. Valorile de predat pentru planul 13
 
 | Valoare | Ce este |
