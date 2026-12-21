@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\contracts\week-masks\display-vectors.json" Link="Vectors\display-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Genesis.Scheduling\Genesis.Scheduling.csproj" />
   </ItemGroup>
 
