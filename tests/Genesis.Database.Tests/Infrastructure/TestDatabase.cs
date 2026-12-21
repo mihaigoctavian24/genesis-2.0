@@ -27,21 +27,25 @@ public sealed class TestDatabase : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        // A session of the test's own role can still be closing when the drop starts; WITH (FORCE) then cannot terminate it
-        // (42501) or finds it in use (55006). The session is gone moments later, so the drop is retried briefly.
-        const int attempts = 20;
+        // DROP DATABASE ... WITH (FORCE) terminates every session of the database, including those of genesis_api,
+        // genesis_worker and genesis_migrator. The non-superuser admin may only terminate its own sessions (it is not a
+        // member of those roles nor of pg_signal_backend), so a session still closing on the server side made the drop
+        // fail with 42501. The container superuser may terminate any session, so the drop runs as that role.
+        // 55006 (database in use) can still occur when a pooled client reconnects between the termination and the drop;
+        // two further attempts cover that window.
+        const int attempts = 3;
         for (var attempt = 1; ; attempt++)
         {
             NpgsqlConnection.ClearAllPools();
             try
             {
-                await using var admin = new NpgsqlConnection(_fixture.AdminConnectionString);
-                await admin.OpenAsync();
-                await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{Name}\" WITH (FORCE)", admin);
+                await using var superuser = new NpgsqlConnection(_fixture.SuperuserConnectionString("postgres"));
+                await superuser.OpenAsync();
+                await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{Name}\" WITH (FORCE)", superuser);
                 await command.ExecuteNonQueryAsync();
                 return;
             }
-            catch (PostgresException error) when (attempt < attempts && error.SqlState is "42501" or "55006")
+            catch (PostgresException error) when (attempt < attempts && error.SqlState == "55006")
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(250));
             }
