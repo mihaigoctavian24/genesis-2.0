@@ -66,11 +66,18 @@ Imaginile sunt referite după digest, deci ce rulează este exact ce a fost semn
 
 Schema aplicației (`genesis`) stă în baza de date PostgreSQL a proiectului Supabase și se administrează doar cu `genesis-migrator`, niciodată cu `supabase db push`. Schema `genesis` nu se adaugă la schemele expuse ale Supabase.
 
-- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging`. El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediului `staging` și în fișierul de mediu al VM-ului (mod 600).
+- Pregătirea o face o singură dată fluxul `db-bootstrap`, cu parola rolului `postgres` din secretele mediului GitHub `staging-admin` (§4.3). El creează rolurile `genesis_migrator`, `genesis_api` și `genesis_worker`, schemele și extensiile; parolele rolurilor se generează și ajung doar în secretele mediilor GitHub (§4.3) și în fișierul de mediu al VM-ului (mod 600). După pregătire, `STAGING_DB_ADMIN_CONNECTION` se șterge din `staging-admin` și se adaugă din nou doar pentru o nouă rulare a `bootstrap` (de exemplu, la rotația parolelor).
 - `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM.
 - Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.staging` sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
 - `init` se rulează doar cu un fișier al operatorului, păstrat în afara depozitului; `deploy/init/example.json` conține doar date fictive.
 - Varianta B, dacă migrarea trebuie rulată de pe VM: `MIGRATOR_DIGEST=sha256:<digest> MIGRATOR_DB_CONNECTION='<șir de conexiune>' docker compose -f compose.staging.yml --env-file .env.staging --profile migrate run --rm migrator`. Profilul `migrate` nu pornește la `up`, iar credențialul se dă doar pe linia de comandă.
+
+## 4.3 Mediile GitHub
+
+Secretele de staging stau în două medii GitHub, ambele restrânse la ramura `main` (*Deployment branches*: „Selected branches” = `main`), deci o rulare de pe altă ramură nu le primește. Job-urile care le folosesc au în plus garda `if: github.ref == 'refs/heads/main'`.
+
+- `staging`: folosit de job-ul `deploy-staging` din `main.yml`, care rulează automat după fiecare integrare în `main`, fără aprobare. Conține doar ce are nevoie deployul: cheia SSH și amprenta VM-ului, conexiunea `genesis_migrator` pentru `migrate` și `verify` și valorile Supabase pentru testele de fum.
+- `staging-admin`: folosit doar de fluxul manual `db-bootstrap`, cu un recenzent obligatoriu (fiecare rulare așteaptă aprobarea). Conține conexiunea de administrare (`postgres`), cele trei parole de rol, conexiunea `genesis_migrator` pentru `init` și fișierul `init`. Job-ul `deploy-staging` nu poate citi niciodată credențialul de administrare.
 
 ## 5. Valorile de predat pentru planul 13
 

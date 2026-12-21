@@ -27,9 +27,12 @@ concurrency:
 jobs:
   run:
     name: ${{ inputs.step }}
+    # The admin credential lives only in the staging-admin environment (main only, required reviewer); the
+    # guard keeps a dispatch from any other ref from even asking for it.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: staging
+    environment: staging-admin
     steps:
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -75,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           for v in GENESIS_DB_CONNECTION GENESIS_MIGRATOR_PASSWORD GENESIS_API_PASSWORD GENESIS_WORKER_PASSWORD; do
-            [ -n "${!v}" ] || { echo "::error::${v} is not configured in the staging environment" >&2; exit 1; }
+            [ -n "${!v}" ] || { echo "::error::${v} is not configured in the staging-admin environment" >&2; exit 1; }
           done
           docker run --rm -e GENESIS_DB_CONNECTION -e GENESIS_MIGRATOR_PASSWORD -e GENESIS_API_PASSWORD \
             -e GENESIS_WORKER_PASSWORD "$IMAGE" bootstrap

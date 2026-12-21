@@ -282,7 +282,9 @@ jobs:
       group: staging-deploy
       cancel-in-progress: false
     needs: images
-    if: ${{ vars.STAGING_ENABLED == 'true' }}
+    # workflow_dispatch can run this workflow on any ref; only main deploys (the staging environment is also
+    # restricted to main).
+    if: ${{ vars.STAGING_ENABLED == 'true' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
