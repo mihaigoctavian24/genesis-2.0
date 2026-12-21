@@ -21,6 +21,9 @@ public static class AcademicModule
         services.TryAddScoped<ICurriculumService>(provider => provider.GetRequiredService<CurriculumService>());
         services.TryAddScoped<SeriesDerivationService>();
         services.TryAddScoped<ISeriesDerivationService>(provider => provider.GetRequiredService<SeriesDerivationService>());
+        services.TryAddScoped<OfferingGenerator>();
+        services.TryAddScoped<OfferingService>();
+        services.TryAddScoped<IOfferingService>(provider => provider.GetRequiredService<OfferingService>());
         services.TryAddScoped<Faculties>();
         services.TryAddScoped<Departments>();
         services.TryAddScoped<Programs>();

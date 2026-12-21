@@ -26,3 +26,8 @@ public sealed record GroupInfo(GroupDto Group, string ETag);
 /// <param name="Course">The course in its API form.</param>
 /// <param name="ETag">The row's entity tag.</param>
 public sealed record CourseInfo(CourseDto Course, string ETag);
+
+/// <summary>An offering with the entity tag its updates need.</summary>
+/// <param name="Offering">The offering in its API form.</param>
+/// <param name="ETag">The row's entity tag.</param>
+public sealed record OfferingInfo(OfferingDto Offering, string ETag);

@@ -142,6 +142,8 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
             entity.Property(x => x.CustomWeekMask).HasColumnName("custom_week_mask").HasConversion<WeekMaskConverter>().HasColumnType("bigint");
             entity.Property(x => x.Parity).IsRequired();
             entity.HasIndex(x => new { x.OfferingId, x.ActivityType }).IsUnique().HasDatabaseName("offering_component_activity_uk");
+            // The foreign keys are declared (without navigations) so one SaveChanges inserts parents before children.
+            entity.HasOne<CourseOffering>().WithMany().HasForeignKey(x => x.OfferingId).OnDelete(DeleteBehavior.NoAction);
             MapAudit(entity);
         });
 
@@ -154,6 +156,7 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
             entity.Property(x => x.Label).IsRequired();
             entity.Property(x => x.ExpectedSize);
             entity.HasIndex(x => new { x.ComponentId, x.Label }).IsUnique().HasDatabaseName("component_section_label_uk");
+            entity.HasOne<OfferingComponent>().WithMany().HasForeignKey(x => x.ComponentId).OnDelete(DeleteBehavior.NoAction);
             MapAudit(entity);
         });
 
@@ -161,6 +164,7 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
         {
             entity.ToTable("section_group", ModelConventions.Schema);
             entity.HasKey(x => new { x.SectionId, x.StudentGroupId });
+            entity.HasOne<ComponentSection>().WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.NoAction);
             entity.Property<DateTimeOffset>("CreatedAt").ValueGeneratedOnAdd().HasDefaultValueSql("now()");
             entity.Property<DateTimeOffset>("UpdatedAt").ValueGeneratedOnAddOrUpdate().HasDefaultValueSql("now()");
             entity.Property(x => x.CreatedBy);
@@ -179,6 +183,7 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
             entity.Property(x => x.AnchorStatus).IsRequired().ValueGeneratedNever();
             entity.Property(x => x.RetiredAt);
             entity.HasIndex(x => new { x.SectionId, x.Ordinal }).IsUnique().HasDatabaseName("meeting_series_ordinal_uk");
+            entity.HasOne<ComponentSection>().WithMany().HasForeignKey(x => x.SectionId).OnDelete(DeleteBehavior.NoAction);
             MapAudit(entity);
         });
 
@@ -186,6 +191,7 @@ internal sealed class AcademicDbContext(DbContextOptions<AcademicDbContext> opti
         {
             entity.ToTable("offering_audience", ModelConventions.Schema);
             entity.HasKey(x => new { x.OfferingId, x.StudentGroupId });
+            entity.HasOne<CourseOffering>().WithMany().HasForeignKey(x => x.OfferingId).OnDelete(DeleteBehavior.NoAction);
             entity.Property(x => x.IsPrimary);
             entity.Property(x => x.JointType).IsRequired();
             entity.Property(x => x.Status).IsRequired();
