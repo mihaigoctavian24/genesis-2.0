@@ -61,11 +61,22 @@ public static class MigrationSqlFiles
         "0090_audit_event_api_policies.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/CalendarGuards</c> (migration <c>20261223090000_CalendarGuards</c>).</summary>
+    public const string CalendarGuardsPrefix = "Genesis.Migrator.Migrations.Sql.CalendarGuards.";
+
+    /// <summary>The files of <c>20261223090000_CalendarGuards</c>, in execution order.</summary>
+    public static IReadOnlyList<string> CalendarGuards { get; } =
+    [
+        "0010_semester_has_published_timetable.sql",
+        "0020_delivery_period_in_use.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [InitialPrefix] = Initial,
             [ReviewHardeningPrefix] = ReviewHardening,
+            [CalendarGuardsPrefix] = CalendarGuards,
         };
 }

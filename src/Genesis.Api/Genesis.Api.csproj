@@ -38,6 +38,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Genesis.Database.Tests" />
+    <InternalsVisibleTo Include="Genesis.Api.Tests" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,72 @@
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Modules.Audit.Application;
+using Genesis.Api.Modules.Calendar.Application;
+using Genesis.Database.Tests.Infrastructure;
+using Npgsql;
+
+namespace Genesis.Database.Tests.Calendar.Infrastructure;
+
+/// <summary>A caller with a fixed user and roles, for driving the Calendar services without HTTP.</summary>
+internal sealed class FixedCaller(Guid userId, params string[] roles) : ICallerContext
+{
+    public Guid UserId => userId;
+
+    public Task<RlsContext> GetRlsContextAsync(CancellationToken ct) => Task.FromResult(new RlsContext(userId, [], roles, "api"));
+
+    public Task<bool> IsInAnyRoleAsync(IReadOnlyCollection<string> wanted, CancellationToken ct) =>
+        Task.FromResult(roles.Any(role => wanted.Contains(role, StringComparer.Ordinal)));
+}
+
+/// <summary>
+/// The Calendar services on a database clone as <c>genesis_api</c>, with the audit interceptor, for tests that exercise
+/// the application layer without the HTTP host. Dispose per test class.
+/// </summary>
+internal sealed class CalendarServiceHarness : IAsyncDisposable
+{
+    private static readonly AuditWriter Writer = new();
+
+    private readonly NpgsqlDataSource _dataSource;
+
+    private CalendarServiceHarness(TestDatabase database, Guid actor)
+    {
+        Database = database;
+        Actor = actor;
+        _dataSource = NpgsqlDataSource.Create(database.ConnectionString(DatabaseRoles.Api));
+        UnitOfWork = new UnitOfWork(_dataSource, [new AuditInterceptorFactory(Writer)]);
+        Years = new AcademicYearService(UnitOfWork, new FixedCaller(actor, "general_secretariat"));
+        Queries = ForCaller(actor, "general_secretariat");
+        Semesters = new SemesterService(UnitOfWork, new FixedCaller(actor, "general_secretariat"), Queries);
+    }
+
+    public TestDatabase Database { get; }
+
+    public Guid Actor { get; }
+
+    public UnitOfWork UnitOfWork { get; }
+
+    public AcademicYearService Years { get; }
+
+    public SemesterService Semesters { get; }
+
+    public SemesterQueries Queries { get; }
+
+    public static async Task<CalendarServiceHarness> CreateAsync(PostgresFixture fixture, string name)
+    {
+        var database = await CalendarTestData.NewDatabaseAsync(fixture, name);
+        return new CalendarServiceHarness(database, await CalendarTestData.SeedActorAsync(database));
+    }
+
+    /// <summary>Read services for a caller with the given roles.</summary>
+    public SemesterQueries ForCaller(Guid user, params string[] roles)
+    {
+        var caller = new FixedCaller(user, roles);
+        return new SemesterQueries(UnitOfWork, caller, new CalendarAccess(caller));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _dataSource.DisposeAsync();
+        await Database.DisposeAsync();
+    }
+}

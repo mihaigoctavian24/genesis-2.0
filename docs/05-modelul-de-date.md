@@ -274,11 +274,12 @@ erDiagram
 ```
 
 - **`teaching_week`** listează doar săptămânile *didactice* (1…14 la un semestru obișnuit), fiecare cu data zilei de luni. Vacanța de iarnă nu are rânduri, deci săptămâna a douăsprezecea rămâne a douăsprezecea didactică. Paritatea (`odd`, `even`) este o coloană generată din numărul săptămânii *din semestru*; se presupune că și modulul al doilea păstrează această numerotare (săptămâna 8 a semestrului este pară), ca programele standard și cele modulare care împart săli și profesori să rămână coerente.
-- **`delivery_period`** are implicit trei rânduri pe semestru: `FULL` (săptămânile 1–14), `M1` (1–7) și `M2` (8–14); SG poate defini altele. Masca perioadei (`week_mask`) este folosită direct de motor și de garda plasărilor (§11).
-- **`calendar_exception`** reține zilele libere legale sau decise de universitate, eventual doar pentru o facultate. La materializare, ocurențele care cad în aceste zile devin `holiday` și generează propuneri de recuperare.
-- **`semester.status`** ∈ `setup`, `planning`, `teaching`, `archived`. SG deschide planificarea; trecerea în `teaching` este automată, la data de început, printr-un job programat; un semestru `archived` este doar citire, garantat de un trigger, iar arhivarea nu se anulează.
-- **`planning_phase`** ține fazele planificării, cu intervalul fiecăreia. Sunt îndrumătoare: nu blochează nicio operație, dar alimentează tabloul de bord al SG și notificările de termen ([Corelare, conflicte și publicare](08-corelare-conflicte-publicare.md)).
-- **`time_grid`** este grila orară a unui program: fereastra zilnică (de exemplu `08:30–19:20` la licență, `16:30–20:50` la master) și orele de start permise. Facultăți diferite pot avea grile diferite; corelarea se face pe minute, nu pe indici de interval.
+- **`delivery_period`** are implicit trei rânduri pe semestru: `FULL` (săptămânile 1–14), `M1` (1–7) și `M2` (8–14, doar de la 8 săptămâni); SG poate defini altele, ca mulțimi oarecare de săptămâni alese prin clic (cel mult 32 pe semestru). `FULL` e blocată, iar perioadele implicite neatinse urmează numărul de săptămâni al semestrului. O perioadă folosită de o ofertă nu se șterge și nu pierde săptămâni; funcția `delivery_period_in_use` o spune. Masca perioadei (`week_mask`) este folosită direct de motor și de garda plasărilor (§11).
+- **`calendar_exception`** reține zilele libere legale sau decise de universitate, eventual doar pentru o facultate (`kind`: `holiday`, `no_teaching` sau `makeup_day`); o zi apare cel mult o dată pe domeniu (universitate sau facultate). Zilele de vacanță din săptămânile parțiale ale unui semestru devin excepții `no_teaching` pentru toată universitatea, weekendul inclus. La materializare, ocurențele care cad în aceste zile devin `holiday` și generează propuneri de recuperare. Din excepții se calculează, pe zi a săptămânii, masca săptămânilor libere a unei facultăți.
+- **`semester.status`** ∈ `setup`, `planning`, `teaching`, `archived`. SG deschide planificarea; trecerea în `teaching` este automată, la data de început (ora instituției, cu schimbarea orei de vară), printr-un job programat idempotent; un semestru `archived` este doar citire, garantat de un trigger, iar arhivarea nu se anulează. Un semestru `setup` nu e vizibil celor fără rol.
+- **Gărzi în baza de date.** Funcția `semester_has_published_timetable` spune dacă o facultate are o versiune `published` sau `superseded` în semestru (structura calendarului e atunci înghețată), iar `delivery_period_in_use` spune dacă o ofertă folosește o perioadă. Ambele rulează cu drepturile apelantului și se acordă doar rolului API, nu workerului.
+- **`planning_phase`** ține fazele planificării, cu intervalul fiecăreia. Sunt șase (0–5), în ordine cronologică (începuturile și sfârșiturile nu merg înapoi, dar ferestrele se pot suprapune), și rămân editabile și după publicare. Sunt îndrumătoare: nu blochează nicio operație, dar alimentează tabloul de bord al SG și notificările de termen ([Corelare, conflicte și publicare](08-corelare-conflicte-publicare.md)).
+- **`time_grid`** este grila orară a unui program: fereastra zilnică (de exemplu `08:30–19:20` la licență, `16:30–20:50` la master) și orele de start permise, toate multipli ai pasului (`tick_minutes`) și încadrate în fereastră. Ferestrele se păstrează ca perechi `[început, sfârșit]` pe zile ISO 1–7. O grilă se poate modifica (modificarea e auditată), dar API-ul nu oferă ștergerea ei, pentru că programele o referă prin `program.time_grid_id`. Facultăți diferite pot avea grile diferite; corelarea se face pe minute, nu pe indici de interval.
 
 ## 5. Structura academică și cuplajele
 
@@ -799,6 +800,8 @@ erDiagram
 
 Recurența se exprimă **exclusiv** prin măști de săptămâni: orice serie ocupă aceeași zi și aceeași oră într-o mulțime de săptămâni didactice, reprezentată ca întreg pe 64 de biți. Bitul *k−1* corespunde săptămânii *k*; bitul de semn rămâne nefolosit, garantat prin `CHECK (week_mask > 0)`, deci sunt disponibile 63 de săptămâni. Aceeași reprezentare este folosită în motor (`ulong`), în baza de date (`bigint`), în API (ca număr întreg și, în răspunsuri, și ca listă explicită de săptămâni) și în exportul ITC-2019 (ca șir de biți al săptămânilor).
 
+În cod, masca este un tip valoare (`WeekMask`) cu constructor care validează: o valoare cu bitul 63 setat se refuză la construire, iar tipul nu poate fi reconstruit biți cu biți printr-o expresie `with`, deci o mască invalidă nu ajunge în coloana `bigint`. Operațiile sunt cele pe biți (`&`, `|`, `~` în limita celor 63 de poziții), plus intersecția cu o perioadă (`Within`), diferența (`Except`), săptămânile impare și pare ale unui semestru și forma de text canonică (`0x3FFF`, cu majuscule, fără zerouri la început). Coloana se citește și se scrie fără pierdere, inclusiv bitul 62.
+
 | Exemplu | Săptămâni | Mască (hexazecimal) |
 |---------|-----------|---------------------|
 | săptămânal, semestru de 14 săptămâni | 1–14 | `0x3FFF` |
@@ -810,7 +813,7 @@ Coloanele care poartă măști sunt:
 
 | Coloană | Semnificație |
 |---------|--------------|
-| `delivery_period.week_mask` | săptămânile perioadei de predare (întreg, modul 1, modul 2) |
+| `delivery_period.week_mask` | săptămânile perioadei de predare (întreg, modul 1, modul 2); calculată de server din lista de săptămâni |
 | `offering_component.custom_week_mask`, `meeting_series.fixed_week_mask` | tiparul explicit, când regula de derivare nu se aplică |
 | `placement.week_mask` | masca efectiv aleasă pentru o serie într-o versiune |
 | `teacher_availability.week_mask` | săptămânile în care se aplică un interval de disponibilitate |

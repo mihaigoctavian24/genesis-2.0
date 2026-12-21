@@ -16,7 +16,7 @@ API-ul este **REST orientat pe resurse**, peste HTTPS, cu reprezentări JSON:
 - **resursele** sunt substantive la plural (`/rooms`, `/timetables/{id}/versions`); acțiunile care nu sunt simple modificări de stare sunt **subresurse-acțiune** cu `POST` (`POST /versions/{id}/publish`, `POST /proposals/{id}/votes`), ca fiecare să aibă propriile reguli de autorizare, idempotență și audit;
 - **JSON** cu proprietăți `camelCase`; valorile enumerărilor sunt șirurile din baza de date, în `snake_case` (`"status": "pending_confirmation"`), deci același vocabular în SQL, C# și TypeScript;
 - **identificatorii** sunt UUID v7, ca șiruri; **datele** au forma `YYYY-MM-DD`, **orele din șablonul săptămânal** `HH:mm`, **momentele** ISO 8601 cu decalaj (`2026-11-12T11:30:00+02:00`);
-- **măștile de săptămâni** se transmit ca număr întreg (`"weekMask": 85`) și, în răspunsuri, și ca listă explicită (`"weeks": [1,3,5,7]`), pentru afișare ([Modelul de date](05-modelul-de-date.md#11-masca-de-săptămâni-în-date));
+- **măștile de săptămâni** se transmit ca număr întreg pe 64 de biți (`"weekMask": 85`) și, în răspunsuri, și ca listă explicită (`"weeks": [1,3,5,7]`), pentru afișare ([Modelul de date](05-modelul-de-date.md#11-masca-de-săptămâni-în-date)). Un browser citește exact doar întregii până la 2^53, deci clientul construiește masca (`bigint`) din `weeks` sau din forma hexazecimală, nu din numărul JSON; în cereri, perioadele de predare se trimit ca liste de săptămâni, iar serverul calculează masca (un membru `weekMask` în corp se refuză cu `400`);
 - câmpurile absente și `null` sunt echivalente la citire; la `PATCH` (JSON Merge Patch, RFC 7396), `null` șterge valoarea.
 
 **Contractul este generat, nu scris de mână de două ori.** Obiectele de transfer (DTO) și evenimentele stau în proiectul `Genesis.Contracts`, din care `Microsoft.AspNetCore.OpenApi` produce documentul OpenAPI 3.1; din el se generează clientul TypeScript al aplicației web. Tipurile evenimentelor SignalR sunt exportate ca schemă JSON, din care se generează tot tipuri TypeScript. Regulile de afișare a măștilor au o implementare de referință în .NET și una în TypeScript, verificate pe același fișier de vectori de test.
@@ -24,6 +24,8 @@ API-ul este **REST orientat pe resurse**, peste HTTPS, cu reprezentări JSON:
 ### 1.2 Concurența optimistă
 
 Resursele editabile întorc antetul `ETag`, derivat din coloana de sistem `xmin` a rândului (de exemplu `"8121403"`). Orice `PUT`, `PATCH` sau `DELETE` pe ele cere `If-Match` cu valoarea primită: fără antet, răspunsul este `428 Precondition Required`; cu o valoare depășită, `412 Precondition Failed`, iar corpul conține reprezentarea curentă și noul `ETag`, ca interfața să poată arăta „o colegă a mutat cardul între timp”.
+
+**Colecțiile** Calendarului (`…/weeks`, `…/delivery-periods`, `…/phases`) au un `ETag` al colecției: o amprentă a versiunilor tuturor rândurilor, deci un `PUT` cu eticheta citită anterior reușește o singură dată, iar al doilea `PUT` concurent primește `412`. Zilele libere (`POST` și `DELETE …/exceptions`) nu au `If-Match`: sunt serializate pe semestru, iar două adăugări concurente ale aceleiași zile dau `201` și `409`.
 
 Acțiunile `POST` care modifică starea unei versiuni de orar cer și ele `If-Match` cu `ETag`-ul versiunii: publicarea și aplicarea în lot a mutărilor (`POST /versions/{id}/placements/batch`). Pentru că mutarea unei plasări modifică doar rândul plasării, nu și pe cel al versiunii, lotul cere în plus `ifMatch` pe fiecare mutare, cu `ETag`-ul plasării; altfel ar putea suprascrie mutarea concurentă a unei colege. La publicare, schimbările de plasări făcute după raportul de prepublicare sunt prinse de amprenta raportului (§3.3).
 
@@ -133,6 +135,7 @@ flowchart LR
     subgraph CAL["Calendar"]
         SEM["/semesters"]
         SEMW["weeks · delivery-periods · exceptions · phases · archive"]
+        TG["/time-grids"]
     end
     subgraph SPC["Spaces"]
         ROOM["/buildings · /rooms"]
@@ -200,7 +203,7 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 | Domeniu (modul) | Endpoint-uri principale | Roluri |
 |-----------------|-------------------------|--------|
 | Identitate (`Identity`) | `GET/PATCH /me`, `GET /me/schedule?from=&to=`, `GET /me/conflicts`; `GET /users`, `POST /users/invitations` (și `…/revoke`), `PUT /users/{id}/roles`, `POST /users/{id}/suspend`, `…/reactivate`, `…/deactivate`, `…/anonymize`; `GET/PUT /institution`; `GET /search` | toți (`/me`); AD și SG (utilizatori); SF invită doar profesori ai facultății proprii |
-| Calendar (`Calendar`) | `GET/POST /academic-years`, `GET/POST /semesters`, `PATCH /semesters/{id}` (deschiderea planificării), `GET/PUT /semesters/{id}/weeks`, `GET/PUT /semesters/{id}/delivery-periods`, `GET/POST /semesters/{id}/exceptions`, `GET/PUT /semesters/{id}/phases`, `GET /semesters/{id}/dashboard`, `GET /semesters/{id}/occupancy-heatmap`, `POST /semesters/{id}/reminders`, `POST /semesters/{id}/archive` | SG scrie; ceilalți citesc |
+| Calendar (`Calendar`) | `GET/POST /academic-years`, `GET/POST /semesters`, `GET/PATCH /semesters/{id}` (deschiderea planificării și datele), `GET/PUT /semesters/{id}/weeks`, `GET/PUT /semesters/{id}/delivery-periods`, `GET/POST /semesters/{id}/exceptions`, `DELETE /semesters/{id}/exceptions/{exceptionId}`, `GET/PUT /semesters/{id}/phases`, `GET/POST /time-grids`, `GET/PATCH /time-grids/{id}`, `GET /semesters/{id}/dashboard`, `GET /semesters/{id}/occupancy-heatmap`, `POST /semesters/{id}/reminders`, `POST /semesters/{id}/archive` | SG scrie; ceilalți citesc |
 | Spații (`Spaces`) | `GET/POST /buildings`, `GET/POST/PATCH /rooms`, `PUT /rooms/{id}/composition` (săli divizibile), `GET /rooms/availability?from=&to=&minCapacity=`, `GET /rooms/{id}/occupancy?week=`, `GET /room-features`, `PUT /room-features/{key}` | SG scrie; SF filtrează și citește |
 | Rezervări (`Bookings`) | `GET/POST /bookings`, `POST /bookings/{id}/confirm`, `…/reject`, `…/cancel` | SG; SF poate cere o rezervare |
 | Structură academică și cuplaje (`Academic`) | `GET/POST /faculties`, `GET /faculties/{id}/checklist`, `/departments`, `/programs`, `/groups` (arbore), `/courses`, `/offerings` (și `POST /offerings/generate`), `/offerings/{id}/components`, `/offerings/{id}/sections`, `/offerings/{id}/audience`, `POST /offerings/{id}/audience/{groupId}/accept`, `…/reject`, `…/comment`, `GET /couplings`, `GET /series/{id}`, `POST /series/{id}/anchor` | SF |
@@ -239,6 +242,16 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 | `409 publishing.publish.already_published` | versiunea a fost publicată între timp de o cerere concurentă |
 | `409 publishing.version.needs_reconciliation` | versiunea are reconciliere nefinalizată |
 | `412 concurrency.precondition_failed` | eticheta versiunii este depășită |
+
+**Calendarul** are câteva reguli care nu se văd din formele cererilor.
+
+- `POST /academic-years` creează anul și semestrele lui într-o singură tranzacție (`{ label, startDate, endDate, copyFrom?, semesters[] }`, cu vacanțele fiecărui semestru): sistemul propune săptămânile didactice din luni în luni, omite o săptămână doar când toate zilele de luni până vineri sunt în vacanță și transformă zilele de vacanță din săptămânile parțiale în zile fără cursuri. `Location` arată spre `/semesters?academicYear={id}`. Datele sunt cuprinse între anii 1900 și 2200, iar un membru necunoscut în corp dă `400`.
+- Un semestru are cel mult 63 de săptămâni (`422 calendar.semester.too_many_weeks`); perioadele implicite `FULL`, `M1` și `M2` (aceasta din urmă de la 8 săptămâni) se generează la creare, iar `FULL` nu se editează și nu apare în corpul `PUT …/delivery-periods`.
+- Un semestru nou are starea `setup` și nu e vizibil celor fără rol. `PATCH` poate doar să-l deschidă pentru planificare (`planning`); trecerea în `teaching` se face singură, la data de început, după ora instituției. Repetarea stării curente nu face nimic.
+- Structura (săptămânile didactice și perioadele de predare) se blochează când o facultate a publicat (`409 calendar.semester.has_published_timetables`); zilele libere, datele semestrului și fazele rămân editabile. O perioadă folosită de o ofertă nu se șterge și nu pierde săptămâni (`409 calendar.delivery_period.in_use`); mărirea ei e permisă.
+- Fazele (0–5) se salvează în ordine; ferestrele se pot suprapune, dar nu merg înapoi. Nu blochează nicio acțiune.
+- Grilele orare (`/time-grids`) se validează cu aceeași regulă ca motorul: pas multiplu de 5 minute, ferestre pe zile ISO 1–7, ore de start care se încadrează în fereastră. Nu se șterg; o grilă modificată rămâne în uz, iar plasările existente se revalidează în fazele care le creează.
+- O scriere care eșuează la validare întoarce `422 validation.failed` cu `errors` (de exemplu `phases[3]`, `startTimes[1]`). Până când rolurile sunt legate de autentificare, scrierile Calendarului răspund `403`.
 
 **Votul și aplicarea** unei propuneri sunt două tranzacții succesive: votul se înregistrează mereu, iar dacă a completat acordul tuturor participanților obligatorii, aplicarea urmează sub lacătul pe semestru, cu reverificare. O reverificare eșuată nu pierde votul; propunerea devine `invalid` (`409 conflicts.apply.revalidation_failed`), iar discuția revine în votare.
 
@@ -816,6 +829,15 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `idempotency.key_reused` / `idempotency.in_progress` | 422 / 409 | aceeași cheie cu alt corp / operație încă în curs |
 | `calendar.semester_archived` | 409 | semestrul este arhivat, doar citire |
 | `calendar.semester.has_published_timetables` | 409 | modificarea structurii calendarului după ce o facultate a publicat |
+| `calendar.semester.too_many_weeks` | 422 | semestrul ar avea mai mult de 63 de săptămâni didactice |
+| `calendar.semester.invalid_transition` | 409 | trecere de stare nepermisă a semestrului |
+| `calendar.semester.already_exists` | 409 | anul are deja un semestru cu acest număr |
+| `calendar.semester_busy` | 409 | semestrul e modificat de altă cerere; operația se poate relua |
+| `calendar.academic_year.label_taken` | 409 | eticheta anului academic există deja |
+| `calendar.delivery_period.in_use` | 409 | perioada de predare e folosită de o ofertă |
+| `calendar.exception.already_exists` | 409 | ziua liberă există deja pentru acel domeniu |
+| `calendar.time_grid.name_taken` | 409 | numele grilei orare există deja |
+| `calendar.week_outside_semester` | 422 | săptămâna sau ziua cade în afara săptămânilor didactice ale semestrului |
 | `spaces.room.has_published_occurrences` | 409 | dezactivarea unei săli cu ocurențe publicate |
 | `bookings.booking.slot_taken` | 409 | intervalul este deja ocupat |
 | `academic.group.has_commitments` | 409 | restructurarea unei grupe-frunză cu angajamente active |

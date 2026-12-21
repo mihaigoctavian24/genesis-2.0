@@ -119,6 +119,13 @@ public class NegativeProofTests
     }
 
     [Fact]
+    public void SemesterLockRuleReportsPlantedHandWrittenLockSql()
+    {
+        var hits = SemesterLockRule.CheckSql(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"));
+        hits.Should().ContainSingle().Which.Should().Contain("TakesTheSemesterLockByHand.cs");
+    }
+
+    [Fact]
     public void AuditedWriteRuleReportsPlantedSqlWrite()
     {
         var hits = AuditedWriteRule.CheckSql(SolutionPaths.Tests("Genesis.ArchitectureTests.Fixtures"), ["role_assignment"]);

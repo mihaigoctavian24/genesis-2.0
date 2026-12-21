@@ -93,6 +93,9 @@ jobs:
           git fetch --no-tags origin main
           bash scripts/check-migrations-immutable.sh origin/main
 
+      - name: Immutability gate regression test
+        run: bash scripts/tests/check-migrations-immutable.test.sh
+
   dotnet-test:
     name: dotnet-test
     needs: static

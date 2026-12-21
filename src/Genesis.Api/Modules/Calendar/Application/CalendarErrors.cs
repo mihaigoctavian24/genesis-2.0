@@ -1,0 +1,67 @@
+using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Infrastructure.ProblemDetails;
+
+namespace Genesis.Api.Modules.Calendar.Application;
+
+/// <summary>
+/// Translates the database's refusals of Calendar writes to problem codes, so a constraint violation never surfaces as a 500.
+/// Anything not listed stays unexpected and is rethrown by the caller.
+/// </summary>
+internal static class CalendarErrors
+{
+    private const string UniqueViolation = "23505";
+    private const string CheckViolation = "23514";
+    private const string ForeignKeyViolation = "23503";
+    private const string ArchivedConstraint = "semester_archived";
+    private const string OfferingPeriodForeignKey = "course_offering_period_fk";
+
+    private static readonly string[] CalendarTablePrefixes =
+    [
+        "academic_year_", "semester_", "teaching_week_", "delivery_period_", "calendar_exception_", "planning_phase_", "time_grid_",
+    ];
+
+    /// <summary>The failure for <paramref name="exception"/>, or null when it is not one the Calendar tables report.</summary>
+    public static CalendarResult<T>? Translate<T>(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        var postgres = PostgresErrors.Unwrap(exception);
+        if (postgres is null)
+        {
+            return null;
+        }
+
+        var constraint = postgres.ConstraintName;
+        return postgres.SqlState switch
+        {
+            UniqueViolation => constraint switch
+            {
+                "academic_year_label_uk" => Conflict<T>(ErrorCodes.CalendarAcademicYearLabelTaken, "An academic year with this label already exists."),
+                "semester_year_number_uk" => Conflict<T>(ErrorCodes.CalendarSemesterAlreadyExists, "The academic year already has a semester with this number."),
+                "time_grid_name_uk" => Conflict<T>(ErrorCodes.CalendarTimeGridNameTaken, "A time grid with this name already exists."),
+                "calendar_exception_day_uk" => Conflict<T>(ErrorCodes.CalendarExceptionAlreadyExists, "A calendar exception already exists for this day."),
+                "delivery_period_code_uk" => Invalid<T>("Two delivery periods of the semester cannot share a code."),
+                "teaching_week_monday_uk" => Invalid<T>("Two teaching weeks of the semester cannot start on the same Monday."),
+                _ => null,
+            },
+            CheckViolation when constraint == ArchivedConstraint =>
+                Conflict<T>(ErrorCodes.CalendarSemesterArchived, "The semester is archived and no longer accepts changes."),
+            CheckViolation when IsCalendarConstraint(constraint) => Invalid<T>("The request violates a rule of the academic calendar."),
+            ForeignKeyViolation when constraint == OfferingPeriodForeignKey =>
+                Conflict<T>(ErrorCodes.CalendarDeliveryPeriodInUse, "The delivery period is still used by course offerings."),
+            ForeignKeyViolation => Invalid<T>("The request refers to a row that does not exist."),
+            PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
+                Conflict<T>(ErrorCodes.CalendarSemesterBusy, "The semester is being changed by another request; try again."),
+            _ => null,
+        };
+    }
+
+    private static bool IsCalendarConstraint(string? constraint) =>
+        constraint is not null && CalendarTablePrefixes.Any(prefix => constraint.StartsWith(prefix, StringComparison.Ordinal));
+
+    private static CalendarResult<T> Conflict<T>(string code, string detail) =>
+        CalendarResult<T>.Failed(StatusCodes.Status409Conflict, code, detail);
+
+    private static CalendarResult<T> Invalid<T>(string detail) =>
+        CalendarResult<T>.Failed(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ValidationFailed, detail);
+}

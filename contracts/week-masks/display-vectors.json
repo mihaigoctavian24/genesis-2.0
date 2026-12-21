@@ -1,0 +1,1985 @@
+{
+  "version": 1,
+  "vectors": [
+    {
+      "id": "P11.41-01",
+      "mask": "0x3FFF",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 14, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "P11.41-02",
+      "mask": "0x1555",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "P11.41-03",
+      "mask": "0x2AAA",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "P11.41-04",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "P11.41-05",
+      "mask": "0x1500",
+      "period": {"code": "M2", "mask": "0x3F80"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M2", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "P11.41-06",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "P11.41-07",
+      "mask": "0x40",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 7, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "P11.41-08",
+      "mask": "0x3FF",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 10, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-01-weekly",
+      "mask": "0x1",
+      "period": {"code": null, "mask": "0x1"},
+      "meeting": 1,
+      "weeks": 1,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 1, "doubled": false},
+      "strip": {"cells": [1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-02-weekly",
+      "mask": "0x3",
+      "period": {"code": null, "mask": "0x3"},
+      "meeting": 1,
+      "weeks": 2,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-03-weekly",
+      "mask": "0x7",
+      "period": {"code": null, "mask": "0x7"},
+      "meeting": 1,
+      "weeks": 3,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-04-weekly",
+      "mask": "0xF",
+      "period": {"code": null, "mask": "0xF"},
+      "meeting": 1,
+      "weeks": 4,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-05-weekly",
+      "mask": "0x1F",
+      "period": {"code": null, "mask": "0x1F"},
+      "meeting": 1,
+      "weeks": 5,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 5, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-06-weekly",
+      "mask": "0x3F",
+      "period": {"code": null, "mask": "0x3F"},
+      "meeting": 1,
+      "weeks": 6,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 6, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-07-weekly",
+      "mask": "0x7F",
+      "period": {"code": null, "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-08-weekly",
+      "mask": "0xFF",
+      "period": {"code": null, "mask": "0xFF"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 8, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-09-weekly",
+      "mask": "0x1FF",
+      "period": {"code": null, "mask": "0x1FF"},
+      "meeting": 1,
+      "weeks": 9,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 9, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-10-weekly",
+      "mask": "0x3FF",
+      "period": {"code": null, "mask": "0x3FF"},
+      "meeting": 1,
+      "weeks": 10,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 10, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-11-weekly",
+      "mask": "0x7FF",
+      "period": {"code": null, "mask": "0x7FF"},
+      "meeting": 1,
+      "weeks": 11,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 11, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-12-weekly",
+      "mask": "0xFFF",
+      "period": {"code": null, "mask": "0xFFF"},
+      "meeting": 1,
+      "weeks": 12,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 12, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-13-weekly",
+      "mask": "0x1FFF",
+      "period": {"code": null, "mask": "0x1FFF"},
+      "meeting": 1,
+      "weeks": 13,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 13, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-weekly",
+      "mask": "0x3FFF",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 14, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-15-weekly",
+      "mask": "0x7FFF",
+      "period": {"code": null, "mask": "0x7FFF"},
+      "meeting": 1,
+      "weeks": 15,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 15, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-16-weekly",
+      "mask": "0xFFFF",
+      "period": {"code": null, "mask": "0xFFFF"},
+      "meeting": 1,
+      "weeks": 16,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-17-weekly",
+      "mask": "0x1FFFF",
+      "period": {"code": null, "mask": "0x1FFFF"},
+      "meeting": 1,
+      "weeks": 17,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 17, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-18-weekly",
+      "mask": "0x3FFFF",
+      "period": {"code": null, "mask": "0x3FFFF"},
+      "meeting": 1,
+      "weeks": 18,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 18, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-19-weekly",
+      "mask": "0x7FFFF",
+      "period": {"code": null, "mask": "0x7FFFF"},
+      "meeting": 1,
+      "weeks": 19,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 19, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-20-weekly",
+      "mask": "0xFFFFF",
+      "period": {"code": null, "mask": "0xFFFFF"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 20, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-21-weekly",
+      "mask": "0x1FFFFF",
+      "period": {"code": null, "mask": "0x1FFFFF"},
+      "meeting": 1,
+      "weeks": 21,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 21, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-22-weekly",
+      "mask": "0x3FFFFF",
+      "period": {"code": null, "mask": "0x3FFFFF"},
+      "meeting": 1,
+      "weeks": 22,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 22, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-23-weekly",
+      "mask": "0x7FFFFF",
+      "period": {"code": null, "mask": "0x7FFFFF"},
+      "meeting": 1,
+      "weeks": 23,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 23, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-24-weekly",
+      "mask": "0xFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFF"},
+      "meeting": 1,
+      "weeks": 24,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 24, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-25-weekly",
+      "mask": "0x1FFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFF"},
+      "meeting": 1,
+      "weeks": 25,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 25, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-26-weekly",
+      "mask": "0x3FFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFF"},
+      "meeting": 1,
+      "weeks": 26,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 26, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-27-weekly",
+      "mask": "0x7FFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFF"},
+      "meeting": 1,
+      "weeks": 27,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 27, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-28-weekly",
+      "mask": "0xFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFF"},
+      "meeting": 1,
+      "weeks": 28,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 28, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-29-weekly",
+      "mask": "0x1FFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFF"},
+      "meeting": 1,
+      "weeks": 29,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 29, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-30-weekly",
+      "mask": "0x3FFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFF"},
+      "meeting": 1,
+      "weeks": 30,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 30, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-31-weekly",
+      "mask": "0x7FFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFF"},
+      "meeting": 1,
+      "weeks": 31,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-32-weekly",
+      "mask": "0xFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 32,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 32, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-33-weekly",
+      "mask": "0x1FFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 33,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 33, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-34-weekly",
+      "mask": "0x3FFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 34,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 34, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-35-weekly",
+      "mask": "0x7FFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 35,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 35, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-36-weekly",
+      "mask": "0xFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 36,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 36, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-37-weekly",
+      "mask": "0x1FFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 37,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 37, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-38-weekly",
+      "mask": "0x3FFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 38,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 38, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-39-weekly",
+      "mask": "0x7FFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 39,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 39, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-40-weekly",
+      "mask": "0xFFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 40,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 40, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-41-weekly",
+      "mask": "0x1FFFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 41,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 41, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-42-weekly",
+      "mask": "0x3FFFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 42,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 42, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-43-weekly",
+      "mask": "0x7FFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 43,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 43, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-44-weekly",
+      "mask": "0xFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 44,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 44, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-45-weekly",
+      "mask": "0x1FFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 45,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 45, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-46-weekly",
+      "mask": "0x3FFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 46,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 46, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-47-weekly",
+      "mask": "0x7FFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 47,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 47, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-48-weekly",
+      "mask": "0xFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 48,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 48, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-49-weekly",
+      "mask": "0x1FFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 49,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 49, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-50-weekly",
+      "mask": "0x3FFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 50,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 50, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-51-weekly",
+      "mask": "0x7FFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 51,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 51, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-52-weekly",
+      "mask": "0xFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 52,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 52, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-53-weekly",
+      "mask": "0x1FFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 53,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 53, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-54-weekly",
+      "mask": "0x3FFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 54,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 54, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-55-weekly",
+      "mask": "0x7FFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 55,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 55, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-56-weekly",
+      "mask": "0xFFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 56,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 56, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-57-weekly",
+      "mask": "0x1FFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 57,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 57, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-58-weekly",
+      "mask": "0x3FFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 58,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 58, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-59-weekly",
+      "mask": "0x7FFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 59,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 59, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-60-weekly",
+      "mask": "0xFFFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 60,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 60, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-61-weekly",
+      "mask": "0x1FFFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 61,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 61, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-62-weekly",
+      "mask": "0x3FFFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 62,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 62, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-63-weekly",
+      "mask": "0x7FFFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 63, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-02-odd",
+      "mask": "0x1",
+      "period": {"code": null, "mask": "0x3"},
+      "meeting": 1,
+      "weeks": 2,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 1, "doubled": false},
+      "strip": {"cells": [1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-02-even",
+      "mask": "0x2",
+      "period": {"code": null, "mask": "0x3"},
+      "meeting": 1,
+      "weeks": 2,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 2, "doubled": false},
+      "strip": {"cells": [0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-02-last",
+      "mask": "0x2",
+      "period": {"code": null, "mask": "0x3"},
+      "meeting": 1,
+      "weeks": 2,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 2, "doubled": false},
+      "strip": {"cells": [0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-02-first-half",
+      "mask": "0x1",
+      "period": {"code": null, "mask": "0x3"},
+      "meeting": 1,
+      "weeks": 2,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 1, "doubled": false},
+      "strip": {"cells": [1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-03-odd",
+      "mask": "0x5",
+      "period": {"code": null, "mask": "0x7"},
+      "meeting": 1,
+      "weeks": 3,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-03-even",
+      "mask": "0x2",
+      "period": {"code": null, "mask": "0x7"},
+      "meeting": 1,
+      "weeks": 3,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 2, "doubled": false},
+      "strip": {"cells": [0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-03-last",
+      "mask": "0x4",
+      "period": {"code": null, "mask": "0x7"},
+      "meeting": 1,
+      "weeks": 3,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 3, "doubled": false},
+      "strip": {"cells": [0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-03-first-half",
+      "mask": "0x1",
+      "period": {"code": null, "mask": "0x7"},
+      "meeting": 1,
+      "weeks": 3,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 1, "doubled": false},
+      "strip": {"cells": [1, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-04-odd",
+      "mask": "0x5",
+      "period": {"code": null, "mask": "0xF"},
+      "meeting": 1,
+      "weeks": 4,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-04-even",
+      "mask": "0xA",
+      "period": {"code": null, "mask": "0xF"},
+      "meeting": 1,
+      "weeks": 4,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-04-last",
+      "mask": "0x8",
+      "period": {"code": null, "mask": "0xF"},
+      "meeting": 1,
+      "weeks": 4,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 4, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-04-first-half",
+      "mask": "0x3",
+      "period": {"code": null, "mask": "0xF"},
+      "meeting": 1,
+      "weeks": 4,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-07-odd",
+      "mask": "0x55",
+      "period": {"code": null, "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-07-even",
+      "mask": "0x2A",
+      "period": {"code": null, "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-07-last",
+      "mask": "0x40",
+      "period": {"code": null, "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 7, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-07-first-half",
+      "mask": "0x7",
+      "period": {"code": null, "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-08-odd",
+      "mask": "0x55",
+      "period": {"code": null, "mask": "0xFF"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-08-even",
+      "mask": "0xAA",
+      "period": {"code": null, "mask": "0xFF"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-08-last",
+      "mask": "0x80",
+      "period": {"code": null, "mask": "0xFF"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 8, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-08-first-half",
+      "mask": "0xF",
+      "period": {"code": null, "mask": "0xFF"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-13-odd",
+      "mask": "0x1555",
+      "period": {"code": null, "mask": "0x1FFF"},
+      "meeting": 1,
+      "weeks": 13,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-13-even",
+      "mask": "0xAAA",
+      "period": {"code": null, "mask": "0x1FFF"},
+      "meeting": 1,
+      "weeks": 13,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 6, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-13-last",
+      "mask": "0x1000",
+      "period": {"code": null, "mask": "0x1FFF"},
+      "meeting": 1,
+      "weeks": 13,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 13, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-13-first-half",
+      "mask": "0x3F",
+      "period": {"code": null, "mask": "0x1FFF"},
+      "meeting": 1,
+      "weeks": 13,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 6, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-odd",
+      "mask": "0x1555",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-even",
+      "mask": "0x2AAA",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-last",
+      "mask": "0x2000",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 14, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-first-half",
+      "mask": "0x7F",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-15-odd",
+      "mask": "0x5555",
+      "period": {"code": null, "mask": "0x7FFF"},
+      "meeting": 1,
+      "weeks": 15,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 8, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-15-even",
+      "mask": "0x2AAA",
+      "period": {"code": null, "mask": "0x7FFF"},
+      "meeting": 1,
+      "weeks": 15,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-15-last",
+      "mask": "0x4000",
+      "period": {"code": null, "mask": "0x7FFF"},
+      "meeting": 1,
+      "weeks": 15,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 15, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-15-first-half",
+      "mask": "0x7F",
+      "period": {"code": null, "mask": "0x7FFF"},
+      "meeting": 1,
+      "weeks": 15,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-16-odd",
+      "mask": "0x5555",
+      "period": {"code": null, "mask": "0xFFFF"},
+      "meeting": 1,
+      "weeks": 16,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 8, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-16-even",
+      "mask": "0xAAAA",
+      "period": {"code": null, "mask": "0xFFFF"},
+      "meeting": 1,
+      "weeks": 16,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 8, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-16-last",
+      "mask": "0x8000",
+      "period": {"code": null, "mask": "0xFFFF"},
+      "meeting": 1,
+      "weeks": 16,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 16, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-16-first-half",
+      "mask": "0xFF",
+      "period": {"code": null, "mask": "0xFFFF"},
+      "meeting": 1,
+      "weeks": 16,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 8, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-20-odd",
+      "mask": "0x55555",
+      "period": {"code": null, "mask": "0xFFFFF"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 10, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-20-even",
+      "mask": "0xAAAAA",
+      "period": {"code": null, "mask": "0xFFFFF"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 10, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-20-last",
+      "mask": "0x80000",
+      "period": {"code": null, "mask": "0xFFFFF"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 20, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-20-first-half",
+      "mask": "0x3FF",
+      "period": {"code": null, "mask": "0xFFFFF"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 10, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-26-odd",
+      "mask": "0x1555555",
+      "period": {"code": null, "mask": "0x3FFFFFF"},
+      "meeting": 1,
+      "weeks": 26,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 13, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-26-even",
+      "mask": "0x2AAAAAA",
+      "period": {"code": null, "mask": "0x3FFFFFF"},
+      "meeting": 1,
+      "weeks": 26,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 13, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-26-last",
+      "mask": "0x2000000",
+      "period": {"code": null, "mask": "0x3FFFFFF"},
+      "meeting": 1,
+      "weeks": 26,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 26, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-26-first-half",
+      "mask": "0x1FFF",
+      "period": {"code": null, "mask": "0x3FFFFFF"},
+      "meeting": 1,
+      "weeks": 26,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 13, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-31-odd",
+      "mask": "0x55555555",
+      "period": {"code": null, "mask": "0x7FFFFFFF"},
+      "meeting": 1,
+      "weeks": 31,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-31-even",
+      "mask": "0x2AAAAAAA",
+      "period": {"code": null, "mask": "0x7FFFFFFF"},
+      "meeting": 1,
+      "weeks": 31,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 15, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-31-last",
+      "mask": "0x40000000",
+      "period": {"code": null, "mask": "0x7FFFFFFF"},
+      "meeting": 1,
+      "weeks": 31,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 31, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-31-first-half",
+      "mask": "0x7FFF",
+      "period": {"code": null, "mask": "0x7FFFFFFF"},
+      "meeting": 1,
+      "weeks": 31,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 15, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-32-odd",
+      "mask": "0x55555555",
+      "period": {"code": null, "mask": "0xFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 32,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-32-even",
+      "mask": "0xAAAAAAAA",
+      "period": {"code": null, "mask": "0xFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 32,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-32-last",
+      "mask": "0x80000000",
+      "period": {"code": null, "mask": "0xFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 32,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 32, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-32-first-half",
+      "mask": "0xFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 32,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-33-odd",
+      "mask": "0x155555555",
+      "period": {"code": null, "mask": "0x1FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 33,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 17, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-33-even",
+      "mask": "0xAAAAAAAA",
+      "period": {"code": null, "mask": "0x1FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 33,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-33-last",
+      "mask": "0x100000000",
+      "period": {"code": null, "mask": "0x1FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 33,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 33, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-33-first-half",
+      "mask": "0xFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFF"},
+      "meeting": 1,
+      "weeks": 33,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 16, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-52-odd",
+      "mask": "0x5555555555555",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 52,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 26, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-52-even",
+      "mask": "0xAAAAAAAAAAAAA",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 52,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 26, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-52-last",
+      "mask": "0x8000000000000",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 52,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 52, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-52-first-half",
+      "mask": "0x3FFFFFF",
+      "period": {"code": null, "mask": "0xFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 52,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 26, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-53-odd",
+      "mask": "0x15555555555555",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 53,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 27, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-53-even",
+      "mask": "0xAAAAAAAAAAAAA",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 53,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 26, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-53-last",
+      "mask": "0x10000000000000",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 53,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 53, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-53-first-half",
+      "mask": "0x3FFFFFF",
+      "period": {"code": null, "mask": "0x1FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 53,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 26, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-54-odd",
+      "mask": "0x15555555555555",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 54,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 27, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-54-even",
+      "mask": "0x2AAAAAAAAAAAAA",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 54,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 27, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-54-last",
+      "mask": "0x20000000000000",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 54,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 54, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-54-first-half",
+      "mask": "0x7FFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 54,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 27, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-62-odd",
+      "mask": "0x1555555555555555",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 62,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-62-even",
+      "mask": "0x2AAAAAAAAAAAAAAA",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 62,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-62-last",
+      "mask": "0x2000000000000000",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 62,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 62, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-62-first-half",
+      "mask": "0x7FFFFFFF",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 62,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-63-odd",
+      "mask": "0x5555555555555555",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 32, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-63-even",
+      "mask": "0x2AAAAAAAAAAAAAAA",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-63-last",
+      "mask": "0x4000000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 63, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-63-first-half",
+      "mask": "0x7FFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-odd-meeting2",
+      "mask": "0x1555",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 7, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "N-14-weekly-meeting3",
+      "mask": "0x3FFF",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 3,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 14, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-54-single",
+      "mask": "0x20000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 54, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-63-single",
+      "mask": "0x4000000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 63, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-53-54-pair",
+      "mask": "0x30000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-60-63-block",
+      "mask": "0x7800000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-odd-63",
+      "mask": "0x5555555555555555",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": null, "weekCount": 32, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-even-62",
+      "mask": "0x2AAAAAAAAAAAAAAA",
+      "period": {"code": null, "mask": "0x3FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 62,
+      "badge": {"kind": "biweekly", "parity": "even", "period": null, "weekCount": 31, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-odd-above-53",
+      "mask": "0x5540000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 5, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "HI-weekly-63-meeting2",
+      "mask": "0x7FFFFFFFFFFFFFFF",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 2,
+      "weeks": 63,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 63, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-14-w1",
+      "mask": "0x1",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 1, "doubled": false},
+      "strip": {"cells": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-14-w7",
+      "mask": "0x40",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 7, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-14-w8",
+      "mask": "0x80",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 8, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-14-w14",
+      "mask": "0x2000",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 14, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-63-w1",
+      "mask": "0x1",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 1, "doubled": false},
+      "strip": {"cells": [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-63-w53",
+      "mask": "0x10000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 53, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-63-w54",
+      "mask": "0x20000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 54, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-63-w62",
+      "mask": "0x2000000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 62, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-63-w63",
+      "mask": "0x4000000000000000",
+      "period": {"code": null, "mask": "0x7FFFFFFFFFFFFFFF"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 63, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-30-w17",
+      "mask": "0x10000",
+      "period": {"code": null, "mask": "0x3FFFFFFF"},
+      "meeting": 1,
+      "weeks": 30,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 17, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-single-period",
+      "mask": "0x40",
+      "period": {"code": "ONE", "mask": "0x40"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 7, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "SB-single-meeting2",
+      "mask": "0x10",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 5, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "MOD-M1-N07-weekly",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "MOD-M1-N07-odd",
+      "mask": "0x55",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M1", "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "MOD-M1-N07-even",
+      "mask": "0x2A",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "M1", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "MOD-M1-N14-odd",
+      "mask": "0x55",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M1", "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-N14-even",
+      "mask": "0x2A",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "M1", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-N14-meeting2",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-N14-meeting3",
+      "mask": "0x55",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 3,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M1", "weekCount": 4, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N14-weekly",
+      "mask": "0x3F80",
+      "period": {"code": "M2", "mask": "0x3F80"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "M2", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N14-odd",
+      "mask": "0x1500",
+      "period": {"code": "M2", "mask": "0x3F80"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M2", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N14-even",
+      "mask": "0x2A80",
+      "period": {"code": "M2", "mask": "0x3F80"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "M2", "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N14-meeting2",
+      "mask": "0x2A80",
+      "period": {"code": "M2", "mask": "0x3F80"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "M2", "weekCount": 4, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-N20-weekly",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N20-weekly",
+      "mask": "0xFFF80",
+      "period": {"code": "M2", "mask": "0xFFF80"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "weekly", "parity": null, "period": "M2", "weekCount": 13, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N20-odd",
+      "mask": "0x55500",
+      "period": {"code": "M2", "mask": "0xFFF80"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M2", "weekCount": 6, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N20-even",
+      "mask": "0xAAA80",
+      "period": {"code": "M2", "mask": "0xFFF80"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "M2", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N20-single",
+      "mask": "0x80000",
+      "period": {"code": "M2", "mask": "0xFFF80"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 20, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N20-custom",
+      "mask": "0x980",
+      "period": {"code": "M2", "mask": "0xFFF80"},
+      "meeting": 1,
+      "weeks": 20,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-N08-weekly",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N08-single-period",
+      "mask": "0x80",
+      "period": {"code": "M2", "mask": "0x80"},
+      "meeting": 1,
+      "weeks": 8,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 8, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-N63-weekly",
+      "mask": "0x7F",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "weekly", "parity": null, "period": "M1", "weekCount": 7, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N63-weekly",
+      "mask": "0x7FFFFFFFFFFFFF80",
+      "period": {"code": "M2", "mask": "0x7FFFFFFFFFFFFF80"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "weekly", "parity": null, "period": "M2", "weekCount": 56, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M2-N63-odd",
+      "mask": "0x5555555555555500",
+      "period": {"code": "M2", "mask": "0x7FFFFFFFFFFFFF80"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "M2", "weekCount": 28, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "MOD-M1-full-union",
+      "mask": "0x3FFF",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": null, "weekCount": 14, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-P10-weekly",
+      "mask": "0x3FF",
+      "period": {"code": "P10", "mask": "0x3FF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "P10", "weekCount": 10, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-P10-odd",
+      "mask": "0x155",
+      "period": {"code": "P10", "mask": "0x3FF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "P10", "weekCount": 5, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-P10-even",
+      "mask": "0x2AA",
+      "period": {"code": "P10", "mask": "0x3FF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "P10", "weekCount": 5, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-P10-meeting2",
+      "mask": "0x3FF",
+      "period": {"code": "P10", "mask": "0x3FF"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "P10", "weekCount": 10, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-P10-custom",
+      "mask": "0xB",
+      "period": {"code": "P10", "mask": "0x3FF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-NC-weekly",
+      "mask": "0x1096",
+      "period": {"code": "NC", "mask": "0x1096"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "NC", "weekCount": 5, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-NC-odd",
+      "mask": "0x1014",
+      "period": {"code": "NC", "mask": "0x1096"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "NC", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-NC-even",
+      "mask": "0x82",
+      "period": {"code": "NC", "mask": "0x1096"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "NC", "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-NC-single",
+      "mask": "0x80",
+      "period": {"code": "NC", "mask": "0x1096"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 8, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-NC-custom",
+      "mask": "0x16",
+      "period": {"code": "NC", "mask": "0x1096"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-HIGH-weekly",
+      "mask": "0x1E0000000000000",
+      "period": {"code": "HI", "mask": "0x1E0000000000000"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "weekly", "parity": null, "period": "HI", "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EXTRA-HIGH-even",
+      "mask": "0xA0000000000000",
+      "period": {"code": "HI", "mask": "0x1E0000000000000"},
+      "meeting": 1,
+      "weeks": 63,
+      "badge": {"kind": "biweekly", "parity": "even", "period": "HI", "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-empty-mask",
+      "mask": "0x0",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 0, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-not-subset-full",
+      "mask": "0x4003",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-not-subset-M1",
+      "mask": "0xFF",
+      "period": {"code": "M1", "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 8, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": 7}
+    },
+    {
+      "id": "EDGE-not-subset-odd-of-bigger",
+      "mask": "0x4015",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-period-all-odd",
+      "mask": "0x15",
+      "period": {"code": "ODD", "mask": "0x15"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "ODD", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-period-all-odd-meeting2",
+      "mask": "0x15",
+      "period": {"code": "ODD", "mask": "0x15"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "ODD", "weekCount": 3, "singleWeek": null, "doubled": true},
+      "strip": {"cells": [1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-period-all-even",
+      "mask": "0x2A",
+      "period": {"code": "EVN", "mask": "0x2A"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "EVN", "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-period-all-odd-subset",
+      "mask": "0x5",
+      "period": {"code": "ODD", "mask": "0x15"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-period-all-even-subset",
+      "mask": "0xA",
+      "period": {"code": "EVN", "mask": "0x2A"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-custom-meeting2",
+      "mask": "0x7",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 2,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 3, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-single-meeting3",
+      "mask": "0x100",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 3,
+      "weeks": 14,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 9, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-mask-beyond-weeks",
+      "mask": "0x807",
+      "period": {"code": null, "mask": "0x7F"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 4, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 1, 1, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-period-single-week-full-mask",
+      "mask": "0x40",
+      "period": {"code": "ONE", "mask": "0x40"},
+      "meeting": 1,
+      "weeks": 7,
+      "badge": {"kind": "single", "parity": null, "period": null, "weekCount": 1, "singleWeek": 7, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 0, 0, 0, 1], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-two-weeks-period",
+      "mask": "0x18",
+      "period": {"code": "TWO", "mask": "0x18"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "weekly", "parity": null, "period": "TWO", "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-two-adjacent-custom",
+      "mask": "0x18",
+      "period": {"code": null, "mask": "0x3FFF"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "custom", "parity": null, "period": null, "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    },
+    {
+      "id": "EDGE-biweekly-two-weeks",
+      "mask": "0x5",
+      "period": {"code": "TRI", "mask": "0x7"},
+      "meeting": 1,
+      "weeks": 14,
+      "badge": {"kind": "biweekly", "parity": "odd", "period": "TRI", "weekCount": 2, "singleWeek": null, "doubled": false},
+      "strip": {"cells": [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "moduleSeparatorAfter": null}
+    }
+  ]
+}

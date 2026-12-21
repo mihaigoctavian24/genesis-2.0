@@ -445,6 +445,14 @@ jobs:
           grep -qi '^content-type: application/problem+json' <<<"$headers" \
             || { echo "expected application/problem+json" >&2; exit 1; }
 
+          # The calendar routes are authenticated: an anonymous call must be refused, not served or missing (404).
+          cal_headers=$(curl -s -o /dev/null -D - "$base/api/v1/semesters" || true)
+          cal_status=${cal_headers%%$'\n'*}
+          grep -q ' 401' <<<"$cal_status" \
+            || { echo "::error::expected 401 on /api/v1/semesters, got: $cal_status" >&2; exit 1; }
+          grep -qi '^content-type: application/problem+json' <<<"$cal_headers" \
+            || { echo "::error::expected application/problem+json on /api/v1/semesters" >&2; exit 1; }
+
       - name: Log the VM out of GHCR
         if: always()
         run: ssh -F "$SSH_CONFIG" staging "docker logout ghcr.io" || true

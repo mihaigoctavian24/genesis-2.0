@@ -3,6 +3,8 @@
 # base ref (default origin/main): published migrations are append-only. New files are fine, except inside the SQL
 # directory of an already-published migration (Migrations/Sql/<Name>/), which would silently extend that migration
 # on fresh databases while existing ones never run the new file.
+# One exception: the closed-list registry MigrationSqlFiles.cs may be modified when the change only adds lines
+# (git diff --numstat shows 0 deleted lines), because every new migration registers its SQL list there.
 # Exit codes: 0 clean, 1 violation, 2 the base ref cannot be resolved (fails closed: nothing was checked).
 set -euo pipefail
 
@@ -10,6 +12,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 base="${1:-origin/main}"
 path="src/Genesis.Migrator/Migrations"
+registry="${path}/MigrationSqlFiles.cs"
 sql_root="${path}/Sql"
 
 if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null; then
@@ -24,6 +27,15 @@ diff_out="$(git diff --name-status --no-renames "${merge_base}" HEAD -- "$path")
 violations=""
 while IFS=$'\t' read -r status file; do
   [ -n "${status:-}" ] || continue
+  if [ "$status" = "M" ] && [ "$file" = "$registry" ]; then
+    read -r added deleted _ <<< "$(git diff --numstat "${merge_base}" HEAD -- "$registry")"
+    if [ "${deleted:-x}" = "0" ]; then
+      echo "registry grew by ${added} lines (append-only)" >&2
+    else
+      violations+="M"$'\t'"${file} (the migration registry is append-only: ${deleted} lines deleted or changed)"$'\n'
+    fi
+    continue
+  fi
   if [ "$status" != "A" ]; then
     violations+="${status}"$'\t'"${file}"$'\n'
     continue
