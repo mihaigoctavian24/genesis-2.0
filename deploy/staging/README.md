@@ -75,7 +75,16 @@ Schema aplicației (`genesis`) stă în baza de date PostgreSQL a proiectului Su
 - `migrate` rulează din GitHub Actions înainte de deploy și este condiționat de variabila de depozit `STAGING_DB_ENABLED`. Parola `genesis_migrator` nu ajunge niciodată pe VM.
 - Conexiunea se face prin Supavisor în modul sesiune, pe portul 5432, cu utilizatorul `<rol>.<project-ref>` (IPv4, gratuit). Valorile `API_DB_CONNECTION` și `WORKER_DB_CONNECTION` din `.env.db` (§3) sunt opționale: cât timp sunt goale, serviciile rulează fără bază de date.
 - `init` se rulează doar cu un fișier al operatorului, păstrat în afara depozitului; `deploy/init/example.json` conține doar date fictive.
-- Varianta B, dacă migrarea trebuie rulată de pe VM: `MIGRATOR_DIGEST=sha256:<digest> MIGRATOR_DB_CONNECTION='<șir de conexiune>' docker compose -f compose.staging.yml --env-file .env.staging --profile migrate run --rm migrator`. Profilul `migrate` nu pornește la `up`, iar credențialul se dă doar pe linia de comandă.
+- Varianta B, dacă migrarea trebuie rulată de pe VM: comenzile de mai jos rulează `migrate` și apoi `verify`, ca fluxul din GitHub Actions. Compose interpolează toate serviciile, nu doar pe cel rulat, deci primește și `.env.images` (digesturile `api` și `worker` ale ultimului deploy). Profilul `migrate` nu pornește la `up`. Credențialul se citește de la tastatură, fără ecou, deci nu ajunge în istoricul shell-ului, nici într-un fișier, și se șterge din sesiune la final.
+
+```bash
+cd /opt/genesis/deploy/compose
+export MIGRATOR_DIGEST=sha256:<digest>
+read -rs MIGRATOR_DB_CONNECTION && export MIGRATOR_DB_CONNECTION   # șirul de conexiune genesis_migrator
+docker compose -f compose.staging.yml --env-file .env.staging --env-file .env.images --profile migrate run --rm migrator
+docker compose -f compose.staging.yml --env-file .env.staging --env-file .env.images --profile migrate run --rm migrator verify
+unset MIGRATOR_DB_CONNECTION
+```
 
 ## 4.3 Mediile GitHub
 
