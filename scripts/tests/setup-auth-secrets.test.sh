@@ -39,7 +39,7 @@ out="$(run)"
 first="$(grep -E '^GENESIS_AUTH_HOOK_SECRET=' "$env_file" | cut -d= -f2-)"
 [[ "$first" == v1,whsec_* ]] || fail "the secret does not have the v1,whsec_ shape"
 [ "${#first}" -ge 40 ] || fail "the secret is too short"
-perm="$(stat -f '%Lp' "$env_file" 2>/dev/null || stat -c '%a' "$env_file")"
+perm="$(stat -c '%a' "$env_file" 2>/dev/null || stat -f '%Lp' "$env_file")"
 [ "$perm" = "600" ] || fail "supabase/.env mode is $perm, expected 600"
 [[ "$out" != *"$first"* ]] || fail "the script printed the secret"
 
