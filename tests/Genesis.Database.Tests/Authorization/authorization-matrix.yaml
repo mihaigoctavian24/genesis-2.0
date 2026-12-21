@@ -667,6 +667,76 @@ endpoints:
     writes: [course_offering, offering_component, component_section, section_group, meeting_series, offering_audience, idempotency_request, audit_event]
     outcomes: *facultyOwn
 
+  # Teachers and their availability (D-27, D-28). The teacher is one record for the university: the own relation is a teacher of
+  # the caller's faculty (and, for the teacher role, the caller's own record), the other relations a teacher of the other faculty.
+  - id: listTeachers
+    request: { route: "GET /api/v1/teachers" }
+    outcomes: &teachersManage
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: createTeacher
+    request:
+      route: "POST /api/v1/teachers"
+      body: "{body.teacherCreate}"
+    writes: [teacher, teacher_faculty_assignment, audit_event]
+    success: 201
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getTeacher
+    request: { route: "GET /api/v1/teachers/{rel.teacher}" }
+    relation: unrelated
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: { own: allow, unrelated: deny }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchTeacher
+    request:
+      route: "PATCH /api/v1/teachers/{rel.teacher}"
+      body: "{body.teacherPatch}"
+      headers: { If-Match: "*" }
+    writes: [teacher, audit_event]
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: "deny:availability.teacher.not_affiliated" }
+      dean_office: deny
+      teacher: { own: allow, unrelated: "deny:availability.teacher.not_affiliated" }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: putTeacherAffiliations
+    request:
+      route: "PUT /api/v1/teachers/{rel.teacher}/affiliations"
+      body: "{body.affiliations}"
+      headers: { If-Match: "*" }
+    writes: [teacher, teacher_faculty_assignment, audit_event]
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

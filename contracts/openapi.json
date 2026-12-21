@@ -7213,6 +7213,496 @@
         ]
       }
     },
+    "/api/v1/teachers": {
+      "get": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Searches the teachers by name and affiliated faculty, by name; the e-mail address is shown only for the teachers the caller manages. Answers 304 to a matching If-None-Match.",
+        "operationId": "listTeachers",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "faculty",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfTeacherDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Adds a teacher or finds the one with this e-mail address (201 new, 200 existing); a faculty secretariat's faculty is added to an existing teacher's affiliations.",
+        "operationId": "createTeacher",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeacherCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}": {
+      "get": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Returns one teacher with the faculties they are affiliated with; the e-mail address only for the general secretariat, an affiliated secretariat and the teacher. Answers 304 to a matching If-None-Match.",
+        "operationId": "getTeacher",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Changes the administrative data of a teacher; needs If-Match. A teacher changes only their own title and preferences, and only the general secretariat the primary faculty.",
+        "operationId": "patchTeacher",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeacherPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/teachers/{id}/affiliations": {
+      "put": {
+        "tags": [
+          "Availability"
+        ],
+        "summary": "Replaces the faculties a teacher is affiliated with; needs If-Match. The general secretariat sets any, a faculty secretariat only the affiliation of its own faculty.",
+        "operationId": "putTeacherAffiliations",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TeacherAffiliationDto"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -9797,6 +10287,35 @@
         },
         "description": "A page of a cursor-paginated list (P09 §1)."
       },
+      "PageOfTeacherDto": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherDto"
+            },
+            "description": "The items of this page, in the order of the list."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The opaque cursor of the next page, or null on the last page."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          }
+        },
+        "description": "A page of a cursor-paginated list (P09 §1)."
+      },
       "PageOfUserDto": {
         "required": [
           "items",
@@ -10965,6 +11484,211 @@
         },
         "description": "A series of a section the regeneration touched."
       },
+      "TeacherAffiliationDto": {
+        "required": [
+          "facultyId",
+          "role"
+        ],
+        "type": "object",
+        "properties": {
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty.",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "description": "`tenured` or `associate`."
+          }
+        },
+        "description": "One faculty a teacher is affiliated with, and how."
+      },
+      "TeacherCreate": {
+        "required": [
+          "email",
+          "fullName",
+          "employment"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address; compared without regard to case."
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name."
+          },
+          "employment": {
+            "type": "string",
+            "description": "`tenured`, `associate` or `external`."
+          },
+          "academicTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Academic title."
+          },
+          "departmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The department, which must exist.",
+            "format": "uuid"
+          },
+          "facultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The primary faculty of a new teacher: required of the general secretariat, and of a faculty secretariat that manages several faculties.",
+            "format": "uuid"
+          },
+          "affiliationRole": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`tenured` or `associate`, the way the faculty is affiliated; defaults to `tenured` for a tenured teacher and `associate` otherwise."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /teachers`. A teacher is unique by e-mail address: an address that already exists answers with the\nexisting teacher, and a faculty secretariat's own faculty is added to its affiliations."
+      },
+      "TeacherDto": {
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "academicTitle",
+          "primaryFacultyId",
+          "departmentId",
+          "employment",
+          "preferences",
+          "isActive",
+          "hasAccount",
+          "affiliations"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "email": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The address, or null when the caller is not the general secretariat, a secretariat the teacher is affiliated with, or the teacher."
+          },
+          "fullName": {
+            "type": "string",
+            "description": "Full name."
+          },
+          "academicTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Academic title, when known."
+          },
+          "primaryFacultyId": {
+            "type": "string",
+            "description": "The faculty the teacher mainly belongs to.",
+            "format": "uuid"
+          },
+          "departmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The department, when known.",
+            "format": "uuid"
+          },
+          "employment": {
+            "type": "string",
+            "description": "`tenured`, `associate` or `external`."
+          },
+          "preferences": {
+            "description": "The teacher's own preferences, a JSON object.",
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the teacher is deactivated."
+          },
+          "hasAccount": {
+            "type": "boolean",
+            "description": "Whether the teacher has signed in and is linked to an account."
+          },
+          "affiliations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherAffiliationDto"
+            },
+            "description": "Every faculty the teacher is affiliated with, the primary one included."
+          }
+        },
+        "description": "A teacher of the university. A teacher is one record for the whole university, whichever faculties they teach in."
+      },
+      "TeacherPatch": {
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name, or null."
+          },
+          "academicTitle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New title, or null; an empty string clears it."
+          },
+          "departmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New department, or null.",
+            "format": "uuid"
+          },
+          "employment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New employment, or null."
+          },
+          "preferences": {
+            "description": "New preferences (a JSON object), or null."
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "False deactivates the teacher, true reactivates them."
+          },
+          "primaryFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New primary faculty, or null; the teacher stays affiliated with it.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /teachers/{id}`; a null member is absent (F-15). The address never changes. A teacher changes only their\nown academic title and preferences; only the general secretariat changes the primary faculty."
+      },
       "TeachingWeekDto": {
         "required": [
           "weekNo",
@@ -11258,6 +11982,9 @@
   "tags": [
     {
       "name": "Academic"
+    },
+    {
+      "name": "Availability"
     },
     {
       "name": "Bookings"

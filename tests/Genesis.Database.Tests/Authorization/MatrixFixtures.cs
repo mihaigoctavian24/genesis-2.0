@@ -204,6 +204,11 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.couplingOffering" => await NewCouplingAsync(context),
             "rel.couplingGroup" => await CouplingGroupAsync(context),
             "rel.component" => await NewComponentAsync(Guid.Parse(await ValueAsync("rel.offering", context))),
+            "rel.teacher" => await NewTeacherAsync(context),
+            "body.teacherCreate" => $$"""{"email":"m{{Guid.CreateVersion7():N}}@ura.example","fullName":"Matrix teacher","employment":"tenured","facultyId":"{{RelatedFaculty(context)}}"}""",
+            "body.teacherPatch" => """{"academicTitle":"Conf. dr."}""",
+            "body.affiliations" => AffiliationsBody(RelatedFaculty(context)),
+            "body.availability" => """{"intervals":[{"day":1,"start":"10:00","end":"12:00","kind":"unavailable"}]}""",
             "body.componentUpdate" => """{"roomTypes":["seminar","lecture_room"]}""",
             "body.sections" => "[]",
             "body.audience" => $$"""[{"groupId":"{{Scenario.YearGroup}}"}]""",
@@ -245,6 +250,33 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         context.Values[token] = value;
         return value;
     }
+
+    // A teacher of the related faculty; in the own relation the teacher role's caller is that teacher.
+    private async Task<string> NewTeacherAsync(CaseContext context)
+    {
+        var faculty = RelatedFaculty(context);
+        var id = Guid.CreateVersion7();
+        Guid? account = context.Case is { Role: "teacher", Relation: "own" } ? context.CallerId : null;
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.teacher (id, user_id, full_name, email, primary_faculty_id, employment) VALUES ($1, $2, 'Matrix teacher', $3, $4, 'associate')",
+            id,
+            account,
+            $"t{id:N}@ura.example",
+            faculty);
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.teacher_faculty_assignment (teacher_id, faculty_id, role) VALUES ($1, $2, 'associate')",
+            id,
+            faculty);
+        return id.ToString();
+    }
+
+    // The teacher's affiliation as it is, and the caller's faculty added to it.
+    private string AffiliationsBody(Guid teacherFaculty) =>
+        teacherFaculty == Scenario.F1
+            ? $$"""[{"facultyId":"{{Scenario.F1}}","role":"associate"}]"""
+            : $$"""[{"facultyId":"{{teacherFaculty}}","role":"associate"},{"facultyId":"{{Scenario.F1}}","role":"associate"}]""";
 
     private Guid RelatedFaculty(CaseContext context) => context.Case.Relation == "other_faculty" ? Scenario.F2 : Scenario.F1;
 

@@ -35,6 +35,10 @@ public static class AuthorizationSetup
                 Policies.OfferingsRead,
                 RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
             .AddPolicy(Policies.CouplingsRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.TeachersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(
+                Policies.TeacherSelfService,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.Teacher))
             .AddPolicy(Policies.IdentityAdmin, RolePolicy(AppRoles.Admin))
             .AddPolicy(Policies.UsersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
             .AddPolicy(Policies.UsersInvite, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))

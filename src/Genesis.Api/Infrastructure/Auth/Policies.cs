@@ -50,4 +50,10 @@ public static class Policies
 
     /// <summary>Reading the couplings between faculties: administrator, general secretariat or faculty secretariat (the faculties are applied in the service).</summary>
     public const string CouplingsRead = "couplings.read";
+
+    /// <summary>Listing and adding teachers and changing their affiliations: administrator, general secretariat or faculty secretariat (the faculty scope is applied in the service).</summary>
+    public const string TeachersManage = "teachers.manage";
+
+    /// <summary>Reading and changing one teacher and their availability: administrator, general secretariat, faculty secretariat or teacher (what each may do is decided in the service).</summary>
+    public const string TeacherSelfService = "teachers.item";
 }

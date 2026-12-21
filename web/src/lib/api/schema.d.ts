@@ -898,6 +898,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Searches the teachers by name and affiliated faculty, by name; the e-mail address is shown only for the teachers the caller manages. Answers 304 to a matching If-None-Match. */
+        get: operations["listTeachers"];
+        put?: never;
+        /** Adds a teacher or finds the one with this e-mail address (201 new, 200 existing); a faculty secretariat's faculty is added to an existing teacher's affiliations. */
+        post: operations["createTeacher"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teachers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns one teacher with the faculties they are affiliated with; the e-mail address only for the general secretariat, an affiliated secretariat and the teacher. Answers 304 to a matching If-None-Match. */
+        get: operations["getTeacher"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the administrative data of a teacher; needs If-Match. A teacher changes only their own title and preferences, and only the general secretariat the primary faculty. */
+        patch: operations["patchTeacher"];
+        trace?: never;
+    };
+    "/api/v1/teachers/{id}/affiliations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces the faculties a teacher is affiliated with; needs If-Match. The general secretariat sets any, a faculty secretariat only the affiliation of its own faculty. */
+        put: operations["putTeacherAffiliations"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -2040,6 +2093,15 @@ export interface components {
             hasMore: boolean;
         };
         /** @description A page of a cursor-paginated list (P09 §1). */
+        PageOfTeacherDto: {
+            /** @description The items of this page, in the order of the list. */
+            items: components["schemas"]["TeacherDto"][];
+            /** @description The opaque cursor of the next page, or null on the last page. */
+            nextCursor: null | string;
+            /** @description True when another page follows. */
+            hasMore: boolean;
+        };
+        /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfUserDto: {
             /** @description The items of this page, in the order of the list. */
             items: components["schemas"]["UserDto"][];
@@ -2631,6 +2693,102 @@ export interface components {
              * @description The series' ordinal in the section.
              */
             ordinal: number;
+        };
+        /** @description One faculty a teacher is affiliated with, and how. */
+        TeacherAffiliationDto: {
+            /**
+             * Format: uuid
+             * @description The faculty.
+             */
+            facultyId: string;
+            /** @description `tenured` or `associate`. */
+            role: string;
+        };
+        /**
+         * @description Body of `POST /teachers`. A teacher is unique by e-mail address: an address that already exists answers with the
+         *     existing teacher, and a faculty secretariat's own faculty is added to its affiliations.
+         */
+        TeacherCreate: {
+            /** @description The address; compared without regard to case. */
+            email: string;
+            /** @description Full name. */
+            fullName: string;
+            /** @description `tenured`, `associate` or `external`. */
+            employment: string;
+            /** @description Academic title. */
+            academicTitle?: null | string;
+            /**
+             * Format: uuid
+             * @description The department, which must exist.
+             */
+            departmentId?: null | string;
+            /**
+             * Format: uuid
+             * @description The primary faculty of a new teacher: required of the general secretariat, and of a faculty secretariat that manages several faculties.
+             */
+            facultyId?: null | string;
+            /** @description `tenured` or `associate`, the way the faculty is affiliated; defaults to `tenured` for a tenured teacher and `associate` otherwise. */
+            affiliationRole?: null | string;
+        };
+        /** @description A teacher of the university. A teacher is one record for the whole university, whichever faculties they teach in. */
+        TeacherDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description The address, or null when the caller is not the general secretariat, a secretariat the teacher is affiliated with, or the teacher. */
+            email: null | string;
+            /** @description Full name. */
+            fullName: string;
+            /** @description Academic title, when known. */
+            academicTitle: null | string;
+            /**
+             * Format: uuid
+             * @description The faculty the teacher mainly belongs to.
+             */
+            primaryFacultyId: string;
+            /**
+             * Format: uuid
+             * @description The department, when known.
+             */
+            departmentId: null | string;
+            /** @description `tenured`, `associate` or `external`. */
+            employment: string;
+            /** @description The teacher's own preferences, a JSON object. */
+            preferences: components["schemas"]["JsonElement"];
+            /** @description False once the teacher is deactivated. */
+            isActive: boolean;
+            /** @description Whether the teacher has signed in and is linked to an account. */
+            hasAccount: boolean;
+            /** @description Every faculty the teacher is affiliated with, the primary one included. */
+            affiliations: components["schemas"]["TeacherAffiliationDto"][];
+        };
+        /**
+         * @description Body of `PATCH /teachers/{id}`; a null member is absent (F-15). The address never changes. A teacher changes only their
+         *     own academic title and preferences; only the general secretariat changes the primary faculty.
+         */
+        TeacherPatch: {
+            /** @description New name, or null. */
+            fullName?: null | string;
+            /** @description New title, or null; an empty string clears it. */
+            academicTitle?: null | string;
+            /**
+             * Format: uuid
+             * @description New department, or null.
+             */
+            departmentId?: null | string;
+            /** @description New employment, or null. */
+            employment?: null | string;
+            /** @description New preferences (a JSON object), or null. */
+            preferences?: unknown;
+            /** @description False deactivates the teacher, true reactivates them. */
+            isActive?: null | boolean;
+            /**
+             * Format: uuid
+             * @description New primary faculty, or null; the teacher stays affiliated with it.
+             */
+            primaryFacultyId?: null | string;
         };
         /** @description A teaching week of a semester. */
         TeachingWeekDto: {
@@ -8137,6 +8295,377 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listTeachers: {
+        parameters: {
+            query?: {
+                q?: string;
+                faculty?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfTeacherDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createTeacher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherCreate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDto"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getTeacher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchTeacher: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    putTeacherAffiliations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeacherAffiliationDto"][];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeacherDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };

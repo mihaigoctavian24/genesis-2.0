@@ -11,6 +11,7 @@ using Genesis.Api.Infrastructure.Redis;
 using Genesis.Api.Modules.Academic.Endpoints;
 using Genesis.Api.Modules.Academic.Public;
 using Genesis.Api.Modules.Audit.Public;
+using Genesis.Api.Modules.Availability.Endpoints;
 using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Bookings.Endpoints;
 using Genesis.Api.Modules.Bookings.Public;
@@ -89,6 +90,7 @@ v1.MapIdentityEndpoints();
 v1.MapCalendarEndpoints();
 v1.MapSpacesEndpoints();
 v1.MapAcademicEndpoints();
+v1.MapAvailabilityEndpoints();
 v1.MapBookingsEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems

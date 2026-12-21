@@ -21,7 +21,7 @@ public class NestedUnitOfWorkTests
     {
         // Guards the rule's own premise: it would pass vacuously if it found no implementer.
         var implementers = NestedUnitOfWorkRule.Implementers(Api, "Genesis.Api.Modules", out var ports);
-        implementers.Should().Contain(["AuditWriter", "SemesterCalendar", "SemesterLookup", "TeacherProvisioningParticipant"]);
+        implementers.Should().Contain(["AuditWriter", "SemesterCalendar", "SemesterLookup", "TeacherProvisioningParticipant", "TeacherDirectory"]);
         ports.Should().BeGreaterThanOrEqualTo(2);
     }
 }

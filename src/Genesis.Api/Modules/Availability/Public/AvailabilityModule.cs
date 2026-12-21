@@ -9,10 +9,16 @@ public static class AvailabilityModule
 {
     public const string Name = "Availability";
 
-    /// <summary>Registers the module's part of user provisioning; idempotent.</summary>
+    /// <summary>Registers the Availability services and the module's part of user provisioning; idempotent.</summary>
     public static IServiceCollection AddAvailabilityModule(this IServiceCollection services)
     {
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IUserProvisioningParticipant, TeacherProvisioningParticipant>());
+        services.TryAddScoped<AvailabilityReadScope>();
+        services.TryAddScoped<AvailabilityWriter>();
+        services.TryAddScoped<TeacherAccess>();
+        services.TryAddScoped<TeacherDirectory>();
+        services.TryAddScoped<ITeacherDirectory>(provider => provider.GetRequiredService<TeacherDirectory>());
+        services.TryAddScoped<Teachers>();
         return services;
     }
 }
