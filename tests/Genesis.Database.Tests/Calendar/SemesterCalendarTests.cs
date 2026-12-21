@@ -20,7 +20,7 @@ public sealed class SemesterCalendarTests(PostgresFixture fixture) : IAsyncLifet
         var year = await _harness.Years.CreateAsync(SRS_CAL_02_SemesterCreationTests.Year202627(), Ct);
         year.IsSuccess.Should().BeTrue();
         var semesters = await _harness.Queries.ListAsync(year.Value.Id, null, Ct);
-        _semesterId = semesters.Value[0].Id;
+        _semesterId = semesters.Value.Semesters[0].Id;
     }
 
     public async ValueTask DisposeAsync() => await _harness.DisposeAsync();

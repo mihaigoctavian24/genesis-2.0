@@ -23,7 +23,7 @@ public sealed class D05_CalendarInCallerTransactionTests(PostgresFixture fixture
         _harness = await CalendarServiceHarness.CreateAsync(fixture, nameof(D05_CalendarInCallerTransactionTests));
         var year = await _harness.Years.CreateAsync(SRS_CAL_02_SemesterCreationTests.Year202627(), Ct);
         year.IsSuccess.Should().BeTrue();
-        _semesterId = (await _harness.Queries.ListAsync(year.Value.Id, null, Ct)).Value[0].Id;
+        _semesterId = (await _harness.Queries.ListAsync(year.Value.Id, null, Ct)).Value.Semesters[0].Id;
     }
 
     public async ValueTask DisposeAsync() => await _harness.DisposeAsync();
@@ -33,7 +33,7 @@ public sealed class D05_CalendarInCallerTransactionTests(PostgresFixture fixture
         var caller = new FixedCaller(_harness.Actor, "general_secretariat");
         var readScope = new CalendarReadScope(_harness.UnitOfWork, caller);
         var access = new CalendarAccess(caller);
-        var queries = new SemesterQueries(_harness.UnitOfWork, caller, access);
+        var queries = new SemesterQueries(access, _harness.RowsFor(caller));
         return (caller, new SemesterCalendar(readScope, new SemesterCalendarReader(access)), new SemesterLookup(readScope, queries));
     }
 

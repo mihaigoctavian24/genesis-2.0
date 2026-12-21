@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Contracts.Calendar;
 using Genesis.Database.Tests.Calendar.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
@@ -263,6 +264,9 @@ public sealed class SRS_CAL_10_TimeGridApiTests(PostgresFixture fixture) : IAsyn
 
         await other.CommitAsync();
         using var response = await patch;
+
+        // The other writer is not this API instance, so its commit never reached this instance's cache.
+        await _data.Factory.InvalidateReferenceDataAsync(ReferenceTags.TimeGrids);
 
         await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.PreconditionFailed, "concurrency.precondition_failed", Ct);
         response.Headers.ETag!.Tag.Should().Be(await CalendarApiCalls.TimeGridETagAsync(_data.AsSg(), ReducedAttendance, Ct));

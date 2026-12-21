@@ -1,8 +1,12 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Audit.Application;
 using Genesis.Api.Modules.Calendar.Application;
 using Genesis.Database.Tests.Infrastructure;
+using Microsoft.Extensions.Caching.Hybrid;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace Genesis.Database.Tests.Calendar.Infrastructure;
@@ -33,6 +37,22 @@ internal sealed class FixedCaller(Guid userId, params string[] roles) : ICallerC
     public ValueTask<bool> HasRawRoleAsync(string role, CancellationToken ct) => HasRoleAsync(role, null, ct);
 }
 
+/// <summary>A <see cref="ReferenceDataCache"/> over a hybrid cache that stores nothing in either level.</summary>
+internal static class PassthroughCache
+{
+    public static ReferenceDataCache Create()
+    {
+        var services = new ServiceCollection();
+        services.AddHybridCache(options => options.DefaultEntryOptions = new HybridCacheEntryOptions
+        {
+            Flags = HybridCacheEntryFlags.DisableLocalCache | HybridCacheEntryFlags.DisableDistributedCache,
+        });
+        services.AddLogging();
+        var provider = services.BuildServiceProvider();
+        return new ReferenceDataCache(provider.GetRequiredService<HybridCache>(), NullLogger<ReferenceDataCache>.Instance);
+    }
+}
+
 /// <summary>
 /// The Calendar services on a database clone as <c>genesis_api</c>, with the audit interceptor, for tests that exercise
 /// the application layer without the HTTP host. Dispose per test class.
@@ -50,12 +70,15 @@ internal sealed class CalendarServiceHarness : IAsyncDisposable
         _dataSource = NpgsqlDataSource.Create(database.ConnectionString(DatabaseRoles.Api));
         UnitOfWork = new UnitOfWork(_dataSource, [new AuditInterceptorFactory(Writer)]);
         var caller = new FixedCaller(actor, "general_secretariat");
-        Years = new AcademicYearService(UnitOfWork, caller, new CalendarAccess(caller));
+        Years = new AcademicYearService(UnitOfWork, caller, new CalendarAccess(caller), Cache, RowsFor(caller));
         Queries = ForCaller(actor, "general_secretariat");
-        Semesters = new SemesterService(UnitOfWork, new FixedCaller(actor, "general_secretariat"));
+        Semesters = new SemesterService(UnitOfWork, new FixedCaller(actor, "general_secretariat"), Cache);
     }
 
     public TestDatabase Database { get; }
+
+    /// <summary>A reference cache that keeps nothing, so every read reaches the database.</summary>
+    public ReferenceDataCache Cache { get; } = PassthroughCache.Create();
 
     public Guid Actor { get; }
 
@@ -77,8 +100,11 @@ internal sealed class CalendarServiceHarness : IAsyncDisposable
     public SemesterQueries ForCaller(Guid user, params string[] roles)
     {
         var caller = new FixedCaller(user, roles);
-        return new SemesterQueries(UnitOfWork, caller, new CalendarAccess(caller));
+        return new SemesterQueries(new CalendarAccess(caller), RowsFor(caller));
     }
+
+    /// <summary>The cached reads for a caller, on a cache that keeps nothing so a test that writes with SQL reads its own change.</summary>
+    public CalendarRowsCache RowsFor(ICallerContext caller) => new(Cache, new CalendarReadScope(UnitOfWork, caller));
 
     public async ValueTask DisposeAsync()
     {
