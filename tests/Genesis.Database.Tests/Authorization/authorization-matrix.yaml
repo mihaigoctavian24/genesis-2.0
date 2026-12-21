@@ -420,6 +420,147 @@ endpoints:
     writes: [room_composition, audit_event]
     outcomes: *calendarWrite
 
+  # Academic structure (D-14): everyone signed in reads it; the faculty secretariat writes programs, groups and courses of its own faculty.
+  - id: listFaculties
+    request: { route: "GET /api/v1/faculties" }
+    outcomes: *authenticated
+
+  - id: createFaculty
+    request:
+      route: "POST /api/v1/faculties"
+      body: "{body.faculty}"
+    writes: [faculty, audit_event]
+    success: 201
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: deny
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchFaculty
+    request:
+      route: "PATCH /api/v1/faculties/{faculty}"
+      body: "{body.facultyPatch}"
+      headers: { If-Match: "*" }
+    writes: [faculty, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listDepartments
+    request: { route: "GET /api/v1/departments" }
+    outcomes: *authenticated
+
+  - id: createDepartment
+    request:
+      route: "POST /api/v1/departments"
+      body: "{body.department}"
+    writes: [department, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: patchDepartment
+    request:
+      route: "PATCH /api/v1/departments/{department}"
+      body: "{body.departmentPatch}"
+      headers: { If-Match: "*" }
+    writes: [department, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listPrograms
+    request: { route: "GET /api/v1/programs" }
+    outcomes: *authenticated
+
+  - id: createProgram
+    request:
+      route: "POST /api/v1/programs"
+      body: "{body.program}"
+    writes: [program, audit_event]
+    success: 201
+    outcomes: &facultyOwn
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchProgram
+    request:
+      route: "PATCH /api/v1/programs/{rel.program}"
+      body: "{body.programPatch}"
+      headers: { If-Match: "*" }
+    writes: [program, audit_event]
+    outcomes: *facultyOwn
+
+  - id: listGroups
+    request: { route: "GET /api/v1/groups" }
+    outcomes: *authenticated
+
+  - id: createGroup
+    request:
+      route: "POST /api/v1/groups"
+      body: "{body.group}"
+    writes: [student_group, audit_event]
+    success: 201
+    outcomes: *facultyOwn
+
+  - id: patchGroup
+    request:
+      route: "PATCH /api/v1/groups/{rel.newGroup}"
+      body: "{body.groupPatch}"
+      headers: { If-Match: "*" }
+    writes: [student_group, audit_event]
+    outcomes: *facultyOwn
+
+  - id: deleteGroup
+    request:
+      route: "DELETE /api/v1/groups/{rel.newGroup}"
+      headers: { If-Match: "*" }
+    writes: [student_group, audit_event]
+    success: 204
+    outcomes: *facultyOwn
+
+  - id: listCourses
+    request: { route: "GET /api/v1/courses" }
+    outcomes: &coursesRead
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getCourse
+    request: { route: "GET /api/v1/courses/{rel.course}" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: { own: allow, other_faculty: hidden }
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: createCourse
+    request:
+      route: "POST /api/v1/courses"
+      body: "{body.course}"
+    writes: [course, audit_event]
+    success: 201
+    outcomes: *facultyOwn
+
+  - id: patchCourse
+    request:
+      route: "PATCH /api/v1/courses/{rel.course}"
+      body: "{body.coursePatch}"
+      headers: { If-Match: "*" }
+    writes: [course, audit_event]
+    outcomes: *facultyOwn
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

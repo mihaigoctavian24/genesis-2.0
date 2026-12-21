@@ -530,6 +530,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/faculties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the faculties by short code, inactive ones included; answers 304 to a matching If-None-Match. */
+        get: operations["listFaculties"];
+        put?: never;
+        /** Creates a faculty; a short code already used is 409. */
+        post: operations["createFaculty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/faculties/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the name, colour, main building or active flag of a faculty; needs If-Match. Deactivating is the way to retire a faculty. */
+        patch: operations["patchFaculty"];
+        trace?: never;
+    };
+    "/api/v1/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the departments by code, optionally those of one host faculty or those active or not; answers 304 to a matching If-None-Match. */
+        get: operations["listDepartments"];
+        put?: never;
+        /** Creates a department; a code already used is 409. */
+        post: operations["createDepartment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/departments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the name, host faculty or active flag of a department; needs If-Match. Deactivating is the way to retire a department. */
+        patch: operations["patchDepartment"];
+        trace?: never;
+    };
+    "/api/v1/programs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the programs by faculty and code, optionally those of one faculty, cycle or language; answers 304 to a matching If-None-Match. */
+        get: operations["listPrograms"];
+        put?: never;
+        /** Creates a program with its time grid and calendar mode in a faculty the caller manages; a code already used in the faculty is 409. */
+        post: operations["createProgram"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/programs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes the name, language, study form, calendar mode, time grid, length or active flag of a program of a faculty the caller manages; needs If-Match. */
+        patch: operations["patchProgram"];
+        trace?: never;
+    };
+    "/api/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the groups, optionally of one program and academic year or only the leaves; with tree=true, the tree year, series, group, subgroup with the effective sizes. Answers 304 to a matching If-None-Match. */
+        get: operations["listGroups"];
+        put?: never;
+        /** Adds a node to the group tree of a program the caller manages; a leaf needs a size, a child has the level right below its parent. */
+        post: operations["createGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Deletes a node of a program the caller manages; needs If-Match. A node with children is 409 academic.group.has_children, one that bookings, sections, audiences or students refer to is 409 academic.group.has_commitments. */
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        /** Changes the code, label or size of a node of a program the caller manages; needs If-Match. */
+        patch: operations["patchGroup"];
+        trace?: never;
+    };
+    "/api/v1/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the courses the caller may read by year of study, semester and code, in pages; answers 304 to a matching If-None-Match. */
+        get: operations["listCourses"];
+        put?: never;
+        /** Adds a course to the curriculum of a program the caller manages; a code already used in the program is 409. */
+        post: operations["createCourse"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reads one course with its entity tag; a course the caller may not read is 404. */
+        get: operations["getCourse"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Changes a course of a program the caller manages; needs the course's If-Match tag (from getCourse or the last write). */
+        patch: operations["patchCourse"];
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -671,6 +848,129 @@ export interface components {
             /** @description Free note, or null. */
             note: null | string;
         };
+        /** @description Body of `POST /courses`. */
+        CourseCreate: {
+            /**
+             * Format: uuid
+             * @description The programme whose curriculum holds the course.
+             */
+            ownerProgramId: string;
+            /** @description Code, unique within the programme. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /**
+             * Format: int32
+             * @description Year of study, 1 to 6.
+             */
+            studyYear: number;
+            /**
+             * Format: int32
+             * @description Semester of the year of study: 1 or 2.
+             */
+            semesterNo: number;
+            /**
+             * Format: int32
+             * @description Credits, 0 to 30.
+             */
+            ects: number;
+            /** @description Hours per week by activity type; the keys are `lecture`, `seminar`, `lab` and `project`, the values whole numbers from 0 to 40. */
+            nominalWeeklyHours: {
+                [key: string]: number;
+            };
+            /** @description English name. */
+            nameEn?: null | string;
+            /**
+             * @description True for an optional course.
+             * @default false
+             */
+            isOptional: boolean;
+            /**
+             * Format: uuid
+             * @description The department that teaches the course.
+             */
+            departmentId?: null | string;
+        };
+        /** @description A course of a programme's curriculum. */
+        CourseDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The programme whose curriculum holds the course.
+             */
+            ownerProgramId: string;
+            /** @description Code, unique within the programme. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description English name, when there is one. */
+            nameEn: null | string;
+            /**
+             * Format: int32
+             * @description Year of study, 1 to 6.
+             */
+            studyYear: number;
+            /**
+             * Format: int32
+             * @description Semester of the year of study: 1 or 2.
+             */
+            semesterNo: number;
+            /**
+             * Format: int32
+             * @description Credits, 0 to 30.
+             */
+            ects: number;
+            /** @description Hours per week by activity type (`lecture`, `seminar`, `lab`, `project`), whole numbers. */
+            nominalWeeklyHours: {
+                [key: string]: number;
+            };
+            /** @description True for an optional course. */
+            isOptional: boolean;
+            /**
+             * Format: uuid
+             * @description The department that teaches the course, when known.
+             */
+            departmentId: null | string;
+        };
+        /** @description Body of `PATCH /courses/{id}`; a null member is absent (F-15). The programme and the code never change. */
+        CoursePatch: {
+            /** @description New name, or null. */
+            name?: null | string;
+            /** @description New English name, or null; an empty string clears it. */
+            nameEn?: null | string;
+            /**
+             * Format: int32
+             * @description New year of study, or null.
+             */
+            studyYear?: null | number;
+            /**
+             * Format: int32
+             * @description New semester, or null.
+             */
+            semesterNo?: null | number;
+            /**
+             * Format: int32
+             * @description New credits, or null.
+             */
+            ects?: null | number;
+            /** @description New hours per week, replacing the old ones, or null. */
+            nominalWeeklyHours?: null | {
+                [key: string]: number;
+            };
+            /** @description New optional flag, or null. */
+            isOptional?: null | boolean;
+            /**
+             * Format: uuid
+             * @description New department, or null.
+             */
+            departmentId?: null | string;
+            /** @description True removes the department. */
+            clearDepartment?: null | boolean;
+        };
         /** @description An inclusive range of dates. */
         DateRangeDto: {
             /**
@@ -731,6 +1031,110 @@ export interface components {
             /** @description Weeks of the period. */
             weeks: number[];
         };
+        /** @description Body of `POST /departments`. */
+        DepartmentCreate: {
+            /** @description Unique code: a capital letter, then up to 15 capitals, digits or `_`. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description English name. */
+            nameEn?: null | string;
+            /**
+             * Format: uuid
+             * @description The host faculty.
+             */
+            homeFacultyId?: null | string;
+        };
+        /** @description A department of the university. */
+        DepartmentDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description Unique upper-case code such as `CIEAA`; the natural key of an import. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description English name, when there is one. */
+            nameEn: null | string;
+            /**
+             * Format: uuid
+             * @description The host faculty; null when the department has none.
+             */
+            homeFacultyId: null | string;
+            /** @description False once the department is deactivated. */
+            isActive: boolean;
+        };
+        /** @description Body of `PATCH /departments/{id}`; a null member is absent (F-15). The code never changes. */
+        DepartmentPatch: {
+            /** @description New name, or null. */
+            name?: null | string;
+            /** @description New English name, or null; an empty string clears it. */
+            nameEn?: null | string;
+            /**
+             * Format: uuid
+             * @description New host faculty, or null.
+             */
+            homeFacultyId?: null | string;
+            /** @description False deactivates the department, true reactivates it. */
+            isActive?: null | boolean;
+        };
+        /** @description Body of `POST /faculties`. */
+        FacultyCreate: {
+            /** @description Unique code: a capital letter, then up to 15 capitals, digits or `_`. */
+            shortCode: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Colour as `#RRGGBB`. */
+            color: string;
+            /** @description English name. */
+            nameEn?: null | string;
+            /**
+             * Format: uuid
+             * @description The faculty's main building.
+             */
+            homeBuildingId?: null | string;
+        };
+        /** @description A faculty of the institution. */
+        FacultyDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description Unique upper-case code such as `IM`; it never changes. */
+            shortCode: string;
+            /** @description Display name. */
+            name: string;
+            /** @description English name, when there is one. */
+            nameEn: null | string;
+            /** @description Colour of the faculty in cross-faculty views, `#RRGGBB`. */
+            color: string;
+            /**
+             * Format: uuid
+             * @description The faculty's main building, when it has one.
+             */
+            homeBuildingId: null | string;
+            /** @description False once the faculty is deactivated. */
+            isActive: boolean;
+        };
+        /** @description Body of `PATCH /faculties/{id}`; a null member is absent (F-15). The short code never changes. */
+        FacultyPatch: {
+            /** @description New name, or null. */
+            name?: null | string;
+            /** @description New English name, or null; an empty string clears it. */
+            nameEn?: null | string;
+            /** @description New colour, or null. */
+            color?: null | string;
+            /**
+             * Format: uuid
+             * @description New main building, or null.
+             */
+            homeBuildingId?: null | string;
+            /** @description False deactivates the faculty, true reactivates it. */
+            isActive?: null | boolean;
+        };
         /**
          * @description The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's
          *     domain `code` and the `traceId` that correlates the response with logs and traces.
@@ -751,6 +1155,79 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** @description Body of `POST /groups`. */
+        GroupCreate: {
+            /** @description `year`, `series`, `group` or `subgroup`; a child has the level immediately below its parent. */
+            kind: string;
+            /** @description Code, unique within the programme and academic year. */
+            code: string;
+            /**
+             * Format: uuid
+             * @description The parent node; required except on a `year` node, which has none.
+             */
+            parentId?: null | string;
+            /**
+             * Format: uuid
+             * @description The programme; required on a `year` node, inherited from the parent otherwise.
+             */
+            programId?: null | string;
+            /**
+             * Format: uuid
+             * @description The academic year; required on a `year` node, inherited from the parent otherwise.
+             */
+            academicYearId?: null | string;
+            /**
+             * Format: int32
+             * @description Year of study, 1 to 6; required on a `year` node, inherited from the parent otherwise.
+             */
+            studyYear?: null | number;
+            /** @description Display label; the code when absent. */
+            label?: null | string;
+            /**
+             * Format: int32
+             * @description Number of students; required on a leaf, an optional override on an inner node.
+             */
+            size?: null | number;
+        };
+        /** @description A node of the student-group tree of a programme in an academic year. */
+        GroupDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The programme the tree belongs to.
+             */
+            programId: string;
+            /**
+             * Format: uuid
+             * @description The academic year the structure is valid in.
+             */
+            academicYearId: string;
+            /**
+             * Format: uuid
+             * @description The parent node; null on a `year` node.
+             */
+            parentId: null | string;
+            /** @description `year`, `series`, `group` or `subgroup`. */
+            kind: string;
+            /**
+             * Format: int32
+             * @description Year of study, 1 to 6.
+             */
+            studyYear: number;
+            /** @description Code, unique within the programme and academic year. */
+            code: string;
+            /** @description Display label. */
+            label: string;
+            /**
+             * Format: int32
+             * @description The stored size: entered on a leaf, an optional override on an inner node.
+             */
+            size: null | number;
+        };
         /** @description A student account that belongs to a group; only what the secretariat needs to recognise the person. */
         GroupMemberDto: {
             /**
@@ -762,6 +1239,20 @@ export interface components {
             email: string;
             /** @description The name shown in the interface. */
             displayName: string;
+        };
+        /** @description Body of `PATCH /groups/{id}`; a null member is absent (F-15). The place of a node in the tree never changes. */
+        GroupPatch: {
+            /** @description New code, or null. */
+            code?: null | string;
+            /** @description New label, or null. */
+            label?: null | string;
+            /**
+             * Format: int32
+             * @description New size, or null.
+             */
+            size?: null | number;
+            /** @description True removes the stored size of an inner node, so its size is the sum of its leaves again. */
+            clearSize?: null | boolean;
         };
         /** @description Body of `POST /groups/{groupId}/students`. */
         GroupStudentAdd: {
@@ -784,6 +1275,52 @@ export interface components {
             members: components["schemas"]["GroupMemberDto"][];
             /** @description Student e-mail addresses that become members at their first sign-in, in alphabetical order. */
             pending: string[];
+        };
+        /** @description The group tree of a programme in an academic year (`GET /groups?tree=true`). */
+        GroupTreeDto: {
+            /**
+             * Format: uuid
+             * @description The programme.
+             */
+            programId: string;
+            /**
+             * Format: uuid
+             * @description The academic year.
+             */
+            academicYearId: string;
+            /** @description The `year` nodes, by study year then code. */
+            roots: components["schemas"]["GroupTreeNodeDto"][];
+        };
+        /** @description A node of GroupTreeDto with its children. */
+        GroupTreeNodeDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /** @description `year`, `series`, `group` or `subgroup`. */
+            kind: string;
+            /**
+             * Format: int32
+             * @description Year of study.
+             */
+            studyYear: number;
+            /** @description Code. */
+            code: string;
+            /** @description Display label. */
+            label: string;
+            /**
+             * Format: int32
+             * @description The stored size: entered on a leaf, an override on an inner node, otherwise null.
+             */
+            size: null | number;
+            /**
+             * Format: int32
+             * @description The size that counts: the leaf's size, an inner node's override or else the sum of its leaves.
+             */
+            effectiveSize: number;
+            /** @description The nodes one level down, by code. */
+            children: components["schemas"]["GroupTreeNodeDto"][];
         };
         /**
          * @description The public face of the institution (`GET /institution`, readable without signing in). Every field is public by
@@ -944,6 +1481,15 @@ export interface components {
             aal: string;
         };
         /** @description A page of a cursor-paginated list (P09 §1). */
+        PageOfCourseDto: {
+            /** @description The items of this page, in the order of the list. */
+            items: components["schemas"]["CourseDto"][];
+            /** @description The opaque cursor of the next page, or null on the last page. */
+            nextCursor: null | string;
+            /** @description True when another page follows. */
+            hasMore: boolean;
+        };
+        /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfInvitationDto: {
             /** @description The items of this page, in the order of the list. */
             items: components["schemas"]["InvitationDto"][];
@@ -1007,6 +1553,96 @@ export interface components {
              * @description Last day of the phase.
              */
             endsOn: string;
+        };
+        /** @description Body of `POST /programs`. */
+        ProgramCreate: {
+            /**
+             * Format: uuid
+             * @description The faculty that runs the programme.
+             */
+            facultyId: string;
+            /** @description Code, unique within the faculty. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description `bachelor`, `master` or `doctorate`. */
+            cycle: string;
+            /** @description Language of instruction: `ro`, `en`, `fr` or `de`. */
+            language: string;
+            /** @description `full_time`, `part_time` or `distance`. */
+            studyForm: string;
+            /** @description `standard` or `modular`. */
+            calendarMode: string;
+            /**
+             * Format: uuid
+             * @description The time grid; it must exist.
+             */
+            timeGridId: string;
+            /**
+             * Format: int32
+             * @description Length of the programme, 1 to 6 years.
+             */
+            durationYears: number;
+        };
+        /** @description A study programme of a faculty. */
+        ProgramDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The faculty that runs the programme.
+             */
+            facultyId: string;
+            /** @description Code, unique within the faculty. */
+            code: string;
+            /** @description Display name. */
+            name: string;
+            /** @description `bachelor`, `master` or `doctorate`. */
+            cycle: string;
+            /** @description Language of instruction: `ro`, `en`, `fr` or `de`. */
+            language: string;
+            /** @description `full_time`, `part_time` or `distance`. */
+            studyForm: string;
+            /** @description `standard` or `modular`. */
+            calendarMode: string;
+            /**
+             * Format: uuid
+             * @description The time grid the programme's timetable uses.
+             */
+            timeGridId: string;
+            /**
+             * Format: int32
+             * @description Length of the programme, 1 to 6 years.
+             */
+            durationYears: number;
+            /** @description False once the programme is deactivated. */
+            isActive: boolean;
+        };
+        /** @description Body of `PATCH /programs/{id}`; a null member is absent (F-15). The faculty, the code and the cycle never change. */
+        ProgramPatch: {
+            /** @description New name, or null. */
+            name?: null | string;
+            /** @description New language, or null. */
+            language?: null | string;
+            /** @description New study form, or null. */
+            studyForm?: null | string;
+            /** @description New calendar mode, or null. */
+            calendarMode?: null | string;
+            /**
+             * Format: uuid
+             * @description New time grid, or null.
+             */
+            timeGridId?: null | string;
+            /**
+             * Format: int32
+             * @description New length, or null.
+             */
+            durationYears?: null | number;
+            /** @description False deactivates the programme, true reactivates it. */
+            isActive?: null | boolean;
         };
         /** @description A role granted to an account. */
         RoleGrantDto: {
@@ -4466,6 +5102,1188 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listFaculties: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacultyDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createFaculty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacultyCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacultyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchFaculty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacultyPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacultyDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listDepartments: {
+        parameters: {
+            query?: {
+                faculty?: string;
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchDepartment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DepartmentPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DepartmentDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listPrograms: {
+        parameters: {
+            query?: {
+                faculty?: string;
+                cycle?: string;
+                language?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchProgram: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProgramPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgramDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listGroups: {
+        parameters: {
+            query?: {
+                program?: string;
+                academicYear?: string;
+                tree?: boolean;
+                leavesOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDto"][] | components["schemas"]["GroupTreeDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupPatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listCourses: {
+        parameters: {
+            query?: {
+                program?: string;
+                studyYear?: number;
+                semesterNo?: number;
+                q?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfCourseDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourseCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchCourse: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoursePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -8,6 +8,8 @@ using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Infrastructure.Realtime;
 using Genesis.Api.Infrastructure.Redis;
+using Genesis.Api.Modules.Academic.Endpoints;
+using Genesis.Api.Modules.Academic.Public;
 using Genesis.Api.Modules.Audit.Public;
 using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Bookings.Endpoints;
@@ -49,6 +51,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(Persist
     builder.Services.AddCalendarModule();
     builder.Services.AddIdentityModule();
     builder.Services.AddSpacesModule();
+    builder.Services.AddAcademicModule();
 }
 
 builder.Services.AddGenesisOpenApi();
@@ -85,6 +88,7 @@ v1.RequireRateLimiting(RateLimitSetup.Default);
 v1.MapIdentityEndpoints();
 v1.MapCalendarEndpoints();
 v1.MapSpacesEndpoints();
+v1.MapAcademicEndpoints();
 v1.MapBookingsEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems

@@ -25,6 +25,12 @@ public static class AuthorizationSetup
                 Policies.RoomsRead,
                 RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice, AppRoles.Teacher))
             .AddPolicy(Policies.RoomAvailabilityRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.AcademicAdmin, RolePolicy(AppRoles.Admin))
+            .AddPolicy(Policies.AcademicReference, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
+            .AddPolicy(Policies.AcademicStructureWrite, RolePolicy(AppRoles.FacultySecretariat))
+            .AddPolicy(
+                Policies.CoursesRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
             .AddPolicy(Policies.IdentityAdmin, RolePolicy(AppRoles.Admin))
             .AddPolicy(Policies.UsersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
             .AddPolicy(Policies.UsersInvite, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))

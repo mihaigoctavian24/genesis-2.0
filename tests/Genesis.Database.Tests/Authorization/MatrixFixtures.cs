@@ -195,6 +195,21 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "building" => await NewBuildingAsync(),
             "room" => await NewRoomAsync(),
             "roomFeature" => "m" + Guid.CreateVersion7().ToString("N"),
+            "faculty" => await NewFacultyAsync(),
+            "department" => await NewDepartmentAsync(),
+            "rel.program" => await NewProgramAsync(RelatedFaculty(context)),
+            "rel.newGroup" => await NewGroupAsync(Guid.Parse(await ValueAsync("rel.program", context))),
+            "rel.course" => await NewCourseAsync(Guid.Parse(await ValueAsync("rel.program", context))),
+            "body.faculty" => $$"""{"shortCode":"M{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","name":"Matrix faculty","color":"#336699"}""",
+            "body.facultyPatch" => """{"name":"Matrix faculty renamed"}""",
+            "body.department" => $$"""{"code":"M{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","name":"Matrix department"}""",
+            "body.departmentPatch" => """{"name":"Matrix department renamed"}""",
+            "body.program" => await ProgramBodyAsync(RelatedFaculty(context)),
+            "body.programPatch" => """{"name":"Matrix program renamed"}""",
+            "body.group" => await GroupBodyAsync(Guid.Parse(await ValueAsync("rel.program", context))),
+            "body.groupPatch" => """{"label":"Matrix group renamed"}""",
+            "body.course" => CourseBody(await ValueAsync("rel.program", context)),
+            "body.coursePatch" => """{"ects":6}""",
             "body.academicYear" => AcademicYearBody(),
             "body.semester" => await SemesterBodyAsync(),
             "body.semesterPatch" => SemesterPatchBody(await SemesterOfAsync(context)),
@@ -219,6 +234,86 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         };
         context.Values[token] = value;
         return value;
+    }
+
+    private Guid RelatedFaculty(CaseContext context) => context.Case.Relation == "other_faculty" ? Scenario.F2 : Scenario.F1;
+
+    private async Task<string> NewFacultyAsync()
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.faculty (id, short_code, name, color) VALUES ($1, $2, 'Matrix faculty', '#336699')",
+            id,
+            "M" + id.ToString("N")[^10..].ToUpperInvariant());
+        return id.ToString();
+    }
+
+    private async Task<string> NewDepartmentAsync()
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.department (id, code, name) VALUES ($1, $2, 'Matrix department')",
+            id,
+            "M" + id.ToString("N")[^10..].ToUpperInvariant());
+        return id.ToString();
+    }
+
+    private async Task<string> NewProgramAsync(Guid faculty)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.program (id, faculty_id, code, name, cycle, language, study_form, calendar_mode, time_grid_id, duration_years) " +
+            "SELECT $1, $2, $3, 'Matrix program', 'bachelor', 'ro', 'full_time', 'standard', (SELECT id FROM genesis.time_grid ORDER BY name LIMIT 1), 3",
+            id,
+            faculty,
+            "P" + id.ToString("N")[^10..].ToUpperInvariant());
+        return id.ToString();
+    }
+
+    private async Task<string> NewGroupAsync(Guid program)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.student_group (id, program_id, academic_year_id, parent_id, kind, study_year, code, label, size) " +
+            "SELECT $1, $2, academic_year_id, NULL, 'year', 1, $4, 'Matrix group', 10 FROM genesis.student_group WHERE id = $3",
+            id,
+            program,
+            Scenario.YearGroup,
+            "G" + id.ToString("N")[^10..].ToUpperInvariant());
+        return id.ToString();
+    }
+
+    private async Task<string> NewCourseAsync(Guid program)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.course (id, owner_program_id, code, name, study_year, semester_no, ects, nominal_weekly_hours) " +
+            "VALUES ($1, $2, $3, 'Matrix course', 1, 1, 5, '{\"lecture\":2}')",
+            id,
+            program,
+            "C" + id.ToString("N")[^10..].ToUpperInvariant());
+        return id.ToString();
+    }
+
+    private static string CourseBody(string program) =>
+        $$"""{"ownerProgramId":"{{program}}","code":"C{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","name":"Matrix course","studyYear":1,"semesterNo":1,"ects":5,"nominalWeeklyHours":{"lecture":2,"seminar":1}"""
+        + "}";
+
+    private async Task<string> ProgramBodyAsync(Guid faculty)
+    {
+        var timeGrid = await ProvisioningSeed.ScalarAsync<Guid>(_database, "SELECT id FROM genesis.time_grid ORDER BY name LIMIT 1");
+        return $$"""{"facultyId":"{{faculty}}","code":"P{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","name":"Matrix program","cycle":"bachelor","language":"ro","studyForm":"full_time","calendarMode":"standard","timeGridId":"{{timeGrid}}","durationYears":3}""";
+    }
+
+    private async Task<string> GroupBodyAsync(Guid program)
+    {
+        var year = await ProvisioningSeed.ScalarAsync<Guid>(_database, "SELECT academic_year_id FROM genesis.student_group WHERE id = $1", Scenario.YearGroup);
+        return $$"""{"kind":"year","code":"G{{Guid.CreateVersion7().ToString("N")[^10..].ToUpperInvariant()}}","programId":"{{program}}","academicYearId":"{{year}}","studyYear":1,"size":20}""";
     }
 
     private async Task<string> RelatedUserAsync(CaseContext context) => context.Case.Relation switch

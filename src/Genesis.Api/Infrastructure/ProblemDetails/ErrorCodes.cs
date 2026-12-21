@@ -127,6 +127,36 @@ public static class ErrorCodes
     /// <summary>A building with this code already exists; used with 409.</summary>
     public const string SpacesBuildingDuplicate = "spaces.building.duplicate";
 
+    /// <summary>A faculty with this short code already exists; used with 409.</summary>
+    public const string AcademicFacultyDuplicate = "academic.faculty.duplicate";
+
+    /// <summary>A department with this code already exists; used with 409.</summary>
+    public const string AcademicDepartmentDuplicate = "academic.department.duplicate";
+
+    /// <summary>The faculty already has a program with this code; used with 409.</summary>
+    public const string AcademicProgramDuplicate = "academic.program.duplicate";
+
+    /// <summary>The program and academic year already have a group with this code; used with 409.</summary>
+    public const string AcademicGroupDuplicate = "academic.group.duplicate";
+
+    /// <summary>The program already has a course with this code; used with 409.</summary>
+    public const string AcademicCourseDuplicate = "academic.course.duplicate";
+
+    /// <summary>A group is placed under a parent that is not exactly one level above it, or a year node has a parent; used with 422.</summary>
+    public const string AcademicGroupInvalidLevel = "academic.group.invalid_level";
+
+    /// <summary>A group with no children has no size; used with 422.</summary>
+    public const string AcademicGroupSizeRequired = "academic.group.size_required";
+
+    /// <summary>
+    /// The group cannot be deleted, or cannot get children, because bookings, sections, offering audiences or students refer to it;
+    /// used with 409.
+    /// </summary>
+    public const string AcademicGroupHasCommitments = "academic.group.has_commitments";
+
+    /// <summary>The group has children and cannot be deleted; used with 409.</summary>
+    public const string AcademicGroupHasChildren = "academic.group.has_children";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

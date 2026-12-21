@@ -4061,6 +4061,1572 @@
         ]
       }
     },
+    "/api/v1/faculties": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the faculties by short code, inactive ones included; answers 304 to a matching If-None-Match.",
+        "operationId": "listFaculties",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FacultyDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Creates a faculty; a short code already used is 409.",
+        "operationId": "createFaculty",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacultyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacultyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/faculties/{id}": {
+      "patch": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes the name, colour, main building or active flag of a faculty; needs If-Match. Deactivating is the way to retire a faculty.",
+        "operationId": "patchFaculty",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FacultyPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacultyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/departments": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the departments by code, optionally those of one host faculty or those active or not; answers 304 to a matching If-None-Match.",
+        "operationId": "listDepartments",
+        "parameters": [
+          {
+            "name": "faculty",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DepartmentDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Creates a department; a code already used is 409.",
+        "operationId": "createDepartment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/departments/{id}": {
+      "patch": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes the name, host faculty or active flag of a department; needs If-Match. Deactivating is the way to retire a department.",
+        "operationId": "patchDepartment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepartmentPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DepartmentDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/programs": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the programs by faculty and code, optionally those of one faculty, cycle or language; answers 304 to a matching If-None-Match.",
+        "operationId": "listPrograms",
+        "parameters": [
+          {
+            "name": "faculty",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cycle",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProgramDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Creates a program with its time grid and calendar mode in a faculty the caller manages; a code already used in the faculty is 409.",
+        "operationId": "createProgram",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/programs/{id}": {
+      "patch": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes the name, language, study form, calendar mode, time grid, length or active flag of a program of a faculty the caller manages; needs If-Match.",
+        "operationId": "patchProgram",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProgramPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/groups": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the groups, optionally of one program and academic year or only the leaves; with tree=true, the tree year, series, group, subgroup with the effective sizes. Answers 304 to a matching If-None-Match.",
+        "operationId": "listGroups",
+        "parameters": [
+          {
+            "name": "program",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "academicYear",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tree",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "leavesOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GroupDto"
+                      }
+                    },
+                    {
+                      "$ref": "#/components/schemas/GroupTreeDto"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Adds a node to the group tree of a program the caller manages; a leaf needs a size, a child has the level right below its parent.",
+        "operationId": "createGroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/groups/{id}": {
+      "patch": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes the code, label or size of a node of a program the caller manages; needs If-Match.",
+        "operationId": "patchGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Deletes a node of a program the caller manages; needs If-Match. A node with children is 409 academic.group.has_children, one that bookings, sections, audiences or students refer to is 409 academic.group.has_commitments.",
+        "operationId": "deleteGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/courses": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Lists the courses the caller may read by year of study, semester and code, in pages; answers 304 to a matching If-None-Match.",
+        "operationId": "listCourses",
+        "parameters": [
+          {
+            "name": "program",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "studyYear",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "semesterNo",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfCourseDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Adds a course to the curriculum of a program the caller manages; a code already used in the program is 409.",
+        "operationId": "createCourse",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/courses/{id}": {
+      "get": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Reads one course with its entity tag; a course the caller may not read is 404.",
+        "operationId": "getCourse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Academic"
+        ],
+        "summary": "Changes a course of a program the caller manages; needs the course's If-Match tag (from getCourse or the last write).",
+        "operationId": "patchCourse",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CoursePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -4522,6 +6088,235 @@
         },
         "description": "A calendar exception: a holiday, a no-teaching day or a makeup day."
       },
+      "CourseCreate": {
+        "required": [
+          "ownerProgramId",
+          "code",
+          "name",
+          "studyYear",
+          "semesterNo",
+          "ects",
+          "nominalWeeklyHours"
+        ],
+        "type": "object",
+        "properties": {
+          "ownerProgramId": {
+            "type": "string",
+            "description": "The programme whose curriculum holds the course.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code, unique within the programme."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "studyYear": {
+            "type": "integer",
+            "description": "Year of study, 1 to 6.",
+            "format": "int32"
+          },
+          "semesterNo": {
+            "type": "integer",
+            "description": "Semester of the year of study: 1 or 2.",
+            "format": "int32"
+          },
+          "ects": {
+            "type": "integer",
+            "description": "Credits, 0 to 30.",
+            "format": "int32"
+          },
+          "nominalWeeklyHours": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "Hours per week by activity type; the keys are `lecture`, `seminar`, `lab` and `project`, the values whole numbers from 0 to 40."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English name."
+          },
+          "isOptional": {
+            "type": "boolean",
+            "description": "True for an optional course.",
+            "default": false
+          },
+          "departmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The department that teaches the course.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /courses`."
+      },
+      "CourseDto": {
+        "required": [
+          "id",
+          "ownerProgramId",
+          "code",
+          "name",
+          "nameEn",
+          "studyYear",
+          "semesterNo",
+          "ects",
+          "nominalWeeklyHours",
+          "isOptional",
+          "departmentId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "ownerProgramId": {
+            "type": "string",
+            "description": "The programme whose curriculum holds the course.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code, unique within the programme."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English name, when there is one."
+          },
+          "studyYear": {
+            "type": "integer",
+            "description": "Year of study, 1 to 6.",
+            "format": "int32"
+          },
+          "semesterNo": {
+            "type": "integer",
+            "description": "Semester of the year of study: 1 or 2.",
+            "format": "int32"
+          },
+          "ects": {
+            "type": "integer",
+            "description": "Credits, 0 to 30.",
+            "format": "int32"
+          },
+          "nominalWeeklyHours": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Hours per week by activity type (`lecture`, `seminar`, `lab`, `project`), whole numbers."
+          },
+          "isOptional": {
+            "type": "boolean",
+            "description": "True for an optional course."
+          },
+          "departmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The department that teaches the course, when known.",
+            "format": "uuid"
+          }
+        },
+        "description": "A course of a programme's curriculum."
+      },
+      "CoursePatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name, or null."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New English name, or null; an empty string clears it."
+          },
+          "studyYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New year of study, or null.",
+            "format": "int32"
+          },
+          "semesterNo": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New semester, or null.",
+            "format": "int32"
+          },
+          "ects": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New credits, or null.",
+            "format": "int32"
+          },
+          "nominalWeeklyHours": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "number",
+              "format": "double"
+            },
+            "description": "New hours per week, replacing the old ones, or null."
+          },
+          "isOptional": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "New optional flag, or null."
+          },
+          "departmentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New department, or null.",
+            "format": "uuid"
+          },
+          "clearDepartment": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the department."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /courses/{id}`; a null member is absent (F-15). The programme and the code never change."
+      },
       "DateRangeDto": {
         "required": [
           "first",
@@ -4646,6 +6441,255 @@
         "additionalProperties": false,
         "description": "Body to create or replace a delivery period. Only the week list is accepted, never a mask (D-13)."
       },
+      "DepartmentCreate": {
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code: a capital letter, then up to 15 capitals, digits or `_`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English name."
+          },
+          "homeFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The host faculty.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /departments`."
+      },
+      "DepartmentDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "nameEn",
+          "homeFacultyId",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Unique upper-case code such as `CIEAA`; the natural key of an import."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English name, when there is one."
+          },
+          "homeFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The host faculty; null when the department has none.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the department is deactivated."
+          }
+        },
+        "description": "A department of the university."
+      },
+      "DepartmentPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name, or null."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New English name, or null; an empty string clears it."
+          },
+          "homeFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New host faculty, or null.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "False deactivates the department, true reactivates it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /departments/{id}`; a null member is absent (F-15). The code never changes."
+      },
+      "FacultyCreate": {
+        "required": [
+          "shortCode",
+          "name",
+          "color"
+        ],
+        "type": "object",
+        "properties": {
+          "shortCode": {
+            "type": "string",
+            "description": "Unique code: a capital letter, then up to 15 capitals, digits or `_`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "color": {
+            "type": "string",
+            "description": "Colour as `#RRGGBB`."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English name."
+          },
+          "homeBuildingId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty's main building.",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /faculties`."
+      },
+      "FacultyDto": {
+        "required": [
+          "id",
+          "shortCode",
+          "name",
+          "nameEn",
+          "color",
+          "homeBuildingId",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "shortCode": {
+            "type": "string",
+            "description": "Unique upper-case code such as `IM`; it never changes."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English name, when there is one."
+          },
+          "color": {
+            "type": "string",
+            "description": "Colour of the faculty in cross-faculty views, `#RRGGBB`."
+          },
+          "homeBuildingId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty's main building, when it has one.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the faculty is deactivated."
+          }
+        },
+        "description": "A faculty of the institution."
+      },
+      "FacultyPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name, or null."
+          },
+          "nameEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New English name, or null; an empty string clears it."
+          },
+          "color": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New colour, or null."
+          },
+          "homeBuildingId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New main building, or null.",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "False deactivates the faculty, true reactivates it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /faculties/{id}`; a null member is absent (F-15). The short code never changes."
+      },
       "GenesisProblem": {
         "required": [
           "code",
@@ -4708,6 +6752,137 @@
         },
         "description": "The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's\ndomain `code` and the `traceId` that correlates the response with logs and traces."
       },
+      "GroupCreate": {
+        "required": [
+          "kind",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`year`, `series`, `group` or `subgroup`; a child has the level immediately below its parent."
+          },
+          "code": {
+            "type": "string",
+            "description": "Code, unique within the programme and academic year."
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The parent node; required except on a `year` node, which has none.",
+            "format": "uuid"
+          },
+          "programId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The programme; required on a `year` node, inherited from the parent otherwise.",
+            "format": "uuid"
+          },
+          "academicYearId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The academic year; required on a `year` node, inherited from the parent otherwise.",
+            "format": "uuid"
+          },
+          "studyYear": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Year of study, 1 to 6; required on a `year` node, inherited from the parent otherwise.",
+            "format": "int32"
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Display label; the code when absent."
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Number of students; required on a leaf, an optional override on an inner node.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /groups`."
+      },
+      "GroupDto": {
+        "required": [
+          "id",
+          "programId",
+          "academicYearId",
+          "parentId",
+          "kind",
+          "studyYear",
+          "code",
+          "label",
+          "size"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "programId": {
+            "type": "string",
+            "description": "The programme the tree belongs to.",
+            "format": "uuid"
+          },
+          "academicYearId": {
+            "type": "string",
+            "description": "The academic year the structure is valid in.",
+            "format": "uuid"
+          },
+          "parentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The parent node; null on a `year` node.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`year`, `series`, `group` or `subgroup`."
+          },
+          "studyYear": {
+            "type": "integer",
+            "description": "Year of study, 1 to 6.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code, unique within the programme and academic year."
+          },
+          "label": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The stored size: entered on a leaf, an optional override on an inner node.",
+            "format": "int32"
+          }
+        },
+        "description": "A node of the student-group tree of a programme in an academic year."
+      },
       "GroupMemberDto": {
         "required": [
           "userId",
@@ -4731,6 +6906,42 @@
           }
         },
         "description": "A student account that belongs to a group; only what the secretariat needs to recognise the person."
+      },
+      "GroupPatch": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New code, or null."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New label, or null."
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New size, or null.",
+            "format": "int32"
+          },
+          "clearSize": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the stored size of an inner node, so its size is the sum of its leaves again."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /groups/{id}`; a null member is absent (F-15). The place of a node in the tree never changes."
       },
       "GroupStudentAdd": {
         "required": [
@@ -4796,6 +7007,92 @@
           }
         },
         "description": "The students of one group: the accounts that belong to it and the addresses waiting for a first sign-in."
+      },
+      "GroupTreeDto": {
+        "required": [
+          "programId",
+          "academicYearId",
+          "roots"
+        ],
+        "type": "object",
+        "properties": {
+          "programId": {
+            "type": "string",
+            "description": "The programme.",
+            "format": "uuid"
+          },
+          "academicYearId": {
+            "type": "string",
+            "description": "The academic year.",
+            "format": "uuid"
+          },
+          "roots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupTreeNodeDto"
+            },
+            "description": "The `year` nodes, by study year then code."
+          }
+        },
+        "description": "The group tree of a programme in an academic year (`GET /groups?tree=true`)."
+      },
+      "GroupTreeNodeDto": {
+        "required": [
+          "id",
+          "kind",
+          "studyYear",
+          "code",
+          "label",
+          "size",
+          "effectiveSize",
+          "children"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`year`, `series`, `group` or `subgroup`."
+          },
+          "studyYear": {
+            "type": "integer",
+            "description": "Year of study.",
+            "format": "int32"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code."
+          },
+          "label": {
+            "type": "string",
+            "description": "Display label."
+          },
+          "size": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The stored size: entered on a leaf, an override on an inner node, otherwise null.",
+            "format": "int32"
+          },
+          "effectiveSize": {
+            "type": "integer",
+            "description": "The size that counts: the leaf's size, an inner node's override or else the sum of its leaves.",
+            "format": "int32"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupTreeNodeDto"
+            },
+            "description": "The nodes one level down, by code."
+          }
+        },
+        "description": "A node of GroupTreeDto with its children."
       },
       "InstitutionDto": {
         "required": [
@@ -5159,6 +7456,35 @@
         },
         "description": "Second-factor state of the caller."
       },
+      "PageOfCourseDto": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseDto"
+            },
+            "description": "The items of this page, in the order of the list."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The opaque cursor of the next page, or null on the last page."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          }
+        },
+        "description": "A page of a cursor-paginated list (P09 §1)."
+      },
       "PageOfInvitationDto": {
         "required": [
           "items",
@@ -5303,6 +7629,188 @@
         },
         "additionalProperties": false,
         "description": "One phase window in a request to set the phases of a semester."
+      },
+      "ProgramCreate": {
+        "required": [
+          "facultyId",
+          "code",
+          "name",
+          "cycle",
+          "language",
+          "studyForm",
+          "calendarMode",
+          "timeGridId",
+          "durationYears"
+        ],
+        "type": "object",
+        "properties": {
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty that runs the programme.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code, unique within the faculty."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "cycle": {
+            "type": "string",
+            "description": "`bachelor`, `master` or `doctorate`."
+          },
+          "language": {
+            "type": "string",
+            "description": "Language of instruction: `ro`, `en`, `fr` or `de`."
+          },
+          "studyForm": {
+            "type": "string",
+            "description": "`full_time`, `part_time` or `distance`."
+          },
+          "calendarMode": {
+            "type": "string",
+            "description": "`standard` or `modular`."
+          },
+          "timeGridId": {
+            "type": "string",
+            "description": "The time grid; it must exist.",
+            "format": "uuid"
+          },
+          "durationYears": {
+            "type": "integer",
+            "description": "Length of the programme, 1 to 6 years.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /programs`."
+      },
+      "ProgramDto": {
+        "required": [
+          "id",
+          "facultyId",
+          "code",
+          "name",
+          "cycle",
+          "language",
+          "studyForm",
+          "calendarMode",
+          "timeGridId",
+          "durationYears",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty that runs the programme.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code, unique within the faculty."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "cycle": {
+            "type": "string",
+            "description": "`bachelor`, `master` or `doctorate`."
+          },
+          "language": {
+            "type": "string",
+            "description": "Language of instruction: `ro`, `en`, `fr` or `de`."
+          },
+          "studyForm": {
+            "type": "string",
+            "description": "`full_time`, `part_time` or `distance`."
+          },
+          "calendarMode": {
+            "type": "string",
+            "description": "`standard` or `modular`."
+          },
+          "timeGridId": {
+            "type": "string",
+            "description": "The time grid the programme's timetable uses.",
+            "format": "uuid"
+          },
+          "durationYears": {
+            "type": "integer",
+            "description": "Length of the programme, 1 to 6 years.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False once the programme is deactivated."
+          }
+        },
+        "description": "A study programme of a faculty."
+      },
+      "ProgramPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New name, or null."
+          },
+          "language": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New language, or null."
+          },
+          "studyForm": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New study form, or null."
+          },
+          "calendarMode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New calendar mode, or null."
+          },
+          "timeGridId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "New time grid, or null.",
+            "format": "uuid"
+          },
+          "durationYears": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New length, or null.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "False deactivates the programme, true reactivates it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /programs/{id}`; a null member is absent (F-15). The faculty, the code and the cycle never change."
       },
       "RoleGrantDto": {
         "required": [
@@ -6168,6 +8676,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Academic"
+    },
     {
       "name": "Bookings"
     },

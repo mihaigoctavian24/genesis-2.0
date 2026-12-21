@@ -32,4 +32,16 @@ public static class Policies
 
     /// <summary>Changing the students of a group: administrator or faculty secretariat (scope checked in the service); the general secretariat and the dean office only read (D-12).</summary>
     public const string GroupStudentsWrite = "group-students.write";
+
+    /// <summary>Creating faculties: administrator.</summary>
+    public const string AcademicAdmin = "academic.admin";
+
+    /// <summary>Changing faculties and managing departments: administrator or general secretariat.</summary>
+    public const string AcademicReference = "academic.reference";
+
+    /// <summary>Writing programs, groups and courses: faculty secretariat (the faculty is checked against the program's faculty in the service).</summary>
+    public const string AcademicStructureWrite = "academic.structure.write";
+
+    /// <summary>Reading courses: administrator, general secretariat, faculty secretariat or dean office (faculty scope applied in the service).</summary>
+    public const string CoursesRead = "courses.read";
 }
