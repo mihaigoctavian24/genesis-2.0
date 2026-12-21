@@ -28,6 +28,7 @@ internal sealed record TimeGridView(TimeGridDto Grid, string ETag);
 internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, ReferenceDataCache cache, CalendarRowsCache rows)
 {
     private const int MaxNameLength = 100;
+    private const int MaxSessionMinutes = 720;
 
     /// <summary>Every grid, by name.</summary>
     public async Task<CalendarResult<TimeGridsView>> ListAsync(CancellationToken ct)
@@ -55,6 +56,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
         var valid = body is null
             ? null
             : Check(body.TickMinutes, body.DayWindow, body.StartTimes, errors);
+        var sessionMinutes = body is null ? Domain.TimeGrid.DefaultSessionMinutes : CheckSessionMinutes(body.SessionMinutes ?? Domain.TimeGrid.DefaultSessionMinutes, body.DayWindow, errors);
         if (body is null || valid is null || errors.Count > 0)
         {
             return Invalid<TimeGridView>(errors, body is null);
@@ -64,7 +66,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
         await using var db = scope.CreateDbContext<CalendarDbContext>();
         try
         {
-            var grid = new Domain.TimeGrid(name!, (short)valid.TickMinutes, valid.DayWindowJson, valid.StartTimesJson) { CreatedBy = context.UserId };
+            var grid = new Domain.TimeGrid(name!, (short)valid.TickMinutes, valid.DayWindowJson, valid.StartTimesJson, sessionMinutes) { CreatedBy = context.UserId };
             db.TimeGrids.Add(grid);
             await db.SaveChangesAsync(ct);
             cache.InvalidateAfterCommit(scope, ReferenceTags.TimeGrids);
@@ -114,6 +116,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
                 patch.DayWindow ?? currentWindow,
                 patch.StartTimes ?? currentStarts,
                 errors);
+            var sessionMinutes = CheckSessionMinutes(patch.SessionMinutes ?? grid.SessionMinutes, patch.DayWindow ?? currentWindow, errors);
             if (valid is null || errors.Count > 0)
             {
                 return Invalid<TimeGridView>(errors, missingBody: false);
@@ -123,6 +126,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
             var (newWindow, newStarts) = TimeGridJson.ToApi(valid.DayWindowJson, valid.StartTimesJson);
             grid.Name = name!;
             grid.TickMinutes = (short)valid.TickMinutes;
+            grid.SessionMinutes = sessionMinutes;
             if (!SameWindows(currentWindow, newWindow))
             {
                 grid.DayWindowJson = valid.DayWindowJson;
@@ -162,7 +166,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
     public static TimeGridDto ToDto(Domain.TimeGrid grid)
     {
         var (window, starts) = TimeGridJson.ToApi(grid.DayWindowJson, grid.StartTimesJson);
-        return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts);
+        return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts, grid.SessionMinutes);
     }
 
     internal static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Id, grid.Version));
@@ -191,6 +195,32 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, R
         }
 
         return grid;
+    }
+
+    // A session is a positive multiple of 5 minutes, at most 720, and fits in the widest day window of the grid; windows that are
+    // not valid are reported by the grid's own validation, so an unreadable window is skipped here.
+    private static short CheckSessionMinutes(int minutes, IReadOnlyDictionary<string, DayWindowDto>? windows, Dictionary<string, string[]> errors)
+    {
+        if (minutes is <= 0 or > MaxSessionMinutes || minutes % 5 != 0)
+        {
+            errors["sessionMinutes"] = [string.Create(CultureInfo.InvariantCulture, $"A session lasts a multiple of 5 minutes, from 5 to {MaxSessionMinutes}.")];
+            return Domain.TimeGrid.DefaultSessionMinutes;
+        }
+
+        var widest = windows?.Values
+            .Where(w => w is not null)
+            .Select(w => TimeOnly.TryParseExact(w.Start, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start)
+                && TimeOnly.TryParseExact(w.End, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var end)
+                    ? (int)(end - start).TotalMinutes
+                    : 0)
+            .DefaultIfEmpty(0)
+            .Max() ?? 0;
+        if (widest > 0 && minutes > widest)
+        {
+            errors["sessionMinutes"] = [string.Create(CultureInfo.InvariantCulture, $"A session cannot be longer than the widest day window ({widest} minutes).")];
+        }
+
+        return (short)minutes;
     }
 
     private static CalendarResult<T> Invalid<T>(Dictionary<string, string[]> errors, bool missingBody)

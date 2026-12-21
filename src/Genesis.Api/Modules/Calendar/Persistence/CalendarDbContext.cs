@@ -110,6 +110,7 @@ internal sealed class CalendarDbContext(DbContextOptions<CalendarDbContext> opti
             entity.Property(x => x.TickMinutes);
             entity.Property(x => x.DayWindowJson).HasColumnName("day_window").HasColumnType("jsonb");
             entity.Property(x => x.StartTimesJson).HasColumnName("start_times").HasColumnType("jsonb");
+            entity.Property(x => x.SessionMinutes).HasDefaultValue((short)80);
             entity.HasIndex(x => x.Name).IsUnique().HasDatabaseName("time_grid_name_uk");
             MapAudit(entity);
         });

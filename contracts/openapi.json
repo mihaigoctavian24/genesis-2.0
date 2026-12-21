@@ -8504,6 +8504,14 @@
               "type": "string"
             },
             "description": "Allowed start times as `HH:mm`."
+          },
+          "sessionMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Minutes of one teaching session; 80 when absent.",
+            "format": "int32"
           }
         },
         "additionalProperties": false,
@@ -8515,7 +8523,8 @@
           "name",
           "tickMinutes",
           "dayWindow",
-          "startTimes"
+          "startTimes",
+          "sessionMinutes"
         ],
         "type": "object",
         "properties": {
@@ -8546,6 +8555,11 @@
               "type": "string"
             },
             "description": "Allowed start times as `HH:mm`."
+          },
+          "sessionMinutes": {
+            "type": "integer",
+            "description": "Minutes of one teaching session on the grid: a multiple of 5, at most 720 and not longer than the widest day window.",
+            "format": "int32"
           }
         },
         "description": "A time grid: the teaching window of each weekday and the allowed start times."
@@ -8587,6 +8601,14 @@
               "type": "string"
             },
             "description": "New start times, or null."
+          },
+          "sessionMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "New session length, or null.",
+            "format": "int32"
           }
         },
         "additionalProperties": false,

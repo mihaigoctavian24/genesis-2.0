@@ -107,6 +107,67 @@ public sealed class SRS_CAL_10_TimeGridApiTests(PostgresFixture fixture) : IAsyn
     }
 
     [Fact]
+    public async Task SRS_CAL_10_the_session_length_defaults_to_80_and_the_seeded_grids_read_80()
+    {
+        var created = (await (await PostAsync(New("Grila fara durata"))).Content.ReadFromJsonAsync<TimeGridDto>(Ct))!;
+
+        created.SessionMinutes.Should().Be(80);
+        (await _data.AsSg().GetFromJsonAsync<TimeGridDto[]>("/api/v1/time-grids", Ct))!.Should().OnlyContain(g => g.SessionMinutes == 80);
+    }
+
+    [Fact]
+    public async Task SRS_CAL_10_a_session_length_is_stored_and_a_patch_changes_it_with_the_row_tag()
+    {
+        var response = await PostAsync(New("Grila 240") with { SessionMinutes = 240 });
+        var created = (await response.Content.ReadFromJsonAsync<TimeGridDto>(Ct))!;
+        created.SessionMinutes.Should().Be(240);
+
+        var patched = await CalendarApiCalls.PatchTimeGridAsync(_data.AsSg(), created.Id, new TimeGridPatch(SessionMinutes: 100), response.Headers.ETag!.Tag, Ct);
+
+        patched.StatusCode.Should().Be(HttpStatusCode.OK, because: await patched.Content.ReadAsStringAsync(Ct));
+        (await patched.Content.ReadFromJsonAsync<TimeGridDto>(Ct))!.SessionMinutes.Should().Be(100);
+    }
+
+    [Theory]
+    [InlineData(82)]
+    [InlineData(0)]
+    [InlineData(-80)]
+    [InlineData(725)]
+    [InlineData(800)]
+    public async Task SRS_CAL_10_a_session_length_that_is_not_a_multiple_of_5_or_is_out_of_range_is_422(int minutes)
+    {
+        var problem = await CalendarApiCalls.ExpectProblemAsync(
+            await PostAsync(New("Grila durata " + minutes.ToString(CultureInfo.InvariantCulture)) with { SessionMinutes = minutes }),
+            HttpStatusCode.UnprocessableEntity,
+            "validation.failed",
+            Ct);
+
+        problem.Errors!.Should().ContainKey("sessionMinutes");
+    }
+
+    [Fact]
+    public async Task SRS_CAL_10_a_session_longer_than_the_widest_day_window_is_422_also_after_a_window_patch()
+    {
+        // the windows of New() are 08:30-19:20, 650 minutes
+        await CalendarApiCalls.ExpectProblemAsync(
+            await PostAsync(New("Grila prea lunga") with { SessionMinutes = 700 }),
+            HttpStatusCode.UnprocessableEntity,
+            "validation.failed",
+            Ct);
+
+        var response = await PostAsync(New("Grila lunga") with { SessionMinutes = 600 });
+        var created = (await response.Content.ReadFromJsonAsync<TimeGridDto>(Ct))!;
+        var shrink = await CalendarApiCalls.PatchTimeGridAsync(
+            _data.AsSg(),
+            created.Id,
+            new TimeGridPatch(DayWindow: new Dictionary<string, DayWindowDto> { ["1"] = new("08:30", "12:30") }, StartTimes: ["08:30"]),
+            response.Headers.ETag!.Tag,
+            Ct);
+
+        await CalendarApiCalls.ExpectProblemAsync(shrink, HttpStatusCode.UnprocessableEntity, "validation.failed", Ct);
+    }
+
+    [Fact]
     public async Task SRS_CAL_10_a_grid_name_already_taken_is_409()
     {
         (await PostAsync(New("Grila X"))).StatusCode.Should().Be(HttpStatusCode.Created);

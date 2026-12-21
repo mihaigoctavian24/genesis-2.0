@@ -2006,6 +2006,11 @@ export interface components {
             };
             /** @description Allowed start times as `HH:mm`. */
             startTimes: string[];
+            /**
+             * Format: int32
+             * @description Minutes of one teaching session; 80 when absent.
+             */
+            sessionMinutes?: null | number;
         };
         /** @description A time grid: the teaching window of each weekday and the allowed start times. */
         TimeGridDto: {
@@ -2027,6 +2032,11 @@ export interface components {
             };
             /** @description Allowed start times as `HH:mm`. */
             startTimes: string[];
+            /**
+             * Format: int32
+             * @description Minutes of one teaching session on the grid: a multiple of 5, at most 720 and not longer than the widest day window.
+             */
+            sessionMinutes: number;
         };
         /** @description Body of `PATCH /time-grids/{id}`; a null member is absent (F-15). */
         TimeGridPatch: {
@@ -2043,6 +2053,11 @@ export interface components {
             };
             /** @description New start times, or null. */
             startTimes?: null | string[];
+            /**
+             * Format: int32
+             * @description New session length, or null.
+             */
+            sessionMinutes?: null | number;
         };
         /** @description An account as listed and shown to administrators. */
         UserDto: {

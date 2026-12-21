@@ -10,13 +10,17 @@ internal sealed class TimeGrid
     {
     }
 
-    public TimeGrid(string name, short tickMinutes, string dayWindowJson, string startTimesJson)
+    /// <summary>The session length a grid has until a secretariat sets another (D-54).</summary>
+    public const short DefaultSessionMinutes = 80;
+
+    public TimeGrid(string name, short tickMinutes, string dayWindowJson, string startTimesJson, short sessionMinutes = DefaultSessionMinutes)
     {
         Id = Guid.CreateVersion7();
         Name = name;
         TickMinutes = tickMinutes;
         DayWindowJson = dayWindowJson;
         StartTimesJson = startTimesJson;
+        SessionMinutes = sessionMinutes;
     }
 
     public Guid Id { get; private set; }
@@ -31,6 +35,9 @@ internal sealed class TimeGrid
 
     /// <summary>A JSON array, stored as <c>jsonb</c>.</summary>
     public string StartTimesJson { get; set; } = "[]";
+
+    /// <summary>Minutes of one teaching session on the grid: a positive multiple of 5, at most 720.</summary>
+    public short SessionMinutes { get; set; } = DefaultSessionMinutes;
 
     public DateTimeOffset CreatedAt { get; private set; }
 
