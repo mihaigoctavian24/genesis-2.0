@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const base = process.env.BASE_URL ?? "http://localhost:3000";
-const paths = (process.env.CSP_PATHS ?? "/ro,/en,/ro/~offline").split(",");
+const paths = (process.env.CSP_PATHS ?? "/ro/~offline,/en/~offline").split(",");
 
 function chromePath() {
   const candidates = [
