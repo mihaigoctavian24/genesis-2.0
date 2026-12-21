@@ -113,6 +113,32 @@ public sealed class CalendarAuditTests(PostgresFixture fixture) : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task D_28_a_week_mask_is_recorded_as_the_stored_bigint_not_as_the_clr_object()
+    {
+        var sg = _data.AsSg();
+        using var response = await CalendarApiCalls.PutPeriodsAsync(
+            sg,
+            _semester.Id,
+            [new DeliveryPeriodInput("M1", "Modulul 1", [1, 2, 3, 4, 5, 6]), new DeliveryPeriodInput("INT", "Intensiv", [1, 2, 3])],
+            await CalendarApiCalls.PeriodsETagAsync(sg, _semester.Id, Ct),
+            Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, because: await response.Content.ReadAsStringAsync(Ct));
+        var correlation = Guid.ParseExact(response.Headers.GetValues(CorrelationHeader).Single(), "N");
+
+        var masks = (await EventsAsync(correlation))
+            .Where(e => e.Entity == "delivery_period")
+            .Select(e => (e.Action, Mask: System.Text.Json.JsonElement.Parse(e.Diff!).GetProperty("week_mask")))
+            .ToList();
+
+        masks.Should().HaveCount(3, because: "M1 shrinks, INT is created and M2 is deleted");
+        var update = masks.Single(m => m.Action == "update").Mask;
+        update.GetProperty("old").GetInt64().Should().Be(0x7F);
+        update.GetProperty("new").GetInt64().Should().Be(0x3F);
+        masks.Single(m => m.Action == "create").Mask.GetProperty("new").GetInt64().Should().Be(0x7);
+        masks.Single(m => m.Action == "delete").Mask.GetProperty("old").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Number);
+    }
+
     private async Task<HttpResponseMessage> SendAsync(string route)
     {
         var sg = _data.AsSg();

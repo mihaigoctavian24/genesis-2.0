@@ -232,21 +232,23 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
                 case EntityState.Added when !ignored:
                     if (property.CurrentValue is not null)
                     {
-                        diff[column] = new DiffValue(null, property.CurrentValue);
+                        diff[column] = new DiffValue(null, Stored(metadata, property.CurrentValue));
                     }
 
                     break;
                 case EntityState.Deleted when !ignored:
-                    diff[column] = new DiffValue(property.OriginalValue, null);
+                    diff[column] = new DiffValue(Stored(metadata, property.OriginalValue), null);
                     break;
                 case EntityState.Modified when isRowKey:
-                    diff[column] = new DiffValue(property.OriginalValue, property.CurrentValue);
+                    diff[column] = new DiffValue(Stored(metadata, property.OriginalValue), Stored(metadata, property.CurrentValue));
                     break;
                 case EntityState.Modified:
                     if (property.IsModified && !Equals(property.OriginalValue, property.CurrentValue)
                         && !ValueEquals(property.OriginalValue, property.CurrentValue))
                     {
-                        diff[column] = ignored ? RedactedChange.Instance : new DiffValue(property.OriginalValue, property.CurrentValue);
+                        diff[column] = ignored
+                            ? RedactedChange.Instance
+                            : new DiffValue(Stored(metadata, property.OriginalValue), Stored(metadata, property.CurrentValue));
                     }
 
                     break;
@@ -255,6 +257,11 @@ internal sealed class AuditSaveChangesInterceptor(IUnitOfWorkScope scope, IAudit
 
         return diff;
     }
+
+    // The value as the column stores it: a property mapped through a value converter (a week mask, stored as bigint) is
+    // recorded in its provider shape, so the event under a column name holds that column's value, not the CLR object.
+    private static object? Stored(IProperty property, object? value) =>
+        value is null ? null : property.GetTypeMapping().Converter?.ConvertToProvider(value) ?? value;
 
     // The faculty and the semester an event belongs to, read from the entity when it has such a property.
     private static Guid? GuidOf(EntityEntry entry, string propertyName) =>
