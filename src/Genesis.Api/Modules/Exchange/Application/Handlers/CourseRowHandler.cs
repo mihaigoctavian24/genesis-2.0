@@ -144,7 +144,7 @@ internal abstract class CourseRowHandler(ICurriculumService curriculum) : IRowHa
             ct);
         return result.IsSuccess
             ? RowOutcome.Created(result.Value.Course.Id, NewColumns(wanted))
-            : RowOutcome.Error(CellParsing.FromAcademic(result.Failure, ColumnOf));
+            : RowOutcome.Error(Refused(result.Failure));
     }
 
     private async Task<RowOutcome> UpdateAsync(IUnitOfWorkScope scope, CourseDto current, Wanted wanted, CancellationToken ct)
@@ -224,7 +224,7 @@ internal abstract class CourseRowHandler(ICurriculumService curriculum) : IRowHa
             ct);
         return result.IsSuccess
             ? RowOutcome.Updated(current.Id, changes)
-            : RowOutcome.Error(CellParsing.FromAcademic(result.Failure, ColumnOf));
+            : RowOutcome.Error(Refused(result.Failure));
     }
 
     private static List<ColumnChange> NewColumns(Wanted wanted)
@@ -261,6 +261,13 @@ internal abstract class CourseRowHandler(ICurriculumService curriculum) : IRowHa
     private static string Flag(bool value) => value ? "da" : "nu";
 
     // The template column a field of the course commands belongs to.
+    // The validator reports the weekly hours as one field; its message names the activity, which gives the template column.
+    private static IReadOnlyList<RowIssue> Refused(AcademicFailure failure) =>
+        [.. CellParsing.FromAcademic(failure, ColumnOf).Select(issue => issue.Column is null && HoursColumnOf(issue.Message) is { } column ? issue with { Column = column } : issue)];
+
+    private static string? HoursColumnOf(string message) =>
+        Activities.FirstOrDefault(a => message.StartsWith($"The hours of {a} ", StringComparison.Ordinal)) is { } activity ? "hours_" + activity : null;
+
     private static string? ColumnOf(string field) => field.Split('.')[0] switch
     {
         "ownerProgramId" => "program",
