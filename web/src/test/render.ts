@@ -27,8 +27,8 @@ export const institution = {
   name: "Universitatea Demo",
   shortName: "UDEMO",
   logoUrl: null,
-  allowedEmailDomains: ["rau.ro", "stud.rau.ro"],
-  studentEmailDomains: ["stud.rau.ro"],
+  allowedEmailDomains: ["ura.example", "stud.ura.example"],
+  studentEmailDomains: ["stud.ura.example"],
 };
 
 export interface RenderOptions {

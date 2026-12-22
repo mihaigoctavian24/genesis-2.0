@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/client", async () => {
 
 const me = (overrides: Partial<MeDto> = {}): MeDto => ({
   id: "2f6c0a0e-0000-4000-8000-000000000001",
-  email: "ioana.popescu@stud.rau.ro",
+  email: "ioana.popescu@stud.ura.example",
   displayName: "Ioana Popescu",
   language: "ro",
   status: "active",
@@ -42,7 +42,7 @@ describe("AccountPanel", () => {
   it("greets by first name, lists the roles and shows the card of a student without a group (frame 15/16)", async () => {
     const { container } = await render(createElement(AccountPanel), { seed: [[["me"], me()]] });
     expect(container.querySelector("h1")?.textContent).toBe("Bună ziua, Ioana");
-    expect(container.textContent).toContain("Student · ioana.popescu@stud.rau.ro");
+    expect(container.textContent).toContain("Student · ioana.popescu@stud.ura.example");
     expect(container.textContent).toContain("Contul tău nu e încă legat de o grupă.");
   });
 

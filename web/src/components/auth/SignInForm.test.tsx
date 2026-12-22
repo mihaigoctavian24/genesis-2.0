@@ -29,7 +29,7 @@ describe("SignInForm", () => {
     await typeInto(byLabel(container, "Parolă"), "oricare");
     await submit(container.querySelector("form")!);
     expect(container.textContent).toContain(
-      "Folosește adresa ta de email a universității (@rau.ro sau @stud.rau.ro).",
+      "Folosește adresa ta de email a universității (@ura.example sau @stud.ura.example).",
     );
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
   });
@@ -38,12 +38,12 @@ describe("SignInForm", () => {
     auth.signInWithPassword.mockResolvedValue({ data: {}, error: null });
     const on = handlers();
     const { container } = await render(createElement(SignInForm, { email: "", ...on }));
-    await typeInto(byLabel(container, "Email"), " ana@stud.rau.ro ");
+    await typeInto(byLabel(container, "Email"), " ana@stud.ura.example ");
     await typeInto(byLabel(container, "Parolă"), "Parola-12-caractere");
     await submit(container.querySelector("form")!);
     expect(auth.signInWithPassword).toHaveBeenCalledTimes(1);
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
-      email: "ana@stud.rau.ro",
+      email: "ana@stud.ura.example",
       password: "Parola-12-caractere",
     });
     expect(on.onSignedIn).toHaveBeenCalledTimes(1);
@@ -56,11 +56,11 @@ describe("SignInForm", () => {
     });
     const { container } = await render(createElement(SignInForm, { email: "", ...handlers() }), {});
     document.body.append(container);
-    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
     await typeInto(byLabel(container, "Parolă"), "gresita");
     await submit(container.querySelector("form")!);
     expect(container.textContent).toContain("Emailul sau parola nu sunt corecte.");
-    expect(byLabel(container, "Email").value).toBe("ana@stud.rau.ro");
+    expect(byLabel(container, "Email").value).toBe("ana@stud.ura.example");
     expect(byLabel(container, "Parolă").value).toBe("");
     expect(document.activeElement).toBe(byLabel(container, "Parolă"));
   });
@@ -73,7 +73,7 @@ describe("SignInForm", () => {
     const { container } = await render(createElement(SignInForm, { email: "", ...handlers() }), {
       locale: "en",
     });
-    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
     await typeInto(byLabel(container, "Password"), "wrong");
     await submit(container.querySelector("form")!);
     expect(container.textContent).toContain("The email or password is not correct.");
@@ -83,14 +83,14 @@ describe("SignInForm", () => {
     auth.signInWithOtp.mockResolvedValue({ data: {}, error: null });
     const on = handlers();
     const { container } = await render(createElement(SignInForm, { email: "", ...on }));
-    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
     byButton(container, "Primește un cod pe email").click();
     await settle();
     expect(auth.signInWithOtp).toHaveBeenCalledWith({
-      email: "ana@stud.rau.ro",
+      email: "ana@stud.ura.example",
       options: { shouldCreateUser: false },
     });
-    expect(on.onCode).toHaveBeenCalledWith("ana@stud.rau.ro");
+    expect(on.onCode).toHaveBeenCalledWith("ana@stud.ura.example");
   });
 
   it("treats an address without an account like a sent code", async () => {
@@ -100,10 +100,10 @@ describe("SignInForm", () => {
     });
     const on = handlers();
     const { container } = await render(createElement(SignInForm, { email: "", ...on }));
-    await typeInto(byLabel(container, "Email"), "nou@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "nou@stud.ura.example");
     byButton(container, "Primește un cod pe email").click();
     await settle();
-    expect(on.onCode).toHaveBeenCalledWith("nou@stud.rau.ro");
+    expect(on.onCode).toHaveBeenCalledWith("nou@stud.ura.example");
   });
 
   it("answers the per-address sending interval like a sent code, so it never tells that the account exists (WR-05)", async () => {
@@ -113,10 +113,10 @@ describe("SignInForm", () => {
     });
     const on = handlers();
     const { container } = await render(createElement(SignInForm, { email: "", ...on }));
-    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
     byButton(container, "Primește un cod pe email").click();
     await settle();
-    expect(on.onCode).toHaveBeenCalledWith("ana@stud.rau.ro");
+    expect(on.onCode).toHaveBeenCalledWith("ana@stud.ura.example");
     expect(container.textContent).not.toContain("Prea multe");
   });
 
@@ -126,7 +126,7 @@ describe("SignInForm", () => {
       error: { code: "over_request_rate_limit", status: 429, message: "after 30 seconds" },
     });
     const { container } = await render(createElement(SignInForm, { email: "", ...handlers() }));
-    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
     await typeInto(byLabel(container, "Parolă"), "oricare");
     await submit(container.querySelector("form")!);
     expect(container.textContent).toContain(

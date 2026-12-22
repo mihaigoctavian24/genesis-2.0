@@ -17,7 +17,7 @@ beforeEach(() => {
 
 function form(type: "email" | "signup" | "recovery", onVerified = vi.fn()) {
   return createElement(EmailCodeForm, {
-    email: "ana@stud.rau.ro",
+    email: "ana@stud.ura.example",
     type,
     submitLabel: "Intră",
     backLabel: "Înapoi la parolă",
@@ -32,7 +32,9 @@ describe("EmailCodeForm", () => {
     const input = byLabel(container, "Codul din email");
     expect(input.getAttribute("autocomplete")).toBe("one-time-code");
     expect(input.getAttribute("inputmode")).toBe("numeric");
-    expect(container.textContent).toContain("Ți-am trimis un cod de 6 cifre la ana@stud.rau.ro.");
+    expect(container.textContent).toContain(
+      "Ți-am trimis un cod de 6 cifre la ana@stud.ura.example.",
+    );
     const resend = byButton(container, /Retrimite codul \(în 1:00\)/);
     expect(resend.disabled).toBe(true);
   });
@@ -44,7 +46,7 @@ describe("EmailCodeForm", () => {
     await typeInto(byLabel(container, "Codul din email"), "123456");
     await submit(container.querySelector("form")!);
     expect(auth.verifyOtp).toHaveBeenCalledWith({
-      email: "ana@stud.rau.ro",
+      email: "ana@stud.ura.example",
       token: "123456",
       type: "email",
     });
@@ -57,7 +59,7 @@ describe("EmailCodeForm", () => {
     await typeInto(byLabel(container, "Codul din email"), "654321");
     await submit(container.querySelector("form")!);
     expect(auth.verifyOtp).toHaveBeenCalledWith({
-      email: "ana@stud.rau.ro",
+      email: "ana@stud.ura.example",
       token: "654321",
       type: "signup",
     });
@@ -116,7 +118,7 @@ describe("EmailCodeForm", () => {
       release();
       await settle();
       expect(container.querySelector("[aria-live]")?.textContent).toBe(
-        "Ți-am trimis un cod nou la ana@stud.rau.ro.",
+        "Ți-am trimis un cod nou la ana@stud.ura.example.",
       );
     } finally {
       vi.useRealTimers();
