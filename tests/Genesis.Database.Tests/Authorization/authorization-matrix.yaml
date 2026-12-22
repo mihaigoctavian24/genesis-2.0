@@ -443,6 +443,34 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # Bookings of the general secretariat (D-18): read and written by the general secretariat and administrators in a second-factor
+  # session; faculty secretariats have no bookings of their own in this phase.
+  - id: listBookings
+    request: { route: "GET /api/v1/bookings?semester={semester}" }
+    outcomes: *calendarWrite
+
+  - id: getBooking
+    request: { route: "GET /api/v1/bookings/{rel.booking}" }
+    outcomes: *calendarWrite
+
+  - id: createBooking
+    request:
+      route: "POST /api/v1/bookings"
+      body: "{body.booking}"
+    writes: [booking, commitment, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: confirmBooking
+    request: { route: "POST /api/v1/bookings/{rel.booking}/confirm" }
+    writes: [booking, commitment, audit_event]
+    outcomes: *calendarWrite
+
+  - id: cancelBooking
+    request: { route: "POST /api/v1/bookings/{rel.booking}/cancel" }
+    writes: [booking, commitment, audit_event]
+    outcomes: *calendarWrite
+
   - id: patchRoom
     request:
       route: "PATCH /api/v1/rooms/{room}"

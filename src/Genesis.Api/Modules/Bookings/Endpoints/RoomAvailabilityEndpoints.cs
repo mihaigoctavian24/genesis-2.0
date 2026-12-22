@@ -17,6 +17,7 @@ public static class BookingsEndpoints
     {
         v1.MapRoomAvailabilityEndpoints();
         v1.MapOccupancyEndpoints();
+        v1.MapBookingEndpoints();
         return v1;
     }
 }

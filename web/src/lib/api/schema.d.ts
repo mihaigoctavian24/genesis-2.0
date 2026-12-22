@@ -1091,6 +1091,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the bookings of a semester (an identifier or current), newest first, filtered by room, kind and status; a hold past its expiry reads as expired; paged with a cursor. */
+        get: operations["listBookings"];
+        put?: never;
+        /** Books a room once or on the weeks of a mask, confirmed or as a hold that lapses at a set instant; the commitments are written under the semester's lock, and an interval already taken is 409 bookings.booking.slot_taken. Honours Idempotency-Key. */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns a booking with the intervals it takes on its room. */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirms a held booking before its hold lapses; a booking that is not held is 409 bookings.booking.not_held and one whose hold has lapsed is 409 bookings.booking.hold_expired. Honours Idempotency-Key. */
+        post: operations["confirmBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a booking and frees the room; cancelling one that is already cancelled or lapsed answers 200 with its state. Honours Idempotency-Key. */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/templates/{kind}": {
         parameters: {
             query?: never;
@@ -1362,6 +1431,141 @@ export interface components {
         AvailabilityUpdate: {
             /** @description The intervals; at most 200. */
             intervals: components["schemas"]["AvailabilityIntervalDto"][];
+        };
+        /** @description Body of `POST /bookings`: a booking of the general secretariat on one room, once or on the weeks of a mask. */
+        BookingCreate: {
+            /**
+             * Format: uuid
+             * @description The semester the booking is made in; its commitments are written under that semester's lock.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The room to book; a divisible room occupies its parts and a part occupies its whole.
+             */
+            roomId: string;
+            /** @description One of `event`, `exam`, `maintenance` or `hold`; a `hold` must be sent with Hold. */
+            kind: string;
+            /** @description Either `single` (on Date) or `weekly` (on Weekday in the weeks of the mask). */
+            patternKind: string;
+            /**
+             * Format: time
+             * @description Start time of day in the institution's time zone.
+             */
+            start: string;
+            /**
+             * Format: time
+             * @description End time of day, exclusive.
+             */
+            end: string;
+            /** @description What the booking is for. */
+            title: string;
+            /**
+             * Format: int32
+             * @description ISO weekday, 1 = Monday to 7 = Sunday; required for a weekly booking.
+             */
+            weekday?: null | number;
+            /**
+             * Format: date
+             * @description The day of a single booking, in the institution's time zone.
+             */
+            date?: null | string;
+            /** @description The teaching weeks of a weekly booking, from 1; give this or WeekMaskHex. */
+            weeks?: null | number[];
+            /** @description The weeks of a weekly booking as a hexadecimal bit set (`0x` prefix, bit w-1 is week w); never a JSON number. */
+            weekMaskHex?: null | string;
+            /**
+             * @description True for a provisional booking that lapses at ExpiresAt unless it is confirmed.
+             * @default false
+             */
+            hold: boolean;
+            /**
+             * Format: date-time
+             * @description When a hold lapses; required with Hold, absent otherwise.
+             */
+            expiresAt?: null | string;
+        };
+        /** @description A booking of the general secretariat. */
+        BookingDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The semester.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The room.
+             */
+            roomId: string;
+            /** @description One of `event`, `exam`, `maintenance` or `hold`. */
+            kind: string;
+            /** @description Either `single` or `weekly`. */
+            patternKind: string;
+            /** @description One of `held`, `confirmed`, `cancelled` or `expired`; a hold past its expiry reads as `expired` before the cleanup has swept it. */
+            status: string;
+            /** @description What the booking is for. */
+            title: string;
+            /**
+             * Format: date
+             * @description The day of a single booking.
+             */
+            date: null | string;
+            /**
+             * Format: int32
+             * @description ISO weekday of a weekly booking.
+             */
+            weekday: null | number;
+            /**
+             * Format: time
+             * @description Start time of day in the institution's time zone.
+             */
+            start: string;
+            /**
+             * Format: time
+             * @description End time of day, exclusive.
+             */
+            end: string;
+            /** @description The weeks of a weekly booking as a hexadecimal bit set; null for a single booking. */
+            weekMaskHex: null | string;
+            /** @description The teaching weeks of a weekly booking; empty for a single booking. */
+            weeks: number[];
+            /**
+             * Format: date-time
+             * @description When a hold lapses; null once it is confirmed.
+             */
+            expiresAt: null | string;
+            /** @description The intervals the booking takes on its room, by start. */
+            occurrences: components["schemas"]["BookingOccurrenceDto"][];
+            /**
+             * Format: date-time
+             * @description When the booking was made.
+             */
+            createdAt: string;
+        };
+        /** @description One occurrence of a booking: the interval it takes on the room. */
+        BookingOccurrenceDto: {
+            /**
+             * Format: int32
+             * @description The teaching week the occurrence falls in; null for a day outside every teaching week.
+             */
+            week: null | number;
+            /**
+             * Format: date-time
+             * @description Start instant, with the offset of the institution's time zone.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description End instant, exclusive.
+             */
+            endsAt: string;
+            /** @description One of `confirmed`, `held`, `cancelled` or `expired` (a hold past its expiry, even before the cleanup has swept it). */
+            status: string;
         };
         /** @description Body of `POST /buildings`. */
         BuildingCreate: {
@@ -2847,6 +3051,15 @@ export interface components {
              * @description Items that need attention: components whose pattern awaits confirmation, or hard contradictions between rules.
              */
             issues: number;
+        };
+        /** @description A page of a cursor-paginated list (P09 §1). */
+        PageOfBookingDto: {
+            /** @description The items of this page, in the order of the list. */
+            items: components["schemas"]["BookingDto"][];
+            /** @description The opaque cursor of the next page, or null on the last page. */
+            nextCursor: null | string;
+            /** @description True when another page follows. */
+            hasMore: boolean;
         };
         /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfCourseDto: {
@@ -10617,6 +10830,372 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listBookings: {
+        parameters: {
+            query?: {
+                semester?: string;
+                room?: string;
+                kind?: string;
+                status?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfBookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    confirmBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -8951,6 +8951,539 @@
         ]
       }
     },
+    "/api/v1/bookings": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Lists the bookings of a semester (an identifier or current), newest first, filtered by room, kind and status; a hold past its expiry reads as expired; paged with a cursor.",
+        "operationId": "listBookings",
+        "parameters": [
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "room",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfBookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Books a room once or on the weeks of a mask, confirmed or as a hold that lapses at a set instant; the commitments are written under the semester's lock, and an interval already taken is 409 bookings.booking.slot_taken. Honours Idempotency-Key.",
+        "operationId": "createBooking",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Returns a booking with the intervals it takes on its room.",
+        "operationId": "getBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/confirm": {
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Confirms a held booking before its hold lapses; a booking that is not held is 409 bookings.booking.not_held and one whose hold has lapsed is 409 bookings.booking.hold_expired. Honours Idempotency-Key.",
+        "operationId": "confirmBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Cancels a booking and frees the room; cancelling one that is already cancelled or lapsed answers 200 with its state. Honours Idempotency-Key.",
+        "operationId": "cancelBooking",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/imports/templates/{kind}": {
       "get": {
         "tags": [
@@ -9861,6 +10394,250 @@
         },
         "additionalProperties": false,
         "description": "Body of `PUT /teachers/{id}/availability`: the intervals replace the semester's availability."
+      },
+      "BookingCreate": {
+        "required": [
+          "semesterId",
+          "roomId",
+          "kind",
+          "patternKind",
+          "start",
+          "end",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "semesterId": {
+            "type": "string",
+            "description": "The semester the booking is made in; its commitments are written under that semester's lock.",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": "string",
+            "description": "The room to book; a divisible room occupies its parts and a part occupies its whole.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "One of `event`, `exam`, `maintenance` or `hold`; a `hold` must be sent with Hold."
+          },
+          "patternKind": {
+            "type": "string",
+            "description": "Either `single` (on Date) or `weekly` (on Weekday in the weeks of the mask)."
+          },
+          "start": {
+            "type": "string",
+            "description": "Start time of day in the institution's time zone.",
+            "format": "time"
+          },
+          "end": {
+            "type": "string",
+            "description": "End time of day, exclusive.",
+            "format": "time"
+          },
+          "title": {
+            "type": "string",
+            "description": "What the booking is for."
+          },
+          "weekday": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "ISO weekday, 1 = Monday to 7 = Sunday; required for a weekly booking.",
+            "format": "int32"
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of a single booking, in the institution's time zone.",
+            "format": "date"
+          },
+          "weeks": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The teaching weeks of a weekly booking, from 1; give this or WeekMaskHex."
+          },
+          "weekMaskHex": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The weeks of a weekly booking as a hexadecimal bit set (`0x` prefix, bit w-1 is week w); never a JSON number."
+          },
+          "hold": {
+            "type": "boolean",
+            "description": "True for a provisional booking that lapses at ExpiresAt unless it is confirmed.",
+            "default": false
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a hold lapses; required with Hold, absent otherwise.",
+            "format": "date-time"
+          }
+        },
+        "description": "Body of `POST /bookings`: a booking of the general secretariat on one room, once or on the weeks of a mask."
+      },
+      "BookingDto": {
+        "required": [
+          "id",
+          "semesterId",
+          "roomId",
+          "kind",
+          "patternKind",
+          "status",
+          "title",
+          "date",
+          "weekday",
+          "start",
+          "end",
+          "weekMaskHex",
+          "weeks",
+          "expiresAt",
+          "occurrences",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester.",
+            "format": "uuid"
+          },
+          "roomId": {
+            "type": "string",
+            "description": "The room.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "One of `event`, `exam`, `maintenance` or `hold`."
+          },
+          "patternKind": {
+            "type": "string",
+            "description": "Either `single` or `weekly`."
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `held`, `confirmed`, `cancelled` or `expired`; a hold past its expiry reads as `expired` before the cleanup has swept it."
+          },
+          "title": {
+            "type": "string",
+            "description": "What the booking is for."
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day of a single booking.",
+            "format": "date"
+          },
+          "weekday": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "ISO weekday of a weekly booking.",
+            "format": "int32"
+          },
+          "start": {
+            "type": "string",
+            "description": "Start time of day in the institution's time zone.",
+            "format": "time"
+          },
+          "end": {
+            "type": "string",
+            "description": "End time of day, exclusive.",
+            "format": "time"
+          },
+          "weekMaskHex": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The weeks of a weekly booking as a hexadecimal bit set; null for a single booking."
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "The teaching weeks of a weekly booking; empty for a single booking."
+          },
+          "expiresAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a hold lapses; null once it is confirmed.",
+            "format": "date-time"
+          },
+          "occurrences": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingOccurrenceDto"
+            },
+            "description": "The intervals the booking takes on its room, by start."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the booking was made.",
+            "format": "date-time"
+          }
+        },
+        "description": "A booking of the general secretariat."
+      },
+      "BookingOccurrenceDto": {
+        "required": [
+          "week",
+          "startsAt",
+          "endsAt",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The teaching week the occurrence falls in; null for a day outside every teaching week.",
+            "format": "int32"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "Start instant, with the offset of the institution's time zone.",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "End instant, exclusive.",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `confirmed`, `held`, `cancelled` or `expired` (a hold past its expiry, even before the cleanup has swept it)."
+          }
+        },
+        "description": "One occurrence of a booking: the interval it takes on the room."
       },
       "BuildingCreate": {
         "required": [
@@ -13026,6 +13803,35 @@
           }
         },
         "description": "One step of the onboarding checklist of a faculty."
+      },
+      "PageOfBookingDto": {
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingDto"
+            },
+            "description": "The items of this page, in the order of the list."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The opaque cursor of the next page, or null on the last page."
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "True when another page follows."
+          }
+        },
+        "description": "A page of a cursor-paginated list (P09 §1)."
       },
       "PageOfCourseDto": {
         "required": [
