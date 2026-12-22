@@ -240,4 +240,19 @@ public static class ErrorCodes
         >= 500 => Unexpected,
         _ => "request.rejected",
     };
+
+    /// <summary>The uploaded file is not a readable workbook or text table, or breaks a safety limit; used with 422.</summary>
+    public const string ExchangeImportInvalidFormat = "exchange.import.invalid_format";
+
+    /// <summary>A workbook cell holds a formula, which imports never accept; used as a row issue.</summary>
+    public const string ExchangeImportFormulaNotAllowed = "exchange.import.formula_not_allowed";
+
+    /// <summary>The file holds more data rows than one import accepts; used with 422.</summary>
+    public const string ExchangeImportTooManyRows = "exchange.import.too_many_rows";
+
+    /// <summary>The header of the file lacks a column the template requires; used with 422.</summary>
+    public const string ExchangeImportMissingColumn = "exchange.import.missing_column";
+
+    /// <summary>The header of the file names a column the template does not define; used as a warning.</summary>
+    public const string ExchangeImportUnknownColumn = "exchange.import.unknown_column";
 }
