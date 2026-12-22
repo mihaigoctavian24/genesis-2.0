@@ -35,7 +35,8 @@ public static class RuleCombiner
                 RuleParameters.FreeDay d => [d.Day],
                 _ => [],
             }),
-            FixedDays = Days(rules, p => p is RuleParameters.FixedDays f ? f.Days : []),
+            FixedDays = AllowedDays(rules, out var fixedRuleIds),
+            FixedDayRuleIds = fixedRuleIds,
             BlockedWindows = Blocked(rules),
             AllowedWindows = Allowed(rules),
         };
@@ -76,6 +77,29 @@ public static class RuleCombiner
         }
 
         return [.. byDay.Select(e => new CombinedDay(e.Key, Sorted(e.Value)))];
+    }
+
+    // fixed_day means "only on these days" (docs/03 §7, P10 domain D_s): the sets intersect, so the strictest faculty wins. A rule
+    // with an empty list allows every day (the impact estimate reads it the same way) and does not take part.
+    private static ImmutableArray<CombinedDay> AllowedDays(List<RuleInput> rules, out ImmutableArray<Guid> ruleIds)
+    {
+        var fixedRules = rules
+            .Select(r => (r.RuleId, Days: r.Parameters is RuleParameters.FixedDays { Days.Count: > 0 } f ? f.Days : null))
+            .Where(r => r.Days is not null)
+            .ToList();
+        ruleIds = Sorted([.. fixedRules.Select(r => r.RuleId)]);
+        if (fixedRules.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = ruleIds;
+        return
+        [
+            .. Enumerable.Range(FirstDay, LastDay)
+                .Where(day => fixedRules.TrueForAll(r => r.Days!.Contains(day)))
+                .Select(day => new CombinedDay(day, ids)),
+        ];
     }
 
     private static ImmutableArray<CombinedInterval> Blocked(List<RuleInput> rules)
