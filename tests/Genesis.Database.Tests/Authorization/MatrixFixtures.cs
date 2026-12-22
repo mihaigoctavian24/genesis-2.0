@@ -28,6 +28,9 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
     private const int FirstYear = 2030;
     private const int LastYear = 2990;
 
+    // A body written "multipart:<text>" is sent as the file of a multipart form.
+    private const string MultipartPrefix = "multipart:";
+
     private static int _sequence;
 
     private readonly SemaphoreSlim _sharedSemesterGate = new(1, 1);
@@ -118,7 +121,13 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         }
 
         var message = new HttpRequestMessage(new HttpMethod(endpoint.Method), route);
-        if (endpoint.Body is not null)
+        if (endpoint.Body is { } body && body.StartsWith(MultipartPrefix, StringComparison.Ordinal))
+        {
+            var form = new MultipartFormDataContent();
+            form.Add(new ByteArrayContent(new UTF8Encoding(false).GetBytes(await ResolveAsync(body[MultipartPrefix.Length..], context))), "file", "matrix.csv");
+            message.Content = form;
+        }
+        else if (endpoint.Body is not null)
         {
             message.Content = new StringContent(await ResolveAsync(endpoint.Body, context), Encoding.UTF8, "application/json");
         }
@@ -206,6 +215,9 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.component" => await NewComponentAsync(Guid.Parse(await ValueAsync("rel.offering", context))),
             "rel.teacher" => await NewTeacherAsync(context),
             "rel.rule" => await NewRuleAsync(context),
+            "rel.import" => await NewImportJobAsync(context),
+            "body.importCommit" => "{}",
+            "file.rooms" => $"building_code;number;floor;capacity;room_type\nM{Guid.CreateVersion7().ToString("N")[^8..].ToUpperInvariant()};1;1;30;seminar\n",
             "body.ruleCreate" => await RuleCreateBodyAsync(context),
             "body.rulePatch" => """{"note":"Matrix note"}""",
             "body.teacherCreate" => $$"""{"email":"m{{Guid.CreateVersion7():N}}@ura.example","fullName":"Matrix teacher","employment":"tenured","facultyId":"{{RelatedFaculty(context)}}"}""",
@@ -287,6 +299,21 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             Guid.Parse(await ValueAsync("semester", context)),
             RelatedFaculty(context),
             Guid.Parse(await ValueAsync("rel.teacher", context)));
+        return id.ToString();
+    }
+
+    // An import job of the caller (own) or of someone else, with a report that has no valid row.
+    private async Task<string> NewImportJobAsync(CaseContext context)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.exchange_job (id, direction, kind, status, parameters, input_filename, input_file, report, row_count, error_count, requested_by, expires_at) " +
+            "VALUES ($1, 'import', 'rooms', 'invalid', '{\"separator\":null,\"createMissingBuildings\":false,\"acceptedWarnings\":false}'::jsonb, 'matrix.csv', $2, $3::jsonb, 1, 1, $4, '2999-01-01')",
+            id,
+            "building_code;number;floor;capacity;room_type\nNOPE;1;1;30;seminar\n"u8.ToArray(),
+            """{"rows":1,"valid":0,"errors":1,"warnings":0,"unchanged":0,"issues":[],"truncated":false,"changes":[],"mapping":{"created":[],"updated":[],"unchanged":[],"skipped":[]},"fingerprint":"matrix","failure":null}""",
+            context.Case.Relation == "own" && context.Case.Role != "anonymous" ? context.CallerId : Inviter);
         return id.ToString();
     }
 

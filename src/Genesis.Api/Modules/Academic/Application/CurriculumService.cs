@@ -49,6 +49,17 @@ internal sealed class CurriculumService(AcademicAccess access) : ICurriculumServ
     }
 
     /// <inheritdoc />
+    public async Task<FacultyInfo?> FindFacultyByCodeAsync(IUnitOfWorkScope scope, string shortCode, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(shortCode);
+
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        var faculty = await db.Faculties.AsNoTracking().FirstOrDefaultAsync(f => f.ShortCode == shortCode, ct);
+        return faculty is null ? null : AcademicViews.ToInfo(faculty);
+    }
+
+    /// <inheritdoc />
     public async Task<ProgramInfo?> FindProgramByCodeAsync(IUnitOfWorkScope scope, Guid facultyId, string code, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);

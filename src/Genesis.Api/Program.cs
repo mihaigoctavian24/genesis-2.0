@@ -17,6 +17,8 @@ using Genesis.Api.Modules.Bookings.Endpoints;
 using Genesis.Api.Modules.Bookings.Public;
 using Genesis.Api.Modules.Calendar.Endpoints;
 using Genesis.Api.Modules.Calendar.Public;
+using Genesis.Api.Modules.Exchange.Endpoints;
+using Genesis.Api.Modules.Exchange.Public;
 using Genesis.Api.Modules.Identity.Endpoints;
 using Genesis.Api.Modules.Identity.Public;
 using Genesis.Api.Modules.Rules.Endpoints;
@@ -56,6 +58,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(Persist
     builder.Services.AddSpacesModule();
     builder.Services.AddAcademicModule();
     builder.Services.AddRulesModule();
+    builder.Services.AddExchangeModule();
 }
 
 builder.Services.AddGenesisOpenApi();
@@ -96,6 +99,7 @@ v1.MapAcademicEndpoints();
 v1.MapAvailabilityEndpoints();
 v1.MapRuleEndpoints();
 v1.MapBookingsEndpoints();
+v1.MapImportEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems
 // (UseStatusCodePages); the fallback authorization policy still answers 401 to anonymous callers first.

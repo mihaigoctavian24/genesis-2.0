@@ -1040,6 +1040,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/templates/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Downloads the Excel template of an import kind: a data sheet with a bilingual header and validation lists, and an instruction sheet. */
+        get: operations["getImportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit. */
+        post: operations["uploadImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns the state and the report of an import job; only the user who uploaded the file sees it. */
+        get: operations["getImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Applies a previewed import in one transaction: valid rows are applied, rows with errors are skipped and reported, and a change of the data since the preview stops it with 409. */
+        post: operations["commitImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1985,6 +2053,217 @@ export interface components {
             effectiveSize: number;
             /** @description The nodes one level down, by code. */
             children: components["schemas"]["GroupTreeNodeDto"][];
+        };
+        /** Format: binary */
+        IFormFile: string;
+        /** @description What one row changes in the registry. */
+        ImportChangeDto: {
+            /**
+             * Format: int32
+             * @description The row as numbered in the file.
+             */
+            row: number;
+            /** @description `created` or `updated`. */
+            class: string;
+            /** @description The natural key of the entity. */
+            key: string;
+            /** @description The columns that change, with the old and the new value. */
+            columns: components["schemas"]["ImportColumnChangeDto"][];
+        };
+        /** @description One column of an updated or created row. */
+        ImportColumnChangeDto: {
+            /** @description The template column key. */
+            column: string;
+            /** @description The value in the registry before; null for a new entity or an empty value. */
+            old: null | string;
+            /** @description The value after the import; null when empty. */
+            new: null | string;
+        };
+        /** @description Body of `POST /imports/{id}/commit`; every member is optional. */
+        ImportCommitRequest: {
+            /**
+             * @description True to apply an import whose preview has warnings.
+             * @default false
+             */
+            acceptWarnings: boolean;
+            /** @description True to create the buildings a rooms file names that do not exist; absent keeps the choice made at the upload. */
+            createMissingBuildings?: null | boolean;
+        };
+        /** @description Why an import job failed. */
+        ImportFailureDto: {
+            /** @description The stable problem code. */
+            code: string;
+            /** @description An English description. */
+            message: string;
+        };
+        /** @description A problem at one row or cell of an imported file. */
+        ImportIssueDto: {
+            /**
+             * Format: int32
+             * @description The row as numbered in the file; the header is row 1.
+             */
+            row: number;
+            /** @description The template column key, or null when the problem concerns the whole row or file. */
+            column: null | string;
+            /** @description `error` or `warning`. */
+            severity: string;
+            /** @description The stable problem code. */
+            code: string;
+            /** @description An English description; clients compose their own text from the code. */
+            message: string;
+            /** @description A likely correction, when one is known. */
+            suggestion: null | string;
+            /** @description The offending value, when there is one. */
+            value: null | string;
+        };
+        /** @description An import job: the state of an uploaded file and, once it is read, the report of the preview or the commit. */
+        ImportJobDto: {
+            /**
+             * Format: uuid
+             * @description Identifier of the job.
+             */
+            id: string;
+            /** @description One of `rooms`, `teachers`, `curricula`, `courses`, `groups`, `users`. */
+            kind: string;
+            /** @description One of `uploaded`, `validating`, `validated`, `invalid`, `committing`, `committed`, `failed`, `expired`. */
+            status: string;
+            /** @description The name of the uploaded file. */
+            filename: null | string;
+            /**
+             * Format: int32
+             * @description Data rows in the file; null until the file is read.
+             */
+            rows: null | number;
+            /**
+             * Format: int32
+             * @description Rows without an error.
+             */
+            valid: null | number;
+            /**
+             * Format: int32
+             * @description Rows with an error.
+             */
+            errors: null | number;
+            /**
+             * Format: int32
+             * @description Warnings found (rows and file).
+             */
+            warnings: null | number;
+            /**
+             * Format: int32
+             * @description Rows that match the registry exactly and need no write.
+             */
+            unchanged: null | number;
+            /**
+             * Format: date-time
+             * @description When the file was uploaded.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When the preview or the commit finished.
+             */
+            finishedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When the job and its file are discarded.
+             */
+            expiresAt: string;
+            /**
+             * Format: uuid
+             * @description The faculty the import is for, for the kinds a faculty owns.
+             */
+            facultyId: null | string;
+            /**
+             * Format: uuid
+             * @description The semester the import is for, when it has one.
+             */
+            semesterId: null | string;
+            /** @description True once a commit accepted the warnings of the preview. */
+            acceptedWarnings: boolean;
+            report: null | components["schemas"]["ImportReportDto"];
+        };
+        /** @description A file row and the entity it corresponds to. */
+        ImportMappedRowDto: {
+            /**
+             * Format: int32
+             * @description The row as numbered in the file.
+             */
+            row: number;
+            /**
+             * Format: uuid
+             * @description The entity identifier; null for a skipped row.
+             */
+            entityId: null | string;
+        };
+        /** @description The correspondence between file rows and registry entities. */
+        ImportMappingDto: {
+            /** @description Rows that create an entity, with its identifier. */
+            created: components["schemas"]["ImportMappedRowDto"][];
+            /** @description Rows that change an entity. */
+            updated: components["schemas"]["ImportMappedRowDto"][];
+            /** @description Rows that match an entity exactly. */
+            unchanged: components["schemas"]["ImportMappedRowDto"][];
+            /** @description Rows that were not applied because they have an error. */
+            skipped: components["schemas"]["ImportMappedRowDto"][];
+        };
+        /** @description The report of a preview or a commit (P09 fragment P09.7). */
+        ImportReportDto: {
+            /**
+             * Format: int32
+             * @description Data rows in the file.
+             */
+            rows: number;
+            /**
+             * Format: int32
+             * @description Rows without an error.
+             */
+            valid: number;
+            /**
+             * Format: int32
+             * @description Rows with an error.
+             */
+            errors: number;
+            /**
+             * Format: int32
+             * @description Warnings found.
+             */
+            warnings: number;
+            /**
+             * Format: int32
+             * @description Rows that match the registry exactly.
+             */
+            unchanged: number;
+            /** @description The problems, ordered by row; at most 1 000. */
+            issues: components["schemas"]["ImportIssueDto"][];
+            /** @description True when there were more than 1 000 problems. */
+            truncated: boolean;
+            /** @description For each created or updated row, what changes, column by column. */
+            changes: components["schemas"]["ImportChangeDto"][];
+            /** @description The registry entity each row corresponds to. */
+            mapping: components["schemas"]["ImportMappingDto"];
+            /** @description A digest of the classification of every row; a commit whose digest differs is refused as stale. */
+            fingerprint: null | string;
+            failure: null | components["schemas"]["ImportFailureDto"];
+        };
+        /** @description The form of `POST /imports/{kind}`; read by the endpoint itself, so an oversized body is a 413, and described to OpenAPI here. */
+        ImportUploadForm: {
+            /** @description The workbook (.xlsx) or text table (.csv). */
+            file: components["schemas"]["IFormFile"];
+            /** @description The CSV separator, `;`, `,` or `tab`; detected when absent. */
+            separator?: null | string;
+            /**
+             * Format: uuid
+             * @description The semester the import is for, when the kind has one.
+             */
+            semesterId?: null | string;
+            /**
+             * Format: uuid
+             * @description The faculty the import is for; required for the kinds a faculty owns.
+             */
+            facultyId?: null | string;
+            /** @description True to create the buildings a rooms file names that do not exist. */
+            createMissingBuildings?: null | boolean;
         };
         /**
          * @description The public face of the institution (`GET /institution`, readable without signing in). Every field is public by
@@ -9693,6 +9972,308 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    uploadImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportUploadForm"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Payload Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    commitImport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["ImportCommitRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportJobDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Gone */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

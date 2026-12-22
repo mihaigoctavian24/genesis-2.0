@@ -844,6 +844,56 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # File imports (P09 table P09.23). Rooms belong to the university (general secretariat, administrator); a job is seen and
+  # committed only by the user who uploaded the file, anyone else gets the 404 of a job that does not exist.
+  - id: getImportTemplate
+    request: { route: "GET /api/v1/imports/templates/rooms" }
+    outcomes: &importsUniversity
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: uploadImport
+    request:
+      route: "POST /api/v1/imports/rooms"
+      body: "multipart:{file.rooms}"
+    writes: [exchange_job, room, building, audit_event]
+    success: 202
+    outcomes: *importsUniversity
+
+  - id: getImport
+    request: { route: "GET /api/v1/imports/{rel.import}" }
+    relation: unrelated
+    outcomes:
+      admin: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      faculty_secretariat: { own: allow, unrelated: hidden }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # The seeded job has no valid row, so the caller who may commit it reaches the domain refusal 422 exchange.import.invalid.
+  - id: commitImport
+    request:
+      route: "POST /api/v1/imports/{rel.import}/commit"
+      body: "{body.importCommit}"
+    writes: [exchange_job, room, building, audit_event]
+    success: 422
+    relation: unrelated
+    outcomes:
+      admin: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      faculty_secretariat: { own: deny, unrelated: hidden }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

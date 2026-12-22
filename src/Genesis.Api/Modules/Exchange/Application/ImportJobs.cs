@@ -1,0 +1,469 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Http;
+using Genesis.Api.Infrastructure.Idempotency;
+using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Modules.Exchange.Domain;
+using Genesis.Api.Modules.Exchange.Persistence;
+using Genesis.Api.Modules.Exchange.Readers;
+using Genesis.Api.Modules.Exchange.Templates;
+using Genesis.Contracts.Exchange;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Genesis.Api.Modules.Exchange.Application;
+
+/// <summary>An upload as the endpoint read it.</summary>
+/// <param name="Filename">The name of the uploaded file.</param>
+/// <param name="Content">The bytes of the file.</param>
+/// <param name="Separator">The CSV separator fixed in the form, as text.</param>
+/// <param name="FacultyId">The faculty the import is for.</param>
+/// <param name="SemesterId">The semester the import is for.</param>
+/// <param name="CreateMissingBuildings">Whether rooms in an unknown building create it.</param>
+internal sealed record ImportUpload(string Filename, byte[] Content, string? Separator, Guid? FacultyId, Guid? SemesterId, bool CreateMissingBuildings);
+
+/// <summary>A job as the endpoints read it: every column but the uploaded file.</summary>
+internal sealed record JobView(
+    Guid Id,
+    string Kind,
+    string Status,
+    string? Filename,
+    Guid? FacultyId,
+    Guid? SemesterId,
+    string ParametersJson,
+    string? ReportJson,
+    Guid RequestedBy,
+    DateTimeOffset? FinishedAt,
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset CreatedAt);
+
+/// <summary>
+/// The import jobs behind the endpoints. Until the job runner exists (D-35) the validation and the commit run in the request, so
+/// the 202 already carries the final state. The job row is written in scopes of its own, so it survives a preview, which applies
+/// the rows in a scope that is never committed.
+/// </summary>
+internal sealed class ImportJobs(
+    IUnitOfWork unitOfWork,
+    ICallerContext caller,
+    ImportPipeline pipeline,
+    ImportHandlers handlers,
+    IIdempotencyStore idempotency,
+    TimeProvider clock,
+    ILogger<ImportJobs> logger)
+{
+    /// <summary>The largest file an import accepts.</summary>
+    public const int MaxFileBytes = 10 * 1024 * 1024;
+
+    /// <summary>The time a job and its file are kept.</summary>
+    public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
+
+    private static readonly JsonSerializerOptions StoredJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>The template workbook of <paramref name="kind"/>, or the refusal.</summary>
+    public async Task<(byte[]? Template, IResult? Refusal)> TemplateAsync(string kind, CancellationToken ct)
+    {
+        if (TemplateDefinitions.Find(kind) is not { } definition)
+        {
+            return (null, UndisclosedResource.NotFound());
+        }
+
+        if (await RefuseRolesAsync(kind, null, ct) is { } refusal)
+        {
+            return (null, refusal);
+        }
+
+        return (TemplateWriter.Write(definition), null);
+    }
+
+    /// <summary>Reads, previews and stores an uploaded file; answers 202 with the job in its final state.</summary>
+    public async Task<IResult> UploadAsync(HttpContext http, string kind, ImportUpload upload, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(upload);
+
+        if (TemplateDefinitions.Find(kind) is not { } definition)
+        {
+            return UndisclosedResource.NotFound();
+        }
+
+        var handler = handlers.Find(kind);
+        if (handler is null)
+        {
+            return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportKindUnavailable, $"The kind '{kind}' cannot be imported yet.");
+        }
+
+        var access = ImportAccess.For(kind);
+        if (access.FacultyScoped && upload.FacultyId is null)
+        {
+            return ProblemResults.Problem(
+                StatusCodes.Status422UnprocessableEntity,
+                ErrorCodes.ValidationFailed,
+                "The faculty is required for this kind of import.",
+                new Dictionary<string, string[]> { ["facultyId"] = ["The faculty is required."] });
+        }
+
+        if (await RefuseRolesAsync(kind, upload.FacultyId, ct) is { } refusal)
+        {
+            return refusal;
+        }
+
+        if (upload.Content.Length > MaxFileBytes)
+        {
+            return ProblemResults.Problem(StatusCodes.Status413PayloadTooLarge, ErrorCodes.PayloadTooLarge, "The file is larger than 10 MB.");
+        }
+
+        var fingerprint = SHA256.HashData(upload.Content);
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["kind"] = kind,
+            ["separator"] = upload.Separator ?? string.Empty,
+            ["facultyId"] = upload.FacultyId?.ToString() ?? string.Empty,
+            ["semesterId"] = upload.SemesterId?.ToString() ?? string.Empty,
+            ["createMissingBuildings"] = upload.CreateMissingBuildings ? "true" : "false",
+        };
+        if (await IdempotencyFilter.ApplyMultipartAsync(http, fingerprint, fields, ct) is { } replay)
+        {
+            return replay;
+        }
+
+        var table = Read(upload, definition);
+        if (table.FileError is { } fileError)
+        {
+            return FileProblem(fileError);
+        }
+
+        if (table.Rows.Count == 0)
+        {
+            return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The file has no data rows.");
+        }
+
+        var context = await caller.GetRlsContextAsync(ct);
+        var now = clock.GetUtcNow();
+        var parameters = new ImportParameters(upload.Separator, upload.CreateMissingBuildings, AcceptedWarnings: false);
+        var job = new ExchangeJob(kind, caller.UserId, upload.Filename, upload.Content, now + Retention)
+        {
+            FacultyId = access.FacultyScoped ? upload.FacultyId : null,
+            SemesterId = upload.SemesterId,
+            ParametersJson = JsonSerializer.Serialize(parameters, StoredJson),
+            Status = JobStatus.Validating,
+        };
+        var createdAt = await InsertAsync(context, job, ct);
+
+        ImportReportDto report;
+        try
+        {
+            await using var run = await pipeline.RunAsync(
+                context, handler, table, new ImportContext(job.FacultyId, job.SemesterId, upload.CreateMissingBuildings), ct);
+            report = run.Report;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return await FailAsync(context, ViewOf(job, createdAt), parameters, http, exception, ct);
+        }
+
+        var status = report.Errors > 0 ? JobStatus.Invalid : JobStatus.Validated;
+        var finished = clock.GetUtcNow();
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        var dto = ToDto(ViewOf(job, createdAt), status, finished, parameters, report);
+        await SaveStateAsync(scope, job.Id, status, parameters, report, finished, ct);
+        await CompleteIdempotencyAsync(http, scope, dto, ct);
+        await scope.CommitAsync(ct);
+        return Accepted(dto);
+    }
+
+    /// <summary>The job, for its initiator.</summary>
+    public async Task<IResult> GetAsync(Guid id, CancellationToken ct)
+    {
+        var job = await ReadAsync(id, ct);
+        if (Refuse(job) is { } refusal)
+        {
+            return refusal;
+        }
+
+        return TypedResults.Ok(ToDto(job!, job!.Status, job.FinishedAt, ParametersOf(job), ReportOf(job)));
+    }
+
+    /// <summary>Applies the previewed rows of a job in one transaction after checking, against the current data, that nothing changed.</summary>
+    public async Task<IResult> CommitAsync(HttpContext http, Guid id, ImportCommitRequest? request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+
+        var found = await ReadAsync(id, ct);
+        if (Refuse(found) is { } refusal)
+        {
+            return refusal;
+        }
+
+        var job = found!;
+        request ??= new ImportCommitRequest();
+        if (job.Status is not (JobStatus.Validated or JobStatus.Invalid))
+        {
+            return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, $"The import is {job.Status} and cannot be committed.");
+        }
+
+        var handler = handlers.Find(job.Kind);
+        if (handler is null)
+        {
+            return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportKindUnavailable, $"The kind '{job.Kind}' cannot be imported yet.");
+        }
+
+        if (await RefuseRolesAsync(job.Kind, job.FacultyId, ct) is { } forbidden)
+        {
+            return forbidden;
+        }
+
+        var previewed = ReportOf(job);
+        if (previewed is null || previewed.Valid == 0)
+        {
+            return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no valid row.");
+        }
+
+        var parameters = ParametersOf(job) with
+        {
+            AcceptedWarnings = request.AcceptWarnings,
+        };
+        if (request.CreateMissingBuildings is { } createMissing)
+        {
+            parameters = parameters with { CreateMissingBuildings = createMissing };
+        }
+
+        var file = await ReadFileAsync(id, ct);
+        var table = Read(new ImportUpload(job.Filename ?? string.Empty, file, parameters.Separator, job.FacultyId, job.SemesterId, parameters.CreateMissingBuildings), TemplateDefinitions.Get(job.Kind));
+        if (table.FileError is { } fileError)
+        {
+            return FileProblem(fileError);
+        }
+
+        var context = await caller.GetRlsContextAsync(ct);
+        ImportRun run;
+        try
+        {
+            run = await pipeline.RunAsync(context, handler, table, new ImportContext(job.FacultyId, job.SemesterId, parameters.CreateMissingBuildings), ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return await FailAsync(context, job, parameters, http, exception, ct);
+        }
+
+        await using (run)
+        {
+            if (run.Report.Fingerprint != previewed.Fingerprint)
+            {
+                await using var failedScope = await unitOfWork.BeginAsync(context, ct);
+                await SaveStateAsync(failedScope, job.Id, JobStatus.Failed, parameters, Failed(ErrorCodes.ExchangeImportStale, "The data changed since the preview."), clock.GetUtcNow(), ct);
+                await failedScope.CommitAsync(ct);
+                return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeImportStale, "The data changed since the preview; upload the file again.");
+            }
+
+            if (run.Report.Warnings > 0 && !request.AcceptWarnings)
+            {
+                return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportWarningsNotAccepted, "The preview has warnings; accept them to apply the import.");
+            }
+
+            if (run.Report.Valid == 0)
+            {
+                return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no valid row.");
+            }
+
+            var finished = clock.GetUtcNow();
+            var dto = ToDto(job, JobStatus.Committed, finished, parameters, run.Report);
+            await SaveStateAsync(run.Scope, job.Id, JobStatus.Committed, parameters, run.Report, finished, ct);
+            await CompleteIdempotencyAsync(http, run.Scope, dto, ct);
+            await run.Scope.CommitAsync(ct);
+            return Accepted(dto);
+        }
+    }
+
+    private static ImportTable Read(ImportUpload upload, TemplateDefinition definition)
+    {
+        var xlsx = upload.Filename.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase);
+        var csv = upload.Filename.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
+        if (!xlsx && !csv)
+        {
+            return ImportTable.Failed(ImportTable.InvalidFormat("The file must be an .xlsx workbook or a .csv text file."));
+        }
+
+        var zip = upload.Content.Length >= 4 && upload.Content[0] == 'P' && upload.Content[1] == 'K';
+        if (xlsx != zip)
+        {
+            return ImportTable.Failed(ImportTable.InvalidFormat("The content of the file does not match its extension."));
+        }
+
+        using var stream = new MemoryStream(upload.Content, writable: false);
+        return xlsx ? XlsxReader.Read(stream, definition) : CsvReader.Read(stream, definition, SeparatorOf(upload.Separator));
+    }
+
+    private static char? SeparatorOf(string? text) => text switch
+    {
+        null or "" => null,
+        "tab" or "\\t" => '\t',
+        { Length: 1 } => text[0],
+        _ => '\0',
+    };
+
+    private static ProblemHttpResult FileProblem(ImportFileError error)
+    {
+        var where = error.Row is { } row ? $" (row {row}{(error.Column is { } column ? $", column {column}" : string.Empty)})" : string.Empty;
+        return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, error.Code, error.Message + where);
+    }
+
+    private async Task<IResult?> RefuseRolesAsync(string kind, Guid? facultyId, CancellationToken ct)
+    {
+        var access = ImportAccess.For(kind);
+        if (!await caller.IsInAnyRoleAsync(access.Roles, ct))
+        {
+            return ProblemResults.Problem(StatusCodes.Status403Forbidden, ErrorCodes.Forbidden, "The role of the caller may not import this kind of file.");
+        }
+
+        if (access.FacultyScoped && facultyId is { } faculty)
+        {
+            foreach (var role in access.Roles)
+            {
+                if (await caller.HasRoleAsync(role, faculty, ct))
+                {
+                    return null;
+                }
+            }
+
+            return ProblemResults.Problem(StatusCodes.Status403Forbidden, ErrorCodes.Forbidden, "The caller does not hold the role in this faculty.");
+        }
+
+        return null;
+    }
+
+    // The job of another user is as good as absent; an expired one is gone for its initiator.
+    private IResult? Refuse(JobView? job)
+    {
+        if (job is null || job.RequestedBy != caller.UserId)
+        {
+            return UndisclosedResource.NotFound();
+        }
+
+        return job.ExpiresAt <= clock.GetUtcNow()
+            ? ProblemResults.Problem(StatusCodes.Status410Gone, ErrorCodes.ExchangeJobExpired, "The import expired and its file was discarded.")
+            : null;
+    }
+
+    private async Task<JobView?> ReadAsync(Guid id, CancellationToken ct)
+    {
+        await using var scope = await unitOfWork.BeginAsync(await caller.GetRlsContextAsync(ct), ct);
+        await using var db = scope.CreateDbContext<ExchangeDbContext>();
+        return await db.Jobs.AsNoTracking()
+            .Where(j => j.Id == id)
+            .Select(j => new JobView(
+                j.Id,
+                j.Kind,
+                j.Status,
+                j.InputFilename,
+                j.FacultyId,
+                j.SemesterId,
+                j.ParametersJson,
+                j.ReportJson,
+                j.RequestedBy,
+                j.FinishedAt,
+                j.ExpiresAt,
+                EF.Property<DateTimeOffset>(j, "CreatedAt")))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    private async Task<byte[]> ReadFileAsync(Guid id, CancellationToken ct)
+    {
+        await using var scope = await unitOfWork.BeginAsync(await caller.GetRlsContextAsync(ct), ct);
+        await using var db = scope.CreateDbContext<ExchangeDbContext>();
+        return await db.Jobs.AsNoTracking().Where(j => j.Id == id).Select(j => j.InputFile).FirstOrDefaultAsync(ct) ?? [];
+    }
+
+    private async Task<DateTimeOffset> InsertAsync(RlsContext context, ExchangeJob job, CancellationToken ct)
+    {
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        await using var db = scope.CreateDbContext<ExchangeDbContext>();
+        db.Jobs.Add(job);
+        await db.SaveChangesAsync(ct);
+        var createdAt = db.Entry(job).Property<DateTimeOffset>("CreatedAt").CurrentValue;
+        await scope.CommitAsync(ct);
+        return createdAt;
+    }
+
+    private static async Task SaveStateAsync(
+        IUnitOfWorkScope scope, Guid id, string status, ImportParameters parameters, ImportReportDto report, DateTimeOffset finished, CancellationToken ct)
+    {
+        var reportJson = JsonSerializer.Serialize(report, StoredJson);
+        var parametersJson = JsonSerializer.Serialize(parameters, StoredJson);
+        await using var db = scope.CreateDbContext<ExchangeDbContext>();
+        var changed = await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(
+            set => set
+                .SetProperty(j => j.Status, status)
+                .SetProperty(j => j.ParametersJson, parametersJson)
+                .SetProperty(j => j.ReportJson, reportJson)
+                .SetProperty(j => j.RowCount, report.Rows)
+                .SetProperty(j => j.ErrorCount, report.Errors)
+                .SetProperty(j => j.FinishedAt, finished),
+            ct);
+        if (changed != 1)
+        {
+            throw new InvalidOperationException("The import job row to update does not exist.");
+        }
+    }
+
+    private async Task<IResult> FailAsync(
+        RlsContext context, JobView job, ImportParameters parameters, HttpContext http, Exception exception, CancellationToken ct)
+    {
+        LogFailed(logger, job.Id, exception.GetType().Name, null);
+        var report = Failed(ErrorCodes.ExchangeImportFailed, "The import could not be completed.");
+        var finished = clock.GetUtcNow();
+        await using var scope = await unitOfWork.BeginAsync(context, ct);
+        var dto = ToDto(job, JobStatus.Failed, finished, parameters, report);
+        await SaveStateAsync(scope, job.Id, JobStatus.Failed, parameters, report, finished, ct);
+        await CompleteIdempotencyAsync(http, scope, dto, ct);
+        await scope.CommitAsync(ct);
+        return Accepted(dto);
+    }
+
+    private async Task CompleteIdempotencyAsync(HttpContext http, IUnitOfWorkScope scope, ImportJobDto dto, CancellationToken ct)
+    {
+        if (IdempotencyContext.From(http) is { RequestHash: not null } key)
+        {
+            await idempotency.CompleteAsync(scope, key, StatusCodes.Status202Accepted, dto, Location(dto.Id), ct);
+        }
+    }
+
+    private static Accepted<ImportJobDto> Accepted(ImportJobDto dto) => TypedResults.Accepted(Location(dto.Id), dto);
+
+    private static string Location(Guid id) => $"/api/v1/imports/{id}";
+
+    private static ImportReportDto Failed(string code, string message) =>
+        new(0, 0, 0, 0, 0, [], false, [], new ImportMappingDto([], [], [], []), null, new ImportFailureDto(code, message));
+
+    private static JobView ViewOf(ExchangeJob job, DateTimeOffset createdAt) =>
+        new(job.Id, job.Kind, job.Status, job.InputFilename, job.FacultyId, job.SemesterId, job.ParametersJson, job.ReportJson, job.RequestedBy, job.FinishedAt, job.ExpiresAt, createdAt);
+
+    private static ImportParameters ParametersOf(JobView job) =>
+        JsonSerializer.Deserialize<ImportParameters>(job.ParametersJson, StoredJson) ?? new ImportParameters(null, false, false);
+
+    private static ImportReportDto? ReportOf(JobView job) =>
+        job.ReportJson is null ? null : JsonSerializer.Deserialize<ImportReportDto>(job.ReportJson, StoredJson);
+
+    private static ImportJobDto ToDto(JobView job, string status, DateTimeOffset? finishedAt, ImportParameters parameters, ImportReportDto? report) =>
+        new(
+            job.Id,
+            job.Kind,
+            status,
+            job.Filename,
+            report?.Rows,
+            report?.Valid,
+            report?.Errors,
+            report?.Warnings,
+            report?.Unchanged,
+            job.CreatedAt,
+            finishedAt,
+            job.ExpiresAt,
+            job.FacultyId,
+            job.SemesterId,
+            parameters.AcceptedWarnings,
+            report);
+
+    private static readonly Action<ILogger, Guid, string, Exception?> LogFailed =
+        LoggerMessage.Define<Guid, string>(LogLevel.Error, new EventId(1, nameof(LogFailed)), "The import job {JobId} failed with {ExceptionType}.");
+}

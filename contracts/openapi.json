@@ -8658,6 +8658,427 @@
           }
         ]
       }
+    },
+    "/api/v1/imports/templates/{kind}": {
+      "get": {
+        "tags": [
+          "Exchange"
+        ],
+        "summary": "Downloads the Excel template of an import kind: a data sheet with a bilingual header and validation lists, and an instruction sheet.",
+        "operationId": "getImportTemplate",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/imports/{kind}": {
+      "post": {
+        "tags": [
+          "Exchange"
+        ],
+        "summary": "Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit.",
+        "operationId": "uploadImport",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportUploadForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "tags": [
+          "Exchange"
+        ],
+        "summary": "Returns the state and the report of an import job; only the user who uploaded the file sees it.",
+        "operationId": "getImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/imports/{id}/commit": {
+      "post": {
+        "tags": [
+          "Exchange"
+        ],
+        "summary": "Applies a previewed import in one transaction: valid rows are applied, rows with errors are skipped and reported, and a change of the data since the preview stops it with 409.",
+        "operationId": "commitImport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours.",
+            "schema": {
+              "maxLength": 128,
+              "minLength": 8,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ImportCommitRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "true when the response was stored by an earlier request with the same Idempotency-Key.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJobDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Gone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -10705,6 +11126,484 @@
           }
         },
         "description": "A node of GroupTreeDto with its children."
+      },
+      "IFormFile": {
+        "type": "string",
+        "format": "binary"
+      },
+      "ImportChangeDto": {
+        "required": [
+          "row",
+          "class",
+          "key",
+          "columns"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "description": "The row as numbered in the file.",
+            "format": "int32"
+          },
+          "class": {
+            "type": "string",
+            "description": "`created` or `updated`."
+          },
+          "key": {
+            "type": "string",
+            "description": "The natural key of the entity."
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportColumnChangeDto"
+            },
+            "description": "The columns that change, with the old and the new value."
+          }
+        },
+        "description": "What one row changes in the registry."
+      },
+      "ImportColumnChangeDto": {
+        "required": [
+          "column",
+          "old",
+          "new"
+        ],
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "string",
+            "description": "The template column key."
+          },
+          "old": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value in the registry before; null for a new entity or an empty value."
+          },
+          "new": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The value after the import; null when empty."
+          }
+        },
+        "description": "One column of an updated or created row."
+      },
+      "ImportCommitRequest": {
+        "type": "object",
+        "properties": {
+          "acceptWarnings": {
+            "type": "boolean",
+            "description": "True to apply an import whose preview has warnings.",
+            "default": false
+          },
+          "createMissingBuildings": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True to create the buildings a rooms file names that do not exist; absent keeps the choice made at the upload."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /imports/{id}/commit`; every member is optional."
+      },
+      "ImportFailureDto": {
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The stable problem code."
+          },
+          "message": {
+            "type": "string",
+            "description": "An English description."
+          }
+        },
+        "description": "Why an import job failed."
+      },
+      "ImportIssueDto": {
+        "required": [
+          "row",
+          "column",
+          "severity",
+          "code",
+          "message",
+          "suggestion",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "description": "The row as numbered in the file; the header is row 1.",
+            "format": "int32"
+          },
+          "column": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The template column key, or null when the problem concerns the whole row or file."
+          },
+          "severity": {
+            "type": "string",
+            "description": "`error` or `warning`."
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable problem code."
+          },
+          "message": {
+            "type": "string",
+            "description": "An English description; clients compose their own text from the code."
+          },
+          "suggestion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A likely correction, when one is known."
+          },
+          "value": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The offending value, when there is one."
+          }
+        },
+        "description": "A problem at one row or cell of an imported file."
+      },
+      "ImportJobDto": {
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "filename",
+          "rows",
+          "valid",
+          "errors",
+          "warnings",
+          "unchanged",
+          "createdAt",
+          "finishedAt",
+          "expiresAt",
+          "facultyId",
+          "semesterId",
+          "acceptedWarnings",
+          "report"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier of the job.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "One of `rooms`, `teachers`, `curricula`, `courses`, `groups`, `users`."
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `uploaded`, `validating`, `validated`, `invalid`, `committing`, `committed`, `failed`, `expired`."
+          },
+          "filename": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the uploaded file."
+          },
+          "rows": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Data rows in the file; null until the file is read.",
+            "format": "int32"
+          },
+          "valid": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Rows without an error.",
+            "format": "int32"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Rows with an error.",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Warnings found (rows and file).",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Rows that match the registry exactly and need no write.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the file was uploaded.",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the preview or the commit finished.",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "When the job and its file are discarded.",
+            "format": "date-time"
+          },
+          "facultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty the import is for, for the kinds a faculty owns.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The semester the import is for, when it has one.",
+            "format": "uuid"
+          },
+          "acceptedWarnings": {
+            "type": "boolean",
+            "description": "True once a commit accepted the warnings of the preview."
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The row-level report; null until the file is read.",
+                "$ref": "#/components/schemas/ImportReportDto"
+              }
+            ]
+          }
+        },
+        "description": "An import job: the state of an uploaded file and, once it is read, the report of the preview or the commit."
+      },
+      "ImportMappedRowDto": {
+        "required": [
+          "row",
+          "entityId"
+        ],
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "integer",
+            "description": "The row as numbered in the file.",
+            "format": "int32"
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The entity identifier; null for a skipped row.",
+            "format": "uuid"
+          }
+        },
+        "description": "A file row and the entity it corresponds to."
+      },
+      "ImportMappingDto": {
+        "required": [
+          "created",
+          "updated",
+          "unchanged",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportMappedRowDto"
+            },
+            "description": "Rows that create an entity, with its identifier."
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportMappedRowDto"
+            },
+            "description": "Rows that change an entity."
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportMappedRowDto"
+            },
+            "description": "Rows that match an entity exactly."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportMappedRowDto"
+            },
+            "description": "Rows that were not applied because they have an error."
+          }
+        },
+        "description": "The correspondence between file rows and registry entities."
+      },
+      "ImportReportDto": {
+        "required": [
+          "rows",
+          "valid",
+          "errors",
+          "warnings",
+          "unchanged",
+          "issues",
+          "truncated",
+          "changes",
+          "mapping",
+          "fingerprint",
+          "failure"
+        ],
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "description": "Data rows in the file.",
+            "format": "int32"
+          },
+          "valid": {
+            "type": "integer",
+            "description": "Rows without an error.",
+            "format": "int32"
+          },
+          "errors": {
+            "type": "integer",
+            "description": "Rows with an error.",
+            "format": "int32"
+          },
+          "warnings": {
+            "type": "integer",
+            "description": "Warnings found.",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "description": "Rows that match the registry exactly.",
+            "format": "int32"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportIssueDto"
+            },
+            "description": "The problems, ordered by row; at most 1 000."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when there were more than 1 000 problems."
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportChangeDto"
+            },
+            "description": "For each created or updated row, what changes, column by column."
+          },
+          "mapping": {
+            "description": "The registry entity each row corresponds to.",
+            "$ref": "#/components/schemas/ImportMappingDto"
+          },
+          "fingerprint": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A digest of the classification of every row; a commit whose digest differs is refused as stale."
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Why the job failed, when it did.",
+                "$ref": "#/components/schemas/ImportFailureDto"
+              }
+            ]
+          }
+        },
+        "description": "The report of a preview or a commit (P09 fragment P09.7)."
+      },
+      "ImportUploadForm": {
+        "required": [
+          "file"
+        ],
+        "type": "object",
+        "properties": {
+          "file": {
+            "description": "The workbook (.xlsx) or text table (.csv).",
+            "$ref": "#/components/schemas/IFormFile"
+          },
+          "separator": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The CSV separator, `;`, `,` or `tab`; detected when absent."
+          },
+          "semesterId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The semester the import is for, when the kind has one.",
+            "format": "uuid"
+          },
+          "facultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty the import is for; required for the kinds a faculty owns.",
+            "format": "uuid"
+          },
+          "createMissingBuildings": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True to create the buildings a rooms file names that do not exist."
+          }
+        },
+        "description": "The form of `POST /imports/{kind}`; read by the endpoint itself, so an oversized body is a 413, and described to OpenAPI here."
       },
       "InstitutionDto": {
         "required": [
@@ -13467,6 +14366,9 @@
     },
     {
       "name": "Calendar"
+    },
+    {
+      "name": "Exchange"
     },
     {
       "name": "Identity"

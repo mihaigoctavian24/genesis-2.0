@@ -12,7 +12,7 @@ public sealed class SRS_LEG_01_PersonalDataInventoryTests(PostgresFixture fixtur
 {
     private const string DeclaredFile = "personal-data.txt";
 
-    /// <summary>Columns recognised by name: e-mail, names, titles, phone numbers, network addresses and user agents.</summary>
+    /// <summary>Columns recognised by name (e-mail, names, titles, phone numbers, network addresses, user agents) and the few listed by hand.</summary>
     private const string InventorySql =
         """
         SELECT personal_column FROM (
@@ -24,7 +24,8 @@ public sealed class SRS_LEG_01_PersonalDataInventoryTests(PostgresFixture fixtur
           AND (c.column_name ~ '(^|_)(email|display_name|first_name|last_name|full_name|title|phone|ip|ip_address|user_agent)$'
                OR c.table_name || '.' || c.column_name IN (
                   'teacher.full_name', 'teacher.academic_title', 'teacher.email',
-                  'teacher_unavailability.reason', 'push_subscription.endpoint'))
+                  'teacher_unavailability.reason', 'push_subscription.endpoint',
+                  'exchange_job.input_file', 'exchange_job.input_filename'))
         ) found
         ORDER BY personal_column COLLATE "C"
         """;

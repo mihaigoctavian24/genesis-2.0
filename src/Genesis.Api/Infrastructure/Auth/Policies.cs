@@ -62,4 +62,7 @@ public static class Policies
 
     /// <summary>Reading and changing one teacher and their availability: administrator, general secretariat, faculty secretariat or teacher (what each may do is decided in the service).</summary>
     public const string TeacherSelfService = "teachers.item";
+
+    /// <summary>Using the file imports: administrator, general secretariat or faculty secretariat (what each may import is decided per kind in the service).</summary>
+    public const string ImportsUse = "imports.use";
 }

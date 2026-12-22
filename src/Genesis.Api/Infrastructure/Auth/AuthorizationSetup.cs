@@ -52,7 +52,8 @@ public static class AuthorizationSetup
                 RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
             .AddPolicy(
                 Policies.GroupStudentsWrite,
-                RolePolicy(AppRoles.Admin, AppRoles.FacultySecretariat));
+                RolePolicy(AppRoles.Admin, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.ImportsUse, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat));
         services.Replace(ServiceDescriptor.Singleton<IAuthorizationMiddlewareResultHandler, MfaAwareResultHandler>());
         services.AddScoped<IAuthorizationHandler, RoleRequirementHandler>();
 

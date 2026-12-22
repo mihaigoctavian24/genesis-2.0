@@ -255,4 +255,40 @@ public static class ErrorCodes
 
     /// <summary>The header of the file names a column the template does not define; used as a warning.</summary>
     public const string ExchangeImportUnknownColumn = "exchange.import.unknown_column";
+
+    /// <summary>The data changed between the preview and the commit of an import, so nothing was written; used with 409.</summary>
+    public const string ExchangeImportStale = "exchange.import.stale";
+
+    /// <summary>The preview has warnings and the commit did not accept them; used with 422.</summary>
+    public const string ExchangeImportWarningsNotAccepted = "exchange.import.warnings_not_accepted";
+
+    /// <summary>The import has no valid row (or the file has no data rows); used with 422.</summary>
+    public const string ExchangeImportInvalid = "exchange.import.invalid";
+
+    /// <summary>No import is available for this kind of file yet; used with 422.</summary>
+    public const string ExchangeImportKindUnavailable = "exchange.import.kind_unavailable";
+
+    /// <summary>The import job passed its expiry and its file was discarded; used with 410.</summary>
+    public const string ExchangeJobExpired = "exchange.job.expired";
+
+    /// <summary>The import job is not in a state the operation accepts (for example it was already committed); used with 409.</summary>
+    public const string ExchangeJobInvalidState = "exchange.job.invalid_state";
+
+    /// <summary>The import ended in an unexpected failure; the job is <c>failed</c>.</summary>
+    public const string ExchangeImportFailed = "exchange.import.failed";
+
+    /// <summary>A row depends on a row that has an error, so it cannot be applied either; used as a row issue.</summary>
+    public const string ExchangeImportDependsOnRow = "exchange.import.depends_on_row";
+
+    /// <summary>A cell that must hold a whole number does not; used as a row issue.</summary>
+    public const string ExchangeImportNotAnInteger = "exchange.import.not_an_integer";
+
+    /// <summary>The row repeats the natural key of an earlier row of the file; used as a row issue.</summary>
+    public const string ExchangeImportDuplicateInFile = "exchange.import.duplicate_in_file";
+
+    /// <summary>The row names an entity that does not exist; used as a row issue.</summary>
+    public const string ExchangeImportReferenceNotFound = "exchange.import.reference_not_found";
+
+    /// <summary>The row needs a building that does not exist and that the commit creates when confirmed; used as a row warning.</summary>
+    public const string ExchangeImportBuildingCreated = "exchange.import.building_created";
 }
