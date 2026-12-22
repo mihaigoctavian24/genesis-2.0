@@ -3,7 +3,13 @@ import { withSerwist } from "@serwist/turbopack";
 import createNextIntlPlugin from "next-intl/plugin";
 import { buildEnforcedCsp } from "./src/lib/security/csp";
 
-const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+// Messages are compiled at build time, so the browser does not ship the ICU message parser.
+const withNextIntl = createNextIntlPlugin({
+  requestConfig: "./src/i18n/request.ts",
+  experimental: {
+    messages: { path: "./messages", format: "json", locales: "infer", precompile: true },
+  },
+});
 
 const securityHeaders = [
   // No `preload` until the university domain is decided (Phase 14): preload lists are hard to leave.

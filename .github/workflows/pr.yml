@@ -211,7 +211,7 @@ jobs:
 
       # The signed-in pages redirect an anonymous browser, so Lighthouse cannot weigh them: their up-front
       # JavaScript is checked from the build output against the same budget.
-      - name: JavaScript budget of the prerendered pages
+      - name: JavaScript budget of every route
         run: npm run budget:js
 
       # Both smokes run against the standalone server, the one the image ships, not `next start`.

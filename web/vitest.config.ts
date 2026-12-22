@@ -8,6 +8,6 @@ export default defineConfig({
   test: {
     environment: "node",
     server: { deps: { inline: ["next-intl"] } },
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
   },
 });

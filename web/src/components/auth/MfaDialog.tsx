@@ -1,17 +1,13 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { registerVerifier } from "@/lib/auth/mfa-bus";
 import { meQuery } from "@/lib/query/resources";
-import { AuthDialog } from "./AuthDialog";
-import { ShieldCheckIcon } from "./icons";
-import { hintClass } from "./styles";
 
-// The step carries the Supabase client, so it loads when the dialog first opens.
-const SecondFactorStep = lazy(() =>
-  import("./SecondFactorStep").then((module) => ({ default: module.SecondFactorStep })),
+// Every signed-in page mounts this listener, so the window itself loads when the dialog first opens.
+const MfaWindow = lazy(() =>
+  import("./MfaWindow").then((module) => ({ default: module.MfaWindow })),
 );
 
 /*
@@ -20,7 +16,6 @@ const SecondFactorStep = lazy(() =>
  * is verified.
  */
 export function MfaDialog() {
-  const t = useTranslations("Auth");
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const resolver = useRef<((verified: boolean) => void) | undefined>(undefined);
@@ -55,17 +50,8 @@ export function MfaDialog() {
     return null;
   }
   return (
-    <AuthDialog
-      title={t("second.dialogTitle")}
-      icon={<ShieldCheckIcon className="size-4" />}
-      closeLabel={t("dialog.close")}
-      dismissOnVeil={false}
-      onClose={() => finish(false)}
-    >
-      <p className={hintClass}>{t("second.dialogHint")}</p>
-      <Suspense fallback={null}>
-        <SecondFactorStep onDone={() => finish(true)} onCancel={() => finish(false)} />
-      </Suspense>
-    </AuthDialog>
+    <Suspense fallback={null}>
+      <MfaWindow onDone={() => finish(true)} onCancel={() => finish(false)} />
+    </Suspense>
   );
 }
