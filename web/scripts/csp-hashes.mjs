@@ -4,7 +4,7 @@
 // the second build ships the proxy that knows the hashes of the first one. The build id is fixed (next.config.ts), so
 // the HTML of both passes is the same, and `check-csp-hashes.mjs` proves it. Run after `next build`.
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -40,6 +40,29 @@ export function readBuildId(nextDir) {
   return readFileSync(join(nextDir, "BUILD_ID"), "utf8").trim();
 }
 
+/** A listing of where the build put its HTML, for the error of a missing page (CI logs are the only view of it). */
+function describeBuildOutput(nextDir) {
+  const found = [];
+  const walk = (dir, depth) => {
+    if (depth > 6 || !existsSync(dir)) {
+      return;
+    }
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== "cache") {
+          walk(path, depth + 1);
+        }
+      } else if (entry.name.endsWith(".html")) {
+        found.push(path);
+      }
+    }
+  };
+  walk(nextDir, 0);
+  walk(join(root, ".vercel"), 0);
+  return `HTML files found:\n${found.map((path) => `  ${path}`).join("\n") || "  none"}`;
+}
+
 /** The hashes of every prerendered page of a build; a required page that is missing is an error. */
 export function collectHashes(nextDir) {
   const routes = {};
@@ -47,6 +70,7 @@ export function collectHashes(nextDir) {
     const path = join(nextDir, "server", "app", file);
     if (!existsSync(path)) {
       if (required) {
+        console.error(describeBuildOutput(nextDir));
         throw new Error(`the build has no ${file}; the prerendered pages changed`);
       }
       continue;
