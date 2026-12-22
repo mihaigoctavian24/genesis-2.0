@@ -419,6 +419,30 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # What occupies rooms is read by the secretariats and administrators; a faculty secretariat sees no titles on the commitments of
+  # other faculties (the redaction is tested in SRS_SPA_07_OccupancyTests).
+  - id: getRoomOccupancy
+    request: { route: "GET /api/v1/rooms/{room}/occupancy?semester={semester}&week=1" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getOccupancyHeatmap
+    request: { route: "GET /api/v1/semesters/{semester}/occupancy-heatmap?week=1" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   - id: patchRoom
     request:
       route: "PATCH /api/v1/rooms/{room}"
@@ -923,6 +947,18 @@ endpoints:
       admin: { aal1: mfa, aal2: allow }
       general_secretariat: { aal1: mfa, aal2: allow }
       faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # The command-centre aggregate shows every faculty's stage, so it is for the general secretariat and the administrators only.
+  - id: getSemesterDashboard
+    request: { route: "GET /api/v1/semesters/{semester}/dashboard" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: deny
       dean_office: deny
       teacher: deny
       student: deny

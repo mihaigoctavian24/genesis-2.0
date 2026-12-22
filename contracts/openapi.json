@@ -8745,6 +8745,212 @@
         ]
       }
     },
+    "/api/v1/rooms/{id}/occupancy": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "What occupies a room during a teaching week (semester is an identifier or current): the live commitments of the room, its parts and its whole, with the faculty and kind of each and the bookings of the general secretariat told apart; a faculty secretariat sees no title on the commitments of other faculties; answers 304 to a matching If-None-Match.",
+        "operationId": "getRoomOccupancy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomOccupancyDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/semesters/{id}/occupancy-heatmap": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "How crowded the active physical rooms are in a teaching week (the id is a semester identifier or current; the week defaults to the current one): for each weekday and teaching slot, the share of rooms with a live commitment, filtered by building and room type; answers 304 to a matching If-None-Match.",
+        "operationId": "getOccupancyHeatmap",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "week",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "building",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roomType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OccupancyHeatmapDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/imports/templates/{kind}": {
       "get": {
         "tags": [
@@ -9191,7 +9397,7 @@
         "tags": [
           "Exchange"
         ],
-        "summary": "The onboarding checklist of a faculty for a semester: programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match.",
+        "summary": "The onboarding checklist of a faculty for a semester (an identifier, or current for the semester in progress or the next one): programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match.",
         "operationId": "getFacultyChecklist",
         "parameters": [
           {
@@ -9207,8 +9413,7 @@
             "name": "semester",
             "in": "query",
             "schema": {
-              "type": "string",
-              "format": "uuid"
+              "type": "string"
             }
           }
         ],
@@ -9258,6 +9463,75 @@
           },
           "422": {
             "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/semesters/{id}/dashboard": {
+      "get": {
+        "tags": [
+          "Exchange"
+        ],
+        "summary": "The command-centre aggregate of a semester (an identifier, or current for the semester in progress or the next one) in one response: the semester and its phase, each faculty's stage, the rooms, and the items that need the general secretariat; the sections without a source yet are empty; answers 304 to a matching If-None-Match.",
+        "operationId": "getSemesterDashboard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SemesterDashboardDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10815,6 +11089,40 @@
         "additionalProperties": false,
         "description": "Body of `PATCH /departments/{id}`; a null member is absent (F-15). The code never changes."
       },
+      "EscalationItemDto": {
+        "required": [
+          "threadId",
+          "ownerFacultyId",
+          "title",
+          "dueAt"
+        ],
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string",
+            "description": "The thread.",
+            "format": "uuid"
+          },
+          "ownerFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty that owns it, when there is one.",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "What it is about."
+          },
+          "dueAt": {
+            "type": "string",
+            "description": "When an answer is due.",
+            "format": "date-time"
+          }
+        },
+        "description": "A cross-faculty thread that was escalated. Always listed empty until conflict threads exist."
+      },
       "FacultyCreate": {
         "required": [
           "shortCode",
@@ -10954,6 +11262,100 @@
         },
         "additionalProperties": false,
         "description": "Body of `PATCH /faculties/{id}`; a null member is absent (F-15). The short code never changes."
+      },
+      "FacultyStageDto": {
+        "required": [
+          "facultyId",
+          "shortCode",
+          "checklistStatus",
+          "steps",
+          "timetableStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty.",
+            "format": "uuid"
+          },
+          "shortCode": {
+            "type": "string",
+            "description": "Its short code."
+          },
+          "checklistStatus": {
+            "type": "string",
+            "description": "One of `done` (every onboarding step done), `missing` (every step missing) or `incomplete`."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingStepDto"
+            },
+            "description": "The six onboarding steps, as in the checklist of the faculty."
+          },
+          "timetableStatus": {
+            "type": "string",
+            "description": "The state of the faculty's timetable. Always `none` until timetables are generated and published."
+          }
+        },
+        "description": "Where one faculty stands in the planning of the semester."
+      },
+      "ForceMajeureItemDto": {
+        "required": [
+          "id",
+          "facultyId",
+          "requestedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The request.",
+            "format": "uuid"
+          },
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty that asked.",
+            "format": "uuid"
+          },
+          "requestedAt": {
+            "type": "string",
+            "description": "When it was made.",
+            "format": "date-time"
+          }
+        },
+        "description": "A force-majeure request waiting for a decision. Always listed empty until force majeure exists."
+      },
+      "GenerationItemDto": {
+        "required": [
+          "runId",
+          "facultyId",
+          "status",
+          "startedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "description": "The run.",
+            "format": "uuid"
+          },
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty it generates for.",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "description": "The state of the run."
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "When it started.",
+            "format": "date-time"
+          }
+        },
+        "description": "A generation run. Always listed empty until timetables are generated."
       },
       "GenesisProblem": {
         "required": [
@@ -11378,6 +11780,44 @@
           }
         },
         "description": "A node of GroupTreeDto with its children."
+      },
+      "HeatmapCellDto": {
+        "required": [
+          "day",
+          "start",
+          "end",
+          "percent",
+          "busyRooms"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "description": "ISO weekday, 1 = Monday to 7 = Sunday.",
+            "format": "int32"
+          },
+          "start": {
+            "type": "string",
+            "description": "Start of the slot, in the institution's time zone.",
+            "format": "time"
+          },
+          "end": {
+            "type": "string",
+            "description": "End of the slot, exclusive.",
+            "format": "time"
+          },
+          "percent": {
+            "type": "number",
+            "description": "Rooms with a live commitment that overlaps the slot, over the active rooms, from 0 to 100 with one decimal.",
+            "format": "double"
+          },
+          "busyRooms": {
+            "type": "integer",
+            "description": "The rooms behind the percentage.",
+            "format": "int32"
+          }
+        },
+        "description": "The share of active rooms in use in one slot of one weekday."
       },
       "IFormFile": {
         "type": "string",
@@ -12236,6 +12676,86 @@
           }
         },
         "description": "Second-factor state of the caller."
+      },
+      "OccupancyEntryDto": {
+        "required": [
+          "startsAt",
+          "endsAt",
+          "facultyId",
+          "sourceKind",
+          "isSgBooking",
+          "status",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "description": "Start instant.",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "End instant, exclusive.",
+            "format": "date-time"
+          },
+          "facultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty the commitment belongs to; null for a commitment of the general secretariat.",
+            "format": "uuid"
+          },
+          "sourceKind": {
+            "type": "string",
+            "description": "One of `occurrence` (a published timetable session), `event`, `exam`, `maintenance`, `hold` or `proposal`."
+          },
+          "isSgBooking": {
+            "type": "boolean",
+            "description": "True when the general secretariat made the booking (it comes from a booking and belongs to no faculty), so a view can tell it from the hours of the faculties."
+          },
+          "status": {
+            "type": "string",
+            "description": "Either `confirmed` or `held`."
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the commitment is for. Null when the caller is a faculty secretariat and the commitment belongs to another faculty or to the general secretariat."
+          }
+        },
+        "description": "One live commitment on a room during a teaching week."
+      },
+      "OccupancyHeatmapDto": {
+        "required": [
+          "week",
+          "cells",
+          "activeRooms"
+        ],
+        "type": "object",
+        "properties": {
+          "week": {
+            "type": "integer",
+            "description": "The teaching week, from 1.",
+            "format": "int32"
+          },
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HeatmapCellDto"
+            },
+            "description": "One cell per weekday and teaching slot of the time grids, by day and start."
+          },
+          "activeRooms": {
+            "type": "integer",
+            "description": "The active physical rooms the percentages are taken over (after the building and room-type filters).",
+            "format": "int32"
+          }
+        },
+        "description": "How crowded the rooms are during one teaching week, by weekday and slot."
       },
       "OfferingCreate": {
         "required": [
@@ -13345,6 +13865,46 @@
         "additionalProperties": false,
         "description": "Body of `PUT /room-features/{key}`: creates the feature or replaces its definition."
       },
+      "RoomOccupancyDto": {
+        "required": [
+          "roomId",
+          "week",
+          "from",
+          "to",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "description": "The room.",
+            "format": "uuid"
+          },
+          "week": {
+            "type": "integer",
+            "description": "The teaching week, from 1.",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "description": "Monday of the week.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Sunday of the week.",
+            "format": "date"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OccupancyEntryDto"
+            },
+            "description": "The live commitments of the room, of its parts and of its whole, by start; one entry for a use that the ledger mirrored on the whole and its parts."
+          }
+        },
+        "description": "What occupies a room during one teaching week."
+      },
       "RoomPatch": {
         "type": "object",
         "properties": {
@@ -13420,6 +13980,26 @@
         },
         "additionalProperties": false,
         "description": "Body of `PATCH /rooms/{id}`; a null member is absent (F-15). Deactivating a room, lowering its capacity or changing\nits type is refused while a published timetable still uses the room."
+      },
+      "RoomsSummaryDto": {
+        "required": [
+          "activeRooms",
+          "sgBookingsThisWeek"
+        ],
+        "type": "object",
+        "properties": {
+          "activeRooms": {
+            "type": "integer",
+            "description": "Active physical rooms.",
+            "format": "int32"
+          },
+          "sgBookingsThisWeek": {
+            "type": "integer",
+            "description": "Bookings of the general secretariat that have a live commitment during the current calendar week.",
+            "format": "int32"
+          }
+        },
+        "description": "The rooms at a glance."
       },
       "RuleContradictionDto": {
         "required": [
@@ -14034,6 +14614,65 @@
         "additionalProperties": false,
         "description": "A semester created together with its academic year."
       },
+      "SemesterDashboardDto": {
+        "required": [
+          "semester",
+          "faculties",
+          "rooms",
+          "forceMajeure",
+          "escalations",
+          "generations",
+          "unresolvedCouplings"
+        ],
+        "type": "object",
+        "properties": {
+          "semester": {
+            "description": "The semester.",
+            "$ref": "#/components/schemas/SemesterSummaryDto"
+          },
+          "faculties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FacultyStageDto"
+            },
+            "description": "The active faculties by short code."
+          },
+          "rooms": {
+            "description": "The rooms at a glance.",
+            "$ref": "#/components/schemas/RoomsSummaryDto"
+          },
+          "forceMajeure": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForceMajeureItemDto"
+            },
+            "description": "Pending force-majeure requests; empty until force majeure exists."
+          },
+          "escalations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EscalationItemDto"
+            },
+            "description": "Escalated threads; empty until conflict threads exist."
+          },
+          "generations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GenerationItemDto"
+            },
+            "description": "Generation runs; empty until timetables are generated."
+          },
+          "unresolvedCouplings": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Couplings without a resolution; null until couplings exist.",
+            "format": "int32"
+          }
+        },
+        "description": "What the command centre shows, in one response: the semester and its phase, each faculty's stage, the rooms, and the items\nthat need the general secretariat. The sections whose source does not exist yet are present and empty (or null)."
+      },
       "SemesterDto": {
         "required": [
           "id",
@@ -14112,6 +14751,73 @@
         },
         "additionalProperties": false,
         "description": "Body of `PATCH /semesters/{id}`; a null member is absent and leaves the value unchanged (F-15)."
+      },
+      "SemesterSummaryDto": {
+        "required": [
+          "id",
+          "academicYearId",
+          "number",
+          "startDate",
+          "endDate",
+          "status",
+          "weekCount",
+          "currentWeek",
+          "currentPhase"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "academicYearId": {
+            "type": "string",
+            "description": "The academic year it belongs to; the label comes from the academic years.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "description": "Semester number within its academic year.",
+            "format": "int32"
+          },
+          "startDate": {
+            "type": "string",
+            "description": "First day.",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "Last day.",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `setup`, `planning`, `teaching`, `archived`."
+          },
+          "weekCount": {
+            "type": "integer",
+            "description": "Number of teaching weeks.",
+            "format": "int32"
+          },
+          "currentWeek": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The teaching week that contains today in the institution's time zone; null outside the teaching weeks.",
+            "format": "int32"
+          },
+          "currentPhase": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The planning phase (0 to 5) whose window contains today; null when none does.",
+            "format": "int32"
+          }
+        },
+        "description": "The semester a dashboard describes."
       },
       "SeriesDiffDto": {
         "required": [

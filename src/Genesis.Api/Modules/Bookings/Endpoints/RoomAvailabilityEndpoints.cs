@@ -16,6 +16,7 @@ public static class BookingsEndpoints
     public static RouteGroupBuilder MapBookingsEndpoints(this RouteGroupBuilder v1)
     {
         v1.MapRoomAvailabilityEndpoints();
+        v1.MapOccupancyEndpoints();
         return v1;
     }
 }
