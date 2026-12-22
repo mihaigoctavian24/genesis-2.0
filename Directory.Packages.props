@@ -35,6 +35,12 @@
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Spreadsheet files">
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <!-- ClosedXML accepts SixLabors.Fonts [1.0.0, 3.0.0); 2.x and later carry the Six Labors Split License, which the licence allow-list does not admit. -->
+    <PackageVersion Include="SixLabors.Fonts" Version="1.0.1" />
+  </ItemGroup>
+
   <ItemGroup Label="Cache and realtime">
     <PackageVersion Include="StackExchange.Redis" Version="3.6.0" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Hybrid" Version="11.1.0" />
