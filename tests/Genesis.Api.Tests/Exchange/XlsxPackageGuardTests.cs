@@ -149,6 +149,74 @@ public sealed class XlsxPackageGuardTests
         XlsxPackageGuard.Check(new MemoryStream(bytes)).Should().NotBeNull();
     }
 
+    [Fact]
+    public void ASheetWithMoreCellsThanAnImportAcceptsIsRefusedBeforeTheWorkbookLibraryLoadsIt()
+    {
+        // 5,002 rows of 64 cells: more than the 5,001 rows and 64 columns an import reads, stored uncompressed so no ratio check fires.
+        var sheet = new System.Text.StringBuilder("""<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>""");
+        for (var r = 1; r <= ImportLimits.MaxDataRows + 2; r++)
+        {
+            sheet.Append("<row>");
+            for (var c = 0; c < ImportLimits.MaxColumns; c++)
+            {
+                sheet.Append("<c><v>1</v></c>");
+            }
+
+            sheet.Append("</row>");
+        }
+
+        sheet.Append("</sheetData></worksheet>");
+        var stream = ExchangeFiles.WithEntries(Normal(), CompressionLevel.NoCompression, Part("xl/worksheets/sheet1.xml", sheet.ToString()));
+
+        var error = XlsxPackageGuard.Check(stream);
+
+        error!.Code.Should().Be(ErrorCodes.ExchangeImportInvalidFormat);
+        error.Message.Should().Contain("cells");
+    }
+
+    [Fact]
+    public void TooManySharedTextsAreRefused()
+    {
+        var strings = string.Concat(Enumerable.Repeat("<si><t>x</t></si>", 11));
+        var xml = $"""<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">{strings}</sst>""";
+        var stream = ExchangeFiles.WithEntries(Normal(), Part("xl/sharedStrings.xml", xml));
+
+        XlsxPackageGuard.Check(stream, new XlsxGuardLimits(MaxCellsPerPart: 10))!.Message.Should().Contain("shared texts");
+    }
+
+    [Fact]
+    public void ADtdInAnXmlPartStoredUnderAnotherExtensionIsRefused()
+    {
+        // OPC takes the content type from [Content_Types].xml, so a worksheet may be stored as a .dat part.
+        const string dtd = """<?xml version="1.0"?><!DOCTYPE worksheet [<!ENTITY x "boom">]><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>""";
+        using var normal = Normal();
+        var types = ExchangeFiles.ContentTypesWith(
+            normal, """<Override PartName="/xl/worksheets/sheet9.dat" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>""");
+        var stream = ExchangeFiles.WithEntries(normal, ("[Content_Types].xml", types), Part("xl/worksheets/sheet9.dat", dtd));
+
+        XlsxPackageGuard.Check(stream)!.Message.Should().Contain("DTD");
+    }
+
+    [Fact]
+    public void ADtdInAPartWithoutAnyContentTypeIsRefused()
+    {
+        const string dtd = """<?xml version="1.0"?><!DOCTYPE x [<!ENTITY y "boom">]><x/>""";
+        var stream = ExchangeFiles.WithEntries(Normal(), Part("xl/custom/data.unknown", dtd));
+
+        XlsxPackageGuard.Check(stream)!.Message.Should().Contain("DTD");
+    }
+
+    [Fact]
+    public void ABinaryPartDeclaredAsAnImageIsNotParsed()
+    {
+        using var normal = Normal();
+        var types = ExchangeFiles.ContentTypesWith(normal, """<Default Extension="png" ContentType="image/png"/>""");
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x3C, 0x21, 0x44 };
+        var stream = ExchangeFiles.WithEntries(normal, ("[Content_Types].xml", types), ("xl/media/image1.png", png));
+
+        XlsxPackageGuard.Check(stream).Should().BeNull();
+    }
+
     private static int IndexOf(byte[] haystack, byte[] needle, int start)
     {
         var index = haystack.AsSpan(start).IndexOf(needle);
