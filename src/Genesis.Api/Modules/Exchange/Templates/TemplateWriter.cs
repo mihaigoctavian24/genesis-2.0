@@ -46,7 +46,7 @@ internal static class TemplateWriter
             sheet.Column(number).Width = WidthOf(column);
 
             var header = sheet.Cell(1, number);
-            header.Value = column.BilingualHeader;
+            SetText(header, column.BilingualHeader);
             header.Style.Font.Bold = true;
             header.Style.Fill.BackgroundColor = HeaderFill;
             header.Style.Alignment.WrapText = true;
@@ -94,8 +94,14 @@ internal static class TemplateWriter
         }
 
         cell.Style.NumberFormat.Format = "@";
+        SetText(cell, value);
+    }
+
+    /// <summary>Writes text that a spreadsheet must never take for a formula (<see cref="SpreadsheetText"/>).</summary>
+    private static void SetText(IXLCell cell, string value)
+    {
         cell.Value = value;
-        cell.Style.IncludeQuotePrefix = value[0] is '=' or '+' or '-' or '@';
+        cell.Style.IncludeQuotePrefix = SpreadsheetText.LooksLikeFormula(value);
     }
 
     private static void AddValidation(IXLRange cells, ColumnDefinition column)
@@ -160,7 +166,7 @@ internal static class TemplateWriter
         for (var i = 0; i < heads.Length; i++)
         {
             var cell = sheet.Cell(row, i + 1);
-            cell.Value = heads[i];
+            SetText(cell, heads[i]);
             cell.Style.Font.Bold = true;
             cell.Style.Fill.BackgroundColor = HeaderFill;
         }
@@ -168,10 +174,10 @@ internal static class TemplateWriter
         row++;
         foreach (var column in definition.Columns)
         {
-            sheet.Cell(row, 1).Value = column.BilingualHeader;
-            sheet.Cell(row, 2).Value = column.Required ? "da / yes" : "nu / no";
-            sheet.Cell(row, 3).Value = Describe(column);
-            sheet.Cell(row, 4).Value = string.Join(" / ", new[] { column.NoteRo, column.NoteEn }.Where(n => n is not null));
+            SetText(sheet.Cell(row, 1), column.BilingualHeader);
+            SetText(sheet.Cell(row, 2), column.Required ? "da / yes" : "nu / no");
+            SetText(sheet.Cell(row, 3), Describe(column));
+            SetText(sheet.Cell(row, 4), string.Join(" / ", new[] { column.NoteRo, column.NoteEn }.Where(n => n is not null)));
             sheet.Range(row, 1, row, 4).Style.Alignment.WrapText = true;
             sheet.Range(row, 1, row, 4).Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
             row++;
@@ -201,7 +207,7 @@ internal static class TemplateWriter
     private static void Title(IXLWorksheet sheet, int row, string text)
     {
         var cell = sheet.Cell(row, 1);
-        cell.Value = text;
+        SetText(cell, text);
         cell.Style.Font.Bold = true;
         cell.Style.Font.FontSize = 14;
     }
