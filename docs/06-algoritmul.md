@@ -934,7 +934,7 @@ Un algoritm de căutare nu poate distinge o instanță grea de una imposibilă: 
 | grupă supraîncărcată | blocantă, de infezabilitate | „Grupa W: 12 ședințe pe săptămână în fereastra 16:30–20:50 a 4 zile, adică 12 intervale disponibile, fără marjă.” |
 | săli insuficiente pe un prag de capacitate | blocantă, de infezabilitate | „Activitățile de peste 150 de studenți cer mai mult timp decât au liber sălile de această capacitate.” |
 | conflict deja inevitabil între serii fixe | blocantă, de infezabilitate | „Grupa V are două cuplaje fixate de alte facultăți la aceeași oră (marți 11:30, săptămânile 1–7).” → sugestie: cerere de forță majoră |
-| reguli hard contradictorii ale unui profesor comun | blocantă, de infezabilitate | regulile a două facultăți nu lasă nicio poziție comună |
+| reguli hard contradictorii (ale unui profesor comun, sau ale unei ținte și ale țintelor de deasupra ei) | blocantă, de infezabilitate | regulile nu lasă nicio poziție comună: zile fixe („doar în aceste zile”) fără zi comună sau numai cu zile libere, ferestre permise disjuncte, fereastra unei zile acoperită de ferestre blocate |
 | recurență ambiguă | blocantă, de date | „Seminarul U: 10 ședințe în 14 săptămâni — alegeți tiparul.” |
 | cuplaj încă neacceptat | avertisment | cursul cuplat se planifică provizoriu cu grupele ambelor facultăți; orarul nu se poate publica până la decizia celeilalte facultăți |
 

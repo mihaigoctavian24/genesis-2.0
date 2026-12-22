@@ -51,7 +51,8 @@ internal static class RuleViews
             [.. set.DaysOff.Select(d => new CombinedDayDto(d.Day, d.RuleIds))],
             [.. set.FixedDays.Select(d => new CombinedDayDto(d.Day, d.RuleIds))],
             [.. set.BlockedWindows.Select(Interval)],
-            [.. set.AllowedWindows.Select(Interval)]);
+            [.. set.AllowedWindows.Select(Interval)],
+            set.FixedDayRuleIds);
 
     private static CombinedLimitDto? Limit(CombinedLimit? limit) => limit is null ? null : new CombinedLimitDto(limit.Value, limit.RuleIds);
 

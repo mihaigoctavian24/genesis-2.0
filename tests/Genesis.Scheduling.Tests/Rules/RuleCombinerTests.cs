@@ -31,6 +31,33 @@ public sealed class RuleCombinerTests
     }
 
     [Fact]
+    public void SRS_RUL_05_fixed_days_are_the_allowed_days_and_two_faculties_intersect_them()
+    {
+        // CR-C-01: fixed_day means "only on these days" (docs/03 §7, the engine domain D_s), so the stricter set wins.
+        var combined = RuleCombiner.Combine([
+            Rule(1, FacultyA, new RuleParameters.FixedDays([1, 2, 3])),
+            Rule(2, FacultyB, new RuleParameters.FixedDays([2, 3, 4])),
+        ]);
+
+        combined.Hard.FixedDays.Select(d => d.Day).Should().Equal(2, 3);
+        combined.Hard.FixedDays.Should().OnlyContain(d => d.RuleIds.SequenceEqual(new[] { Id(1), Id(2) }));
+        combined.Hard.FixedDayRuleIds.Should().Equal(Id(1), Id(2));
+    }
+
+    [Fact]
+    public void SRS_RUL_05_fixed_days_that_share_no_day_leave_no_allowed_day()
+    {
+        var combined = RuleCombiner.Combine([
+            Rule(1, FacultyA, new RuleParameters.FixedDays([1])),
+            Rule(2, FacultyB, new RuleParameters.FixedDays([3])),
+        ]);
+
+        combined.Hard.FixedDays.Should().BeEmpty();
+        combined.Hard.FixedDayRuleIds.Should().Equal(Id(1), Id(2));
+        combined.Hard.Should().NotBe(ConstraintSet.Empty);
+    }
+
+    [Fact]
     public void SRS_RUL_05_allowed_windows_are_intersected()
     {
         var combined = RuleCombiner.Combine([

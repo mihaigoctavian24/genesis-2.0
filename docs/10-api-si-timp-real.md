@@ -887,6 +887,7 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `academic.offering.busy` | 409 | oferta e modificată de altă cerere care îi ține rândurile; cererea se poate relua |
 | `academic.coupling.not_proposed` · `academic.coupling.reason_required` | 409 · 422 | decizie pe un cuplaj care nu mai e propus; respingere fără motiv |
 | `rules.type.invalid` · `rules.target.not_found` · `rules.params.invalid` · `rules.params.unknown_member` · `rules.strength.fixed` · `rules.weight.invalid` · `rules.alternate_with.invalid` | 422 | scrierea unei reguli încalcă catalogul tipurilor, ținta sau schema parametrilor |
+| `rules.rule.busy` | 409 | altă cerere ține lacătul de care are nevoie scrierea regulii; cererea se poate relua |
 | `availability.teacher.not_affiliated` | 403 / 422 | editarea disponibilității unui profesor neafiliat facultății (403); alocarea la o formație sau atașarea la o regulă a unui profesor neafiliat (422) |
 | `timetabling.preflight.blocking` | 422 | rularea nu pornește din cauza problemelor blocante |
 | `timetabling.run.already_active` | 409 | orarul are deja o rulare activă |

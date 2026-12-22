@@ -11,6 +11,10 @@ public sealed record RuleSet(IReadOnlyList<RuleInput> Rules, IReadOnlyList<int> 
     public IReadOnlyList<RuleInput> Shuffled() =>
         [.. Rules.Zip(ShuffleKeys).OrderBy(p => p.Second).ThenBy(p => p.First.RuleId).Select(p => p.First)];
 
+    /// <summary>The rules grouped by target, the form <see cref="RuleCombiner.Combine"/> takes (one target's rules per call).</summary>
+    public IEnumerable<IReadOnlyList<RuleInput>> ByTarget() =>
+        Rules.GroupBy(r => (r.TargetKind, r.TargetId)).Select(g => (IReadOnlyList<RuleInput>)[.. g]);
+
     public override string ToString() =>
         string.Join("; ", Rules.Select(r => string.Create(CultureInfo.InvariantCulture, $"{r.RuleId.ToString()[..4]}/{r.Strength}/{r.Parameters}")));
 }
@@ -19,7 +23,8 @@ public sealed record RuleSet(IReadOnlyList<RuleInput> Rules, IReadOnlyList<int> 
 public static class RuleGenerators
 {
     private static readonly Guid[] Faculties = [.. Enumerable.Range(1, 4).Select(i => new Guid(i, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1]))];
-    private static readonly Guid[] Targets = [.. Enumerable.Range(1, 2).Select(i => new Guid(0, 0, (short)i, [0, 0, 0, 0, 0, 0, 0, 2]))];
+    /// <summary>The two targets a generated set uses; the second is a child of the first in the hierarchy properties.</summary>
+    public static IReadOnlyList<Guid> Targets { get; } = [.. Enumerable.Range(1, 2).Select(i => new Guid(0, 0, (short)i, [0, 0, 0, 0, 0, 0, 0, 2]))];
 
     private static Gen<int> Day { get; } = Gen.Choose(1, 7);
 
