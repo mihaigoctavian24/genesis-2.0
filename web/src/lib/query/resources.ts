@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, ApiError, publicApi } from "@/lib/api/client";
+import { unwrap, type ApiClient } from "./unwrap";
 
 /**
  * Freshness window (ms) per resource type. This is the only place `staleTime`
@@ -34,18 +35,12 @@ export function retryUnlessDecided(failureCount: number, error: unknown): boolea
   return failureCount < 2;
 }
 
-export function meQuery() {
+/** The signed-in person; the server layouts pass the server client, so the same key is filled before hydration. */
+export function meQuery(client: ApiClient = api) {
   return queryOptions({
     retry: retryUnlessDecided,
     queryKey: ["me"],
-    queryFn: async () => {
-      const { data, error, response } = await api.GET("/api/v1/me");
-      // `error` is a string for non-JSON bodies and undefined for empty ones, so the status decides.
-      if (!response.ok || data === undefined) {
-        throw ApiError.from(response, error);
-      }
-      return data;
-    },
+    queryFn: () => unwrap(client.GET("/api/v1/me")),
     staleTime: staleTime.me,
   });
 }
