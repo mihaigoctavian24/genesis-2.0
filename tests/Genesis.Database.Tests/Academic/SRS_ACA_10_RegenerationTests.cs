@@ -1,5 +1,6 @@
 using System.Net;
 using Genesis.Contracts.Academic;
+using Genesis.Database.Tests.Calendar.Infrastructure;
 using Genesis.Database.Tests.Infrastructure;
 using Genesis.Scheduling.Model;
 
@@ -14,6 +15,7 @@ namespace Genesis.Database.Tests.Academic;
 public sealed class SRS_ACA_10_RegenerationTests(PostgresFixture fixture) : IAsyncLifetime
 {
     private static readonly long FullPeriod = WeekMask.Range(1, 14).ToInt64();
+    private static readonly long OddWeeks = WeekMask.Odd(WeekMask.MaxWeeks).Within(WeekMask.Range(1, 14)).ToInt64();
 
     private AcademicTestData _academic = null!;
     private OfferingTestData _offerings = null!;
@@ -63,7 +65,9 @@ public sealed class SRS_ACA_10_RegenerationTests(PostgresFixture fixture) : IAsy
     {
         var offered = await _offerings.OfferLectureAsync("REG2", 2);
         var before = (await _offerings.StoredSeriesAsync(offered.Lecture.Id)).Single();
-        await _offerings.PlaceAsync(before.Id, FullPeriod);
+
+        // The placement holds the odd weeks only, so it still fits the series once that becomes biweekly on the odd weeks.
+        await _offerings.PlaceAsync(before.Id, OddWeeks);
 
         // 14 sessions as a biweekly series: the weekly series of ordinal 1 becomes biweekly, same row
         var result = await OfferingTestData.UpdateAsync(
@@ -126,9 +130,10 @@ public sealed class SRS_ACA_10_RegenerationTests(PostgresFixture fixture) : IAsy
             new ComponentUpdate(TotalSessions: 14, SessionMinutes: 100),
             offered.ETag);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        var problem = await response.Content.ReadAsStringAsync(Ct);
-        problem.Should().Contain("academic.series.regeneration_conflict");
+        var problem = await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.Conflict, "academic.series.regeneration_conflict", Ct);
+
+        // Only the series that something is placed on is named; series 1 changes its length too, but nothing is placed on it.
+        problem.Errors!["series"].Should().ContainSingle().Which.Should().Contain("#2").And.Contain("removed");
         (await _offerings.StoredSeriesAsync(offered.Lecture.Id)).Should().Equal(before);
         (await _offerings.PlacementCountAsync(before[1].Id)).Should().Be(1);
 
@@ -212,5 +217,51 @@ public sealed class SRS_ACA_10_RegenerationTests(PostgresFixture fixture) : IAsy
         using var response = await OfferingTestData.PutComponentAsync(Sf1, offered.Offering, Guid.CreateVersion7(), new ComponentUpdate(AudienceLevel: "series"), "*");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task SRS_ACA_10_a_series_whose_new_weeks_its_placement_would_not_fit_is_409_and_nothing_is_written()
+    {
+        var offered = await _offerings.OfferLectureAsync("REG10", 2);
+        var before = (await _offerings.StoredSeriesAsync(offered.Lecture.Id)).Single();
+        await _offerings.PlaceAsync(before.Id, FullPeriod);
+
+        // Biweekly on the odd weeks: the placement on all 14 weeks would hold even weeks the series no longer has.
+        using var response = await OfferingTestData.PutComponentAsync(
+            Sf1,
+            offered.Offering,
+            offered.Lecture.Id,
+            new ComponentUpdate(RecurrencePolicy: "biweekly", Parity: "odd"),
+            offered.ETag);
+
+        var problem = await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.Conflict, "academic.series.regeneration_conflict", Ct);
+        problem.Errors!["series"].Should().ContainSingle().Which.Should().Contain("#1").And.Contain("no longer fit");
+        var (components, tag) = await OfferingTestData.ComponentsAsync(Sf1, offered.Offering);
+        tag.Should().Be(offered.ETag);
+        components.Single().Sections.Single().Series.Single().Pattern.Should().Be("weekly");
+    }
+
+    [Fact]
+    public async Task SRS_ACA_10_a_new_session_length_is_refused_while_a_placement_holds_the_old_one()
+    {
+        var offered = await _offerings.OfferLectureAsync("REG11", 2);
+        var before = (await _offerings.StoredSeriesAsync(offered.Lecture.Id)).Single();
+        await _offerings.PlaceAsync(before.Id, FullPeriod);
+
+        using var response = await OfferingTestData.PutComponentAsync(Sf1, offered.Offering, offered.Lecture.Id, new ComponentUpdate(SessionMinutes: 100), offered.ETag);
+
+        await CalendarApiCalls.ExpectProblemAsync(response, HttpStatusCode.Conflict, "academic.series.regeneration_conflict", Ct);
+        (await OfferingTestData.ComponentsAsync(Sf1, offered.Offering)).Components.Single().SessionMinutes.Should().Be(80);
+    }
+
+    [Fact]
+    public async Task SRS_ACA_10_the_database_refuses_a_series_change_its_placement_would_not_fit_whoever_writes_it()
+    {
+        var offered = await _offerings.OfferLectureAsync("REG12", 2);
+        var before = (await _offerings.StoredSeriesAsync(offered.Lecture.Id)).Single();
+        await _offerings.PlaceAsync(before.Id, FullPeriod);
+
+        await using var s = await Session.BeginAsync(_academic.Data.Database, DatabaseRoles.Migrator);
+        await s.ExpectErrorAsync("23514", "placement_fits_series", "UPDATE meeting_series SET week_pattern = 'biweekly', parity = 'even' WHERE id = $1", before.Id);
     }
 }

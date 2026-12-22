@@ -10,6 +10,8 @@ column-acl|genesis.generation_run.updated_at|genesis_worker|UPDATE
 function-acl|genesis.allocate_version_no(p_timetable uuid)|genesis_api|EXECUTE
 function-acl|genesis.allocate_version_no(p_timetable uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.allocate_version_no(p_timetable uuid)|genesis_worker|EXECUTE
+function-acl|genesis.component_faculty(p_component uuid)|genesis_api|EXECUTE
+function-acl|genesis.component_faculty(p_component uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|genesis_api|EXECUTE
 function-acl|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|genesis_worker|EXECUTE
@@ -50,17 +52,29 @@ function-acl|genesis.ctx_writable_proposal()|genesis_migrator|EXECUTE
 function-acl|genesis.ctx_writable_proposal()|genesis_worker|EXECUTE
 function-acl|genesis.delivery_period_in_use(p_period uuid)|genesis_api|EXECUTE
 function-acl|genesis.delivery_period_in_use(p_period uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.faculty_writable(p_faculty uuid)|genesis_api|EXECUTE
+function-acl|genesis.faculty_writable(p_faculty uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.group_faculty(p_group uuid)|genesis_api|EXECUTE
 function-acl|genesis.group_faculty(p_group uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.meeting_series_in_use(p_series uuid[])|genesis_api|EXECUTE
+function-acl|genesis.meeting_series_in_use(p_series uuid[])|genesis_migrator|EXECUTE
+function-acl|genesis.offering_faculty(p_offering uuid)|genesis_api|EXECUTE
+function-acl|genesis.offering_faculty(p_offering uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.placement_fits_series(p_week_mask bigint, p_duration integer, p_pattern text, p_parity text, p_fixed_mask bigint, p_duration_minutes integer, p_period bigint)|genesis_api|EXECUTE
+function-acl|genesis.placement_fits_series(p_week_mask bigint, p_duration integer, p_pattern text, p_parity text, p_fixed_mask bigint, p_duration_minutes integer, p_period bigint)|genesis_migrator|EXECUTE
 function-acl|genesis.program_faculty(p_program uuid)|genesis_api|EXECUTE
 function-acl|genesis.program_faculty(p_program uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.room_has_published_occurrences(p_room uuid)|genesis_api|EXECUTE
 function-acl|genesis.room_has_published_occurrences(p_room uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.section_faculty(p_section uuid)|genesis_api|EXECUTE
+function-acl|genesis.section_faculty(p_section uuid)|genesis_migrator|EXECUTE
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_api|EXECUTE
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_migrator|EXECUTE
 function-acl|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|genesis_worker|EXECUTE
 function-acl|genesis.semester_has_published_timetable(p_semester uuid)|genesis_api|EXECUTE
 function-acl|genesis.semester_has_published_timetable(p_semester uuid)|genesis_migrator|EXECUTE
+function-acl|genesis.series_placements_fit(p_series uuid, p_pattern text, p_parity text, p_fixed_mask bigint, p_duration_minutes integer)|genesis_api|EXECUTE
+function-acl|genesis.series_placements_fit(p_series uuid, p_pattern text, p_parity text, p_fixed_mask bigint, p_duration_minutes integer)|genesis_migrator|EXECUTE
 function-acl|genesis.tg_academic_year_semesters_within()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_api|EXECUTE
 function-acl|genesis.tg_audit_event_append_only()|genesis_migrator|EXECUTE
@@ -83,8 +97,11 @@ function-acl|genesis.tg_commitment_semester_lock()|genesis_worker|EXECUTE
 function-acl|genesis.tg_commitment_source_consistent()|genesis_api|EXECUTE
 function-acl|genesis.tg_commitment_source_consistent()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_commitment_source_consistent()|genesis_worker|EXECUTE
+function-acl|genesis.tg_course_offering_period_placements()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_course_offering_period_share()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_delivery_period_shrink_guard()|genesis_migrator|EXECUTE
+function-acl|genesis.tg_meeting_series_placement_fit()|genesis_migrator|EXECUTE
+function-acl|genesis.tg_offering_audience_roles()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_api|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_override_revoke_guard()|genesis_worker|EXECUTE
@@ -102,6 +119,7 @@ function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_api|EXECUTE
 function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_migrator|EXECUTE
 function-acl|genesis.tg_student_group_parent_uncommitted()|genesis_worker|EXECUTE
 function|genesis.allocate_version_no(p_timetable uuid)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.component_faculty(p_component uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.ctx_allows_commitment(p_faculty uuid, p_occurrence uuid, p_proposal uuid, p_booking uuid)|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_allows_group_students(p_group uuid, p_write boolean)|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_allows_series(p_faculty uuid, p_series uuid)|owner=genesis_migrator|secdef=false|config=
@@ -116,11 +134,17 @@ function|genesis.ctx_run_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_user_id()|owner=genesis_migrator|secdef=false|config=
 function|genesis.ctx_writable_proposal()|owner=genesis_migrator|secdef=false|config=
 function|genesis.delivery_period_in_use(p_period uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.faculty_writable(p_faculty uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.group_faculty(p_group uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.meeting_series_in_use(p_series uuid[])|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.offering_faculty(p_offering uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.placement_fits_series(p_week_mask bigint, p_duration integer, p_pattern text, p_parity text, p_fixed_mask bigint, p_duration_minutes integer, p_period bigint)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.program_faculty(p_program uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.room_has_published_occurrences(p_room uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.section_faculty(p_section uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.semester_assert_writable(p_semesters uuid[], p_exempt boolean)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.semester_has_published_timetable(p_semester uuid)|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.series_placements_fit(p_series uuid, p_pattern text, p_parity text, p_fixed_mask bigint, p_duration_minutes integer)|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_academic_year_semesters_within()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_audit_event_append_only()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_commitment_leaf_group()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
@@ -129,8 +153,11 @@ function|genesis.tg_commitment_override_coverage()|owner=genesis_migrator|secdef
 function|genesis.tg_commitment_semester_immutable()|owner=genesis_migrator|secdef=false|config=
 function|genesis.tg_commitment_semester_lock()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_commitment_source_consistent()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.tg_course_offering_period_placements()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_course_offering_period_share()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_delivery_period_shrink_guard()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
+function|genesis.tg_meeting_series_placement_fit()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
+function|genesis.tg_offering_audience_roles()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
 function|genesis.tg_override_revoke_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_placement_guard()|owner=genesis_migrator|secdef=true|config=search_path=genesis, pg_temp
 function|genesis.tg_semester_within_year()|owner=genesis_migrator|secdef=false|config=search_path=genesis, pg_temp
@@ -148,7 +175,10 @@ policy|genesis.building|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.calendar_exception|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.commitment|commitment_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.commitment|commitment_write|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.component_section|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.component_section|component_section_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.component_section|component_section_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.component_section|component_section_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.component_section|component_section_update|cmd=UPDATE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.conflict_item|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.conflict_message|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.conflict_participant|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
@@ -182,7 +212,10 @@ policy|genesis.ics_feed|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.idempotency_request|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.institution|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.job_outbox|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.meeting_series|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.meeting_series|meeting_series_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.meeting_series|meeting_series_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.meeting_series|meeting_series_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.meeting_series|meeting_series_update|cmd=UPDATE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.meeting_series|series_worker_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_worker
 policy|genesis.notification_preference|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.notification|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
@@ -190,7 +223,10 @@ policy|genesis.offering_audience|offering_audience_delete|cmd=DELETE|permissive=
 policy|genesis.offering_audience|offering_audience_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.offering_audience|offering_audience_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.offering_audience|offering_audience_update|cmd=UPDATE|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.offering_component|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.offering_component|offering_component_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.offering_component|offering_component_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.offering_component|offering_component_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.offering_component|offering_component_update|cmd=UPDATE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.override_approval|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.pending_student_membership|pending_membership_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.pending_student_membership|pending_membership_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
@@ -213,8 +249,14 @@ policy|genesis.room_feature_definition|api_all|cmd=ALL|permissive=PERMISSIVE|rol
 policy|genesis.room|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.scheduling_rule|rule_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.scheduling_rule|rule_write|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.section_group|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
-policy|genesis.section_teacher|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_group|section_group_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_group|section_group_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_group|section_group_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_group|section_group_update|cmd=UPDATE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_teacher|section_teacher_delete|cmd=DELETE|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_teacher|section_teacher_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_teacher|section_teacher_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
+policy|genesis.section_teacher|section_teacher_update|cmd=UPDATE|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.semester|api_all|cmd=ALL|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.session_occurrence|occurrence_insert|cmd=INSERT|permissive=PERMISSIVE|roles=genesis_api
 policy|genesis.session_occurrence|occurrence_read|cmd=SELECT|permissive=PERMISSIVE|roles=genesis_api
@@ -1066,6 +1108,7 @@ trigger|genesis.conflict_thread|conflict_thread_updated_at|enabled=O|deferrable=
 trigger|genesis.constraint_override|constraint_override_revoke_guard|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.constraint_override|constraint_override_semester_writable|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.constraint_override|constraint_override_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.course_offering|course_offering_period_placements|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.course_offering|course_offering_period_share|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.course_offering|course_offering_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.course|course_updated_at|enabled=O|deferrable=false|initially_deferred=false
@@ -1081,9 +1124,11 @@ trigger|genesis.generation_snapshot|generation_snapshot_updated_at|enabled=O|def
 trigger|genesis.ics_feed|ics_feed_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.institution|institution_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.job_outbox|job_outbox_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.meeting_series|meeting_series_placement_fit|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.meeting_series|meeting_series_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.notification_preference|notification_preference_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.notification|notification_updated_at|enabled=O|deferrable=false|initially_deferred=false
+trigger|genesis.offering_audience|offering_audience_roles|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.offering_audience|offering_audience_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.offering_component|offering_component_updated_at|enabled=O|deferrable=false|initially_deferred=false
 trigger|genesis.override_approval|override_approval_updated_at|enabled=O|deferrable=false|initially_deferred=false

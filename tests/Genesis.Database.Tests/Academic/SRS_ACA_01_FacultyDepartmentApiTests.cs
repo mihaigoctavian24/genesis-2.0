@@ -213,4 +213,37 @@ public sealed class SRS_ACA_01_FacultyDepartmentApiTests(PostgresFixture fixture
         using var delete = await Send(Sg, HttpMethod.Delete, $"/api/v1/departments/{inHost.Id}");
         delete.StatusCode.Should().Be(HttpStatusCode.MethodNotAllowed);
     }
+
+    [Fact]
+    public async Task SRS_ACA_01_a_created_faculty_or_department_is_located_at_its_own_uri()
+    {
+        using var faculty = await Send(Admin, HttpMethod.Post, "/api/v1/faculties", new FacultyCreate(_academic.NextUpperCode(), "Locată", "#123456"));
+        var created = await AcademicTestData.ReadAsync<FacultyDto>(faculty);
+        faculty.Headers.Location!.ToString().Should().EndWith($"/api/v1/faculties/{created.Id}");
+
+        using var department = await Send(Sg, HttpMethod.Post, "/api/v1/departments", new DepartmentCreate(_academic.NextUpperCode(), "Locat"));
+        var dept = await AcademicTestData.ReadAsync<DepartmentDto>(department);
+        department.Headers.Location!.ToString().Should().EndWith($"/api/v1/departments/{dept.Id}");
+    }
+
+    [Fact]
+    public async Task SRS_ACA_01_the_main_building_of_a_faculty_and_the_host_faculty_of_a_department_can_be_cleared()
+    {
+        using var faculty = await Send(Admin, HttpMethod.Post, "/api/v1/faculties", new FacultyCreate(_academic.NextUpperCode(), "Cu clădire", "#654321", HomeBuildingId: _academic.Scenario.Building));
+        var created = await AcademicTestData.ReadAsync<FacultyDto>(faculty);
+        created.HomeBuildingId.Should().Be(_academic.Scenario.Building);
+
+        await CalendarApiCalls.ExpectProblemAsync(
+            await Send(Admin, HttpMethod.Patch, $"/api/v1/faculties/{created.Id}", new FacultyPatch(HomeBuildingId: _academic.Scenario.Building, ClearHomeBuilding: true), "*"),
+            HttpStatusCode.UnprocessableEntity,
+            "validation.failed",
+            Ct);
+        using var cleared = await Send(Admin, HttpMethod.Patch, $"/api/v1/faculties/{created.Id}", new FacultyPatch(ClearHomeBuilding: true), "*");
+        (await AcademicTestData.ReadAsync<FacultyDto>(cleared)).HomeBuildingId.Should().BeNull();
+
+        var dept = await AcademicTestData.ReadAsync<DepartmentDto>(await Send(Sg, HttpMethod.Post, "/api/v1/departments", new DepartmentCreate(_academic.NextUpperCode(), "Găzduit", HomeFacultyId: created.Id)));
+        dept.HomeFacultyId.Should().Be(created.Id);
+        using var free = await Send(Sg, HttpMethod.Patch, $"/api/v1/departments/{dept.Id}", new DepartmentPatch(ClearHomeFaculty: true), "*");
+        (await AcademicTestData.ReadAsync<DepartmentDto>(free)).HomeFacultyId.Should().BeNull();
+    }
 }

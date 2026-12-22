@@ -243,10 +243,111 @@ public sealed class RegistryRlsTests(ScenarioFixture fixture) : IClassFixture<Sc
     {
         await using var s = await fixture.BeginAsync(DatabaseRoles.Migrator);
 
-        foreach (var function in new[] { "genesis.program_faculty(uuid)", "genesis.group_faculty(uuid)" })
+        foreach (var function in new[]
+        {
+            "genesis.program_faculty(uuid)", "genesis.group_faculty(uuid)", "genesis.offering_faculty(uuid)", "genesis.component_faculty(uuid)",
+            "genesis.section_faculty(uuid)", "genesis.faculty_writable(uuid)", "genesis.meeting_series_in_use(uuid[])",
+            "genesis.series_placements_fit(uuid, text, text, bigint, integer)",
+        })
         {
             (await s.ScalarAsync<bool>("SELECT has_function_privilege('genesis_api', $1, 'EXECUTE')", function)).Should().BeTrue();
             (await s.ScalarAsync<bool>("SELECT has_function_privilege('public', $1, 'EXECUTE')", function)).Should().BeFalse();
         }
+    }
+
+    [Fact]
+    public async Task TC74_the_rows_below_an_offering_are_written_by_its_initiating_faculty_and_the_administrator_only()
+    {
+        // Sc.Offering is initiated by F1; its component, section and series are rows of F1.
+        const string NewSection = "INSERT INTO component_section (id, component_id, scheduling_faculty_id, label, expected_size) VALUES ($1, $2, $3, $4, 10)";
+        await using (var other = await ApiAsync(Sc.F2))
+        {
+            await other.ExpectErrorAsync(RowLevelSecurity, null, NewSection, Guid.CreateVersion7(), Sc.Component, Sc.F2, "X2");
+            (await other.ExecAsync("UPDATE offering_component SET total_sessions = total_sessions WHERE id = $1", Sc.Component)).Should().Be(0);
+            (await other.ExecAsync("UPDATE component_section SET expected_size = 1 WHERE id = $1", Sc.Section)).Should().Be(0);
+            (await other.ExecAsync("DELETE FROM section_group WHERE section_id = $1", Sc.Section)).Should().Be(0);
+            (await other.ExecAsync("DELETE FROM section_teacher WHERE section_id = $1", Sc.Section)).Should().Be(0);
+            (await other.ExecAsync("UPDATE meeting_series SET anchor_status = anchor_status WHERE id = $1", Sc.Series1)).Should().Be(0);
+            await other.ExpectErrorAsync(RowLevelSecurity, null, "INSERT INTO section_group (section_id, student_group_id) VALUES ($1, $2)", Sc.Section, Sc.LeafGroup);
+            await other.ExpectErrorAsync(
+                RowLevelSecurity,
+                null,
+                "INSERT INTO meeting_series (id, section_id, ordinal, week_pattern, duration_minutes) VALUES ($1, $2, 9, 'weekly', 80)",
+                Guid.CreateVersion7(),
+                Sc.Section);
+            (await other.ScalarAsync<long>("SELECT count(*) FROM meeting_series WHERE id = $1", Sc.Series1)).Should().Be(1, because: "reading stays open");
+        }
+
+        await using (var own = await ApiAsync(Sc.F1))
+        {
+            (await own.ExecAsync(NewSection, Guid.CreateVersion7(), Sc.Component, Sc.F1, "X1")).Should().Be(1);
+            (await own.ExecAsync("UPDATE component_section SET expected_size = 31 WHERE id = $1", Sc.Section)).Should().Be(1);
+            (await own.ExecAsync("UPDATE meeting_series SET anchor_status = anchor_status WHERE id = $1", Sc.Series1)).Should().Be(1);
+        }
+
+        await using var admin = await fixture.BeginAsync(DatabaseRoles.Api);
+        await admin.SetContextAsync(Sc.User1, [], ["admin"]);
+        (await admin.ExecAsync("UPDATE offering_component SET total_sessions = total_sessions WHERE id = $1", Sc.Component)).Should().Be(1);
+        (await admin.ExecAsync("UPDATE component_section SET expected_size = 32 WHERE id = $1", Sc.Section)).Should().Be(1);
+
+        await using var sg = await fixture.BeginAsync(DatabaseRoles.Api);
+        await sg.SetContextAsync(Sc.User1, [], ["general_secretariat"]);
+        (await sg.ExecAsync("UPDATE component_section SET expected_size = 33 WHERE id = $1", Sc.Section)).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task TC74_only_the_initiating_faculty_proposes_or_withdraws_a_group_and_only_the_receiving_one_decides()
+    {
+        var initiating = await SeedAsync(Sc.F1);
+        var receiving = await SeedAsync(Sc.F2);
+        const string Insert = "INSERT INTO offering_audience (offering_id, student_group_id, joint_type, status, decided_at) VALUES ($1, $2, 'cross_faculty', $3, CASE WHEN $3 = 'proposed' THEN NULL ELSE now() END)";
+        const string Row = " WHERE offering_id = $1 AND student_group_id = $2";
+
+        // The receiving faculty cannot attach its own group to another faculty's offering, as proposed or as accepted.
+        await using (var b = await ApiAsync(Sc.F2))
+        {
+            await b.ExpectErrorAsync(RowLevelSecurity, null, Insert, initiating.Offering, receiving.Group, "accepted");
+            await b.ExpectErrorAsync(RowLevelSecurity, null, Insert, initiating.Offering, receiving.Group, "proposed");
+        }
+
+        // The initiating faculty proposes a group of another faculty, but cannot insert it already decided, nor decide on it.
+        await using (var a = await ApiAsync(Sc.F1))
+        {
+            await a.ExpectErrorAsync(RowLevelSecurity, null, Insert, initiating.Offering, receiving.Group, "accepted");
+        }
+
+        await using (var a = await ApiAsync(Sc.F1))
+        {
+            (await a.ExecAsync(Insert, initiating.Offering, receiving.Group, "proposed")).Should().Be(1);
+            await a.CommitAsync();
+        }
+
+        await using (var a = await ApiAsync(Sc.F1))
+        {
+            await a.ExpectErrorAsync(RowLevelSecurity, "offering_audience_decided_by_receiver", "UPDATE offering_audience SET status = 'accepted', decided_at = now()" + Row, initiating.Offering, receiving.Group);
+        }
+
+        await using (var a = await ApiAsync(Sc.F1))
+        {
+            await a.ExpectErrorAsync("23514", "offering_audience_key_fixed", "UPDATE offering_audience SET student_group_id = $3" + Row, initiating.Offering, receiving.Group, initiating.Group);
+        }
+
+        // The receiving faculty rejects, cannot propose again, and cannot withdraw the row.
+        await using (var b = await ApiAsync(Sc.F2))
+        {
+            (await b.ExecAsync("UPDATE offering_audience SET status = 'rejected', decided_at = now(), comment = 'nu'" + Row, initiating.Offering, receiving.Group)).Should().Be(1);
+            (await b.ExecAsync("DELETE FROM offering_audience" + Row, initiating.Offering, receiving.Group)).Should().Be(0);
+            await b.CommitAsync();
+        }
+
+        await using (var b = await ApiAsync(Sc.F2))
+        {
+            await b.ExpectErrorAsync(RowLevelSecurity, "offering_audience_proposed_by_initiator", "UPDATE offering_audience SET status = 'proposed', decided_at = NULL" + Row, initiating.Offering, receiving.Group);
+        }
+
+        // The initiating faculty proposes it again and withdraws it.
+        await using var again = await ApiAsync(Sc.F1);
+        (await again.ExecAsync("UPDATE offering_audience SET status = 'proposed', decided_at = NULL, comment = NULL" + Row, initiating.Offering, receiving.Group)).Should().Be(1);
+        (await again.ExecAsync("DELETE FROM offering_audience" + Row, initiating.Offering, receiving.Group)).Should().Be(1);
     }
 }
