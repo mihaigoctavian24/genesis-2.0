@@ -27,6 +27,24 @@ public sealed class PageCursorTests
     public void AGarbageTimestampCursorIsNotDecodedAsACompoundOne(string cursor) =>
         PageCursor.TryDecodeKeys(cursor, out _).Should().BeFalse();
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"K":0,"Id":"00000000-0000-0000-0000-000000000000"}""")]
+    [InlineData("""{"K":638000000000000000}""")]
+    [InlineData("""{"Id":"0190a6f2-0000-7000-8000-000000000001"}""")]
+    [InlineData("""{"K":638000000000000000,"Id":"0190a6f2-0000-7000-8000-000000000001","X":1}""")]
+    [InlineData("""{"V":2,"Keys":[{"T":"z"}]}""")]
+    public void ATimestampCursorThatThisApiDidNotIssueIsRefused(string json) =>
+        PageCursor.TryDecode(Raw(json), out _, out _).Should().BeFalse();
+
+    [Fact]
+    public void ACompoundCursorIsNotReadAsATimestampOne() =>
+        PageCursor.TryDecode(PageCursor.EncodeKeys([CursorKey.OfText("A")]), out _, out _).Should().BeFalse();
+
+    [Fact]
+    public void ATimestampCursorLongerThanTheLimitIsRefused() =>
+        PageCursor.TryDecode(new string('A', PageCursor.MaxKeysCursorLength + 1), out _, out _).Should().BeFalse();
+
     [Fact]
     public void ACompoundCursorRoundTripsEveryKind()
     {
