@@ -100,4 +100,29 @@ public sealed class SRS_AVL_03_OnBehalfTests(PostgresFixture fixture) : IAsyncLi
         diff.RootElement.GetProperty("intervals").GetProperty("old")[0].GetProperty("kind").GetString().Should().Be("unavailable");
         diff.RootElement.GetProperty("intervals").GetProperty("new")[0].GetProperty("kind").GetString().Should().Be("avoid");
     }
+
+    [Fact]
+    public async Task SRS_AVL_03_a_read_says_whether_the_current_availability_was_last_edited_on_behalf_of_the_teacher()
+    {
+        var (teacher, _) = await _data.CreateTeacherAsync(_data.F1);
+        var account = await _data.LinkAccountAsync(teacher.Id);
+        var self = _data.ClientOf(account, "teacher");
+
+        (await _data.GetAvailabilityAsync(self, teacher.Id)).Availability.EditedOnBehalf.Should().BeFalse();
+
+        using (var bySecretariat = await _data.PutAvailabilityAsync(_data.Sf(_data.F1), teacher.Id, [Interval()]))
+        {
+            bySecretariat.EnsureSuccessStatusCode();
+        }
+
+        (await _data.GetAvailabilityAsync(self, teacher.Id)).Availability.EditedOnBehalf.Should().BeTrue();
+        (await _data.GetAvailabilityAsync(_data.Sf(_data.F1), teacher.Id)).Availability.EditedOnBehalf.Should().BeTrue();
+
+        using (var byTeacher = await _data.PutAvailabilityAsync(self, teacher.Id, [Interval(day: 2)]))
+        {
+            byTeacher.EnsureSuccessStatusCode();
+        }
+
+        (await _data.GetAvailabilityAsync(self, teacher.Id)).Availability.EditedOnBehalf.Should().BeFalse();
+    }
 }

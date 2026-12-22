@@ -236,6 +236,56 @@ public sealed class SRS_ACA_12_TeacherApiTests(PostgresFixture fixture) : IAsync
     }
 
     [Fact]
+    public async Task SRS_ACA_12_moving_the_primary_faculty_keeps_the_old_one_affiliated_even_without_an_assignment_row()
+    {
+        // An imported teacher may have only the primary faculty, with no assignment row of its own.
+        var id = Guid.CreateVersion7();
+        await using (var s = await Session.BeginAsync(_data.Academic.Data.Database, DatabaseRoles.Migrator))
+        {
+            await s.ExecAsync(
+                "INSERT INTO teacher (id, full_name, email, primary_faculty_id, employment) VALUES ($1, 'Profesor importat', $2, $3, 'associate')",
+                id, _data.NextEmail(), _data.F1);
+            await s.CommitAsync();
+        }
+
+        using var moved = await Send(_data.Sg(), HttpMethod.Patch, $"/api/v1/teachers/{id}", new TeacherPatch(PrimaryFacultyId: _data.F2), ifMatch: await _data.TeacherTagAsync(id));
+
+        moved.StatusCode.Should().Be(HttpStatusCode.OK, because: await moved.Content.ReadAsStringAsync(Ct));
+        var teacher = (await moved.Content.ReadFromJsonAsync<TeacherDto>(Ct))!;
+        teacher.PrimaryFacultyId.Should().Be(_data.F2);
+        teacher.Affiliations.Should().BeEquivalentTo([new TeacherAffiliationDto(_data.F1, "associate"), new TeacherAffiliationDto(_data.F2, "associate")]);
+        var created = (await _data.AuditAsync("teacher_faculty_assignment", id)).Where(e => e.Action == "create").ToList();
+        created.Should().HaveCount(2, because: "the kept affiliation of the old faculty and the new one are both written to the audit trail");
+    }
+
+    [Fact]
+    public async Task SRS_ACA_12_the_department_of_a_teacher_is_cleared_on_request()
+    {
+        var department = Guid.CreateVersion7();
+        await using (var s = await Session.BeginAsync(_data.Academic.Data.Database, DatabaseRoles.Migrator))
+        {
+            await s.ExecAsync("INSERT INTO department (id, code, name, home_faculty_id) VALUES ($1, $2, 'Departament de probă', $3)", department, "D" + department.ToString("N")[^8..], _data.F1);
+            await s.CommitAsync();
+        }
+
+        var (teacher, tag) = await _data.CreateTeacherAsync(_data.F1);
+        var uri = $"/api/v1/teachers/{teacher.Id}";
+        using var set = await Send(_data.Sf(_data.F1), HttpMethod.Patch, uri, new TeacherPatch(DepartmentId: department), ifMatch: tag);
+        set.StatusCode.Should().Be(HttpStatusCode.OK, because: await set.Content.ReadAsStringAsync(Ct));
+        (await set.Content.ReadFromJsonAsync<TeacherDto>(Ct))!.DepartmentId.Should().Be(department);
+
+        await CalendarApiCalls.ExpectProblemAsync(
+            await Send(_data.Sf(_data.F1), HttpMethod.Patch, uri, new TeacherPatch(DepartmentId: department, ClearDepartment: true), ifMatch: AcademicTestData.TagOf(set)),
+            HttpStatusCode.UnprocessableEntity,
+            "validation.failed",
+            Ct);
+
+        using var cleared = await Send(_data.Sf(_data.F1), HttpMethod.Patch, uri, new TeacherPatch(ClearDepartment: true), ifMatch: AcademicTestData.TagOf(set));
+        cleared.StatusCode.Should().Be(HttpStatusCode.OK, because: await cleared.Content.ReadAsStringAsync(Ct));
+        (await cleared.Content.ReadFromJsonAsync<TeacherDto>(Ct))!.DepartmentId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task SRS_ACA_12_a_teacher_changes_only_their_own_title_and_preferences()
     {
         var (teacher, _) = await _data.CreateTeacherAsync(_data.F1);

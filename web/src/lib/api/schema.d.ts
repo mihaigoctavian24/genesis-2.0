@@ -415,7 +415,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. */
+        /** Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: a timetable shows students where its rooms are. */
         get: operations["listBuildings"];
         put?: never;
         /** Creates a building; a code already used is 409. */
@@ -439,7 +439,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building. */
+        /** Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building, once none of its rooms is active (409 otherwise). */
         patch: operations["patchBuilding"];
         trace?: never;
     };
@@ -450,7 +450,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the room-feature catalog; answers 304 to a matching If-None-Match. */
+        /** Lists the room-feature catalog; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: the catalog names the features a room shows. */
         get: operations["listRoomFeatures"];
         put?: never;
         post?: never;
@@ -509,7 +509,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes a room; needs If-Match. Deactivating it, lowering its capacity or changing its type while a published timetable uses it is 409. */
+        /** Changes a room; needs If-Match. Deactivating it, lowering its capacity, changing its type or keeping it for events only while a published timetable or a future event booking uses it is 409. */
         patch: operations["patchRoom"];
         trace?: never;
     };
@@ -521,7 +521,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole. */
+        /** Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual, no larger than the whole and not parts of another room. */
         put: operations["putRoomComposition"];
         post?: never;
         delete?: never;
@@ -3489,9 +3489,11 @@ export interface components {
             isActive?: null | boolean;
             /**
              * Format: uuid
-             * @description New primary faculty, or null; the teacher stays affiliated with it.
+             * @description New primary faculty, or null; the teacher stays affiliated with it and with the faculty that was primary before.
              */
             primaryFacultyId?: null | string;
+            /** @description True removes the department; it cannot be combined with DepartmentId. */
+            clearDepartment?: null | boolean;
         };
         /** @description A teaching week of a semester. */
         TeachingWeekDto: {
@@ -6145,6 +6147,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["GenesisProblem"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
             /** @description Precondition Failed */
             412: {
                 headers: {
@@ -6651,6 +6662,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
