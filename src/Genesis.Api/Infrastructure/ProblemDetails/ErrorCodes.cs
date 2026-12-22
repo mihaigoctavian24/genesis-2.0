@@ -289,6 +289,9 @@ public static class ErrorCodes
     /// <summary>The row names an entity that does not exist; used as a row issue.</summary>
     public const string ExchangeImportReferenceNotFound = "exchange.import.reference_not_found";
 
+    /// <summary>The row's address already has an account or a pending invitation with other roles than the row names; used as a row issue.</summary>
+    public const string ExchangeImportAccountConflict = "exchange.import.account_conflict";
+
     /// <summary>The row needs a building that does not exist and that the commit creates when confirmed; used as a row warning.</summary>
     public const string ExchangeImportBuildingCreated = "exchange.import.building_created";
 }

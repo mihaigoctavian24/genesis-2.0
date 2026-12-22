@@ -12,7 +12,7 @@ public static class IdentityModule
 
     /// <summary>
     /// Registers the database-backed caller snapshot reader in place of the fail-closed default, the after-commit
-    /// invalidation of the snapshot cache, first-login provisioning and the services behind <c>/me</c>, <c>/institution</c>, staff invitations, account administration and the linking of students to groups; idempotent.
+    /// invalidation of the snapshot cache, first-login provisioning and the services behind <c>/me</c>, <c>/institution</c>, staff invitations (and the port that issues them inside a caller's unit of work), account administration and the linking of students to groups; idempotent.
     /// </summary>
     public static IServiceCollection AddIdentityModule(this IServiceCollection services)
     {
@@ -26,6 +26,7 @@ public static class IdentityModule
         services.TryAddScoped<InstitutionService>();
         services.TryAddScoped<InstitutionDomains>();
         services.TryAddScoped<InvitationService>();
+        services.TryAddScoped<IInvitationIssuer, InvitationIssuer>();
         services.TryAddScoped<UserService>();
         services.TryAddScoped<MembershipAuditor>();
         services.TryAddScoped<IStudentMembershipLinker, StudentMembershipLinker>();

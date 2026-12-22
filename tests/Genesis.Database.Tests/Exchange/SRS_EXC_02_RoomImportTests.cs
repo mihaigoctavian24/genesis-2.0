@@ -296,7 +296,7 @@ public sealed class SRS_EXC_02_RoomImportTests(PostgresFixture fixture) : IAsync
         (await ImportTestCalls.UploadAsync(_data.AsAdmin(), "rooms", "rooms.csv", csv)).StatusCode.Should().Be(HttpStatusCode.Accepted);
         (await ImportTestCalls.UploadAsync(_data.AsSg(), "teachers", "teachers.csv", csv)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await CalendarApiCalls.ExpectProblemAsync(
-            await ImportTestCalls.UploadAsync(_data.AsSg(), "users", "users.csv", csv), HttpStatusCode.UnprocessableEntity, "exchange.import.kind_unavailable", Ct);
+            await ImportTestCalls.UploadAsync(_data.AsSg(), "users", "users.csv", csv), HttpStatusCode.UnprocessableEntity, "exchange.import.missing_column", Ct);
         await CalendarApiCalls.ExpectProblemAsync(
             await ImportTestCalls.UploadAsync(_data.AsSg(), "sandwiches", "x.csv", csv), HttpStatusCode.NotFound, "resource.not_found", Ct);
     }

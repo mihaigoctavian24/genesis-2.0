@@ -20,6 +20,7 @@ public static class ExchangeModule
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRowHandler, CurriculaRowHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRowHandler, CoursesRowHandler>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRowHandler, GroupRowHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IRowHandler, UserRowHandler>());
         return services;
     }
 }
