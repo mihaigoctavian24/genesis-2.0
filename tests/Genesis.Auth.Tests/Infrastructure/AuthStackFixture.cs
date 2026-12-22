@@ -15,6 +15,12 @@ public sealed class AuthStackFixture : IAsyncLifetime
 {
     public const string Password = "Parola-de-test-2027A";
 
+    /// <summary>
+    /// Set to the base address of a running API (a published container, say) to use that API instead of starting one in
+    /// process: the stack then only provides the identity provider and the mail catcher, and no database is cloned.
+    /// </summary>
+    public const string ContainerApiVariable = "GENESIS_API_CONTAINER_URL";
+
     private static readonly CancellationToken Never = CancellationToken.None;
 
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
@@ -40,6 +46,12 @@ public sealed class AuthStackFixture : IAsyncLifetime
         Api = new HttpClient { BaseAddress = LocalSupabase.ApiBase, Timeout = TimeSpan.FromSeconds(30) };
         if (!LocalSupabase.Available)
         {
+            return;
+        }
+
+        if (Environment.GetEnvironmentVariable(ContainerApiVariable) is { Length: > 0 } containerApi)
+        {
+            Api.BaseAddress = new Uri(containerApi);
             return;
         }
 
