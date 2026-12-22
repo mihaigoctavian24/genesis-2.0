@@ -43,6 +43,52 @@ internal sealed class TimeGridLookup : ITimeGridService
         }
     }
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TimeSlot>> ListSlotsAsync(IUnitOfWorkScope scope, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+        var rows = await db.TimeGrids.AsNoTracking().ToListAsync(ct);
+        var slots = new SortedSet<TimeSlot>(Comparer<TimeSlot>.Create((a, b) =>
+            a.Day != b.Day ? a.Day.CompareTo(b.Day) : a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.End.CompareTo(b.End)));
+        foreach (var row in rows)
+        {
+            Genesis.Scheduling.Time.TimeGrid? grid;
+            try
+            {
+                grid = TimeGridJson.ToGrid(row.TickMinutes, row.DayWindowJson, row.StartTimesJson);
+            }
+            catch (InvalidDataException)
+            {
+                continue;
+            }
+
+            if (grid is null || grid.StartTimes.IsEmpty)
+            {
+                continue;
+            }
+
+            for (var day = 1; day <= 7; day++)
+            {
+                if (grid.WindowOf(day) is null)
+                {
+                    continue;
+                }
+
+                foreach (var start in grid.StartTimes)
+                {
+                    if (grid.CanStart(day, start, row.SessionMinutes))
+                    {
+                        slots.Add(new TimeSlot(day, start, start.AddMinutes(row.SessionMinutes)));
+                    }
+                }
+            }
+        }
+
+        return [.. slots];
+    }
+
     // A grid whose stored windows cannot be read has no widest window; the callers then skip the check that needs it.
     private static int Widest(Domain.TimeGrid grid)
     {

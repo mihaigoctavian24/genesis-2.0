@@ -82,13 +82,13 @@ public sealed class Scenario
         return series;
     }
 
-    public async Task<Guid> NewOccurrenceAsync(Session s, Guid series, int weekNo, DateTime from, DateTime to, Guid room)
+    public async Task<Guid> NewOccurrenceAsync(Session s, Guid series, int weekNo, DateTime from, DateTime to, Guid room, Guid? faculty = null, Guid? version = null)
     {
         var id = NewId();
         await s.ExecAsync(
             "INSERT INTO session_occurrence (id, meeting_series_id, version_id, faculty_id, semester_id, week_no, day, starts_at, ends_at, room_id, status) " +
             "VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz::date, $7, $8, $9, 'scheduled')",
-            id, series, Version1, F1, OpenSemester, (short)weekNo, from, to, room);
+            id, series, version ?? Version1, faculty ?? F1, OpenSemester, (short)weekNo, from, to, room);
         return id;
     }
 
@@ -109,24 +109,26 @@ public sealed class Scenario
         Guid? faculty = null,
         Guid? semester = null,
         string? bookingSource = null,
-        Guid? proposal = null)
+        Guid? proposal = null,
+        bool generalSecretariat = false,
+        string? title = null)
     {
         var id = NewId();
         await s.ExecAsync(
             """
             INSERT INTO commitment (id, resource_kind, room_id, teacher_id, group_id, during, status, source_kind,
                                     occurrence_id, booking_id, semester_id, faculty_id, override_id, cancelled_at, expires_at,
-                                    proposal_id)
+                                    proposal_id, title)
             VALUES ($1, $2,
                     CASE WHEN $2 = 'room' THEN $3 END, CASE WHEN $2 = 'teacher' THEN $3 END, CASE WHEN $2 = 'group' THEN $3 END,
                     tstzrange($4, $5, '[)'), $6,
                     CASE WHEN $7::uuid IS NOT NULL THEN 'occurrence' WHEN $13::uuid IS NOT NULL THEN 'proposal' ELSE $8 END,
                     $7, CASE WHEN $7::uuid IS NULL AND $13::uuid IS NULL THEN $9::uuid END,
                     $10, $11, $12, CASE WHEN $6 = 'cancelled' THEN now() END,
-                    CASE WHEN $6 = 'held' THEN now() + interval '1 day' END, $13)
+                    CASE WHEN $6 = 'held' THEN now() + interval '1 day' END, $13, $14)
             """,
             id, kind, resource, from, to, status, occurrence, bookingSource ?? "event",
-            booking ?? EventBooking, semester ?? OpenSemester, faculty ?? F1, overrideId, proposal);
+            booking ?? EventBooking, semester ?? OpenSemester, generalSecretariat ? null : faculty ?? F1, overrideId, proposal, title);
         return id;
     }
 

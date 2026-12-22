@@ -34,6 +34,9 @@ public interface ICurriculumService
     /// <summary>The faculty with this identifier, or null.</summary>
     Task<FacultyInfo?> FindFacultyAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
 
+    /// <summary>The active faculties by short code.</summary>
+    Task<IReadOnlyList<FacultyInfo>> ListActiveFacultiesAsync(IUnitOfWorkScope scope, CancellationToken ct);
+
     /// <summary>The faculty with this short code, or null.</summary>
     Task<FacultyInfo?> FindFacultyByCodeAsync(IUnitOfWorkScope scope, string shortCode, CancellationToken ct);
 

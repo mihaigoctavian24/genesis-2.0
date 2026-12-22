@@ -98,6 +98,31 @@ internal sealed class SemesterQueries(CalendarAccess access, CalendarRowsCache r
         return new SemesterSummary(dto.Id, dto.Number, dto.StartDate, dto.EndDate, dto.Status, dto.WeekCount, dto.AcademicYearId);
     }
 
+    /// <summary>
+    /// The semester that is not archived and contains <paramref name="today"/>, otherwise the next one that starts after it; null when
+    /// there is none. A semester in <c>setup</c> is considered only for the callers who may see it.
+    /// </summary>
+    public async Task<SemesterSummary?> FindCurrentSummaryAsync(IUnitOfWorkScope scope, DateOnly today, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        var canSeeSetup = await access.CanSeeSetupAsync(ct);
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+        var open = await db.Semesters.AsNoTracking()
+            .Where(s => s.Status != SemesterStatus.Archived && (canSeeSetup || s.Status != SemesterStatus.Setup))
+            .OrderBy(s => s.StartDate)
+            .ToListAsync(ct);
+        var chosen = open.FirstOrDefault(s => s.StartDate <= today && today <= s.EndDate)
+            ?? open.FirstOrDefault(s => s.StartDate > today);
+        if (chosen is null)
+        {
+            return null;
+        }
+
+        var weekCount = await db.TeachingWeeks.CountAsync(w => w.SemesterId == chosen.Id, ct);
+        return new SemesterSummary(chosen.Id, chosen.Number, chosen.StartDate, chosen.EndDate, chosen.Status, weekCount, chosen.AcademicYearId);
+    }
+
     public static SemesterDto ToDto(Semester semester, int weekCount) =>
         new(semester.Id, semester.AcademicYearId, semester.Number, semester.StartDate, semester.EndDate, semester.Status, weekCount);
 }
