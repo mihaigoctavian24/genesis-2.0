@@ -259,8 +259,12 @@ jobs:
 
       # Lab runs have no user input, so ADR-0015's INP budget (<= 200 ms) is proxied by Total Blocking Time;
       # INP itself is measured on real users once field data exists.
-      - name: Lighthouse CI
-        run: npm run lhci
+      # Collect and assert are separate steps so the reports are kept when an assertion fails.
+      - name: Lighthouse CI (collect)
+        run: npx lhci collect
+
+      - name: Lighthouse CI (assert)
+        run: npx lhci assert
 
       - name: Upload Lighthouse reports
         if: always()
