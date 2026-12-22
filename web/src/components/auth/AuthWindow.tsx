@@ -286,7 +286,12 @@ export function AuthWindow({ locale }: AuthWindowProps) {
           aria-hidden="true"
           className="pointer-events-none fixed inset-x-0 top-0 h-4 cover-edge md:hidden"
         />
-        <header className="enter-fade absolute top-[calc(0.75rem+max(2.875rem,env(safe-area-inset-top)))] left-5 md:top-8 md:left-10 md:z-50">
+        {/*
+          The phone frames draw a 46 px status bar inside the frame and set the brand 12 px below it. Safari already
+          starts the page below the real status bar, so the brand sits 12 px from the page's top edge; where the page
+          runs under the status bar (the installed PWA), the safe-area inset adds the bar back.
+        */}
+        <header className="enter-fade absolute top-[calc(0.75rem+env(safe-area-inset-top))] left-5 md:top-8 md:left-10 md:z-50">
           <Brand label={tMeta("title")} />
         </header>
       </div>
