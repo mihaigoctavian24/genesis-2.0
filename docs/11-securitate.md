@@ -494,7 +494,7 @@ Directivele `worker-src 'self'` și `manifest-src 'self'` sunt cerute explicit, 
 
 Politica se introduce în doi pași, iar în prima versiune a platformei ea rulează exclusiv în modul de raportare, fără *nonce* injectat în randare, ca paginile să rămână prerandate; trecerea la modul obligatoriu se hotărăște în ADR-0016 (propus), înainte de primele ecrane reale. Întâi rulează în modul de raportare (`Content-Security-Policy-Report-Only`), pe mediul de preproducție și în pilot, iar încălcările se colectează la un endpoint monitorizat. Ea devine obligatorie abia când rapoartele arată zero încălcări pe toate ecranele. Dacă *Trusted Types* nu poate fi impus fără a bloca aplicația, directiva respectivă rămâne în modul de raportare, riscul furtului de sesiune se reevaluează, iar varianta BFF (§3.4) devine implicită.
 
-Celelalte antete ale aplicației web: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (și `no-referrer` pe pagina de acțiune și pe fluxurile ICS), `Permissions-Policy` care dezactivează camera, microfonul, geolocația și plățile, `Cross-Origin-Opener-Policy: same-origin`. API-ul trimite `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` pe toate răspunsurile autentificate și HSTS.
+Celelalte antete ale aplicației web: `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (și `no-referrer` pe pagina de acțiune și pe fluxurile ICS), `Permissions-Policy` care dezactivează camera, microfonul, geolocația și plățile, `Cross-Origin-Opener-Policy: same-origin`. API-ul trimite `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` pe toate răspunsurile autentificate, în afara citirilor cu `ETag` ale registrului, care poartă `private, no-cache` și `Vary: Authorization` (ADR-0015: doar cache-ul propriu al clientului, revalidat la fiecare folosire), și HSTS.
 
 ### 6.2 CORS
 
@@ -731,7 +731,7 @@ Matricea de permisiuni generează teste de integrare care rulează API-ul pe o b
 | 5 · Validare și codificare | validarea DTO-urilor; escaparea implicită în React și *Trusted Types*; interogări parametrizate; importuri fără entități externe XML |
 | 6 · Criptografie stocată | HMAC-SHA-256 și SHA-256 pentru tokenuri; generatorul criptografic al platformei; gestiunea și rotația secretelor |
 | 7 · Erori și jurnalizare | fără credențiale și tokenuri în jurnale; jurnalizarea autentificărilor și a refuzurilor; audit doar cu inserare, sigilat; erori generice |
-| 8 · Protecția datelor | `Cache-Control: no-store`; tokenul de acțiune în fragment și în corpul cererii; abaterea documentată a tokenului SignalR în adresă; export „datele mele” |
+| 8 · Protecția datelor | `Cache-Control: no-store` (citirile cu `ETag`: `private, no-cache`); tokenul de acțiune în fragment și în corpul cererii; abaterea documentată a tokenului SignalR în adresă; export „datele mele” |
 | 9 · Comunicații | HTTPS și HSTS; TLS `verify-full` spre PostgreSQL; tunel pentru workerul extern |
 | 10 · Cod malițios | imagini semnate și verificate la deploy; SBOM; inventarul DNS al domeniului |
 | 11 · Logica de business | stările *threadurilor* și ale versiunilor verificate pe server; o rulare activă per orar; lacătul pe semestru, `If-Match`, constrângerea de excludere |

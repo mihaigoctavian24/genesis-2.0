@@ -107,4 +107,31 @@ public sealed class ConcurrencyHeadersTests
         context.Response.Headers.CacheControl.ToString().Should().Be("private, no-cache");
         context.Response.Body.Length.Should().Be(0);
     }
+
+    [Theory]
+    [InlineData("GET")]
+    [InlineData("HEAD")]
+    public void ATaggedReadIsPrivateAndRevalidatedLikeItsNotModifiedAnswer(string method)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = method;
+
+        ConcurrencyHeaders.SetETag(context.Response, "\"v1\"");
+
+        context.Response.Headers.ETag.ToString().Should().Be("\"v1\"");
+        context.Response.Headers.CacheControl.ToString().Should().Be("private, no-cache");
+        context.Response.Headers.Vary.ToString().Should().Be("Authorization");
+    }
+
+    [Fact]
+    public void ATaggedWriteLeavesTheCachingToTheApiDefault()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = "PATCH";
+
+        ConcurrencyHeaders.SetETag(context.Response, "\"v2\"");
+
+        context.Response.Headers.ETag.ToString().Should().Be("\"v2\"");
+        context.Response.Headers.CacheControl.ToString().Should().BeEmpty();
+    }
 }

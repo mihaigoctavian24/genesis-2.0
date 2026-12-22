@@ -98,10 +98,14 @@ public sealed class SRS_NFR_PRF_13_CacheEtagTests(PostgresFixture postgres, Redi
             using var first = await GetAsync(sg, url);
             first.StatusCode.Should().Be(HttpStatusCode.OK, url);
             var tag = first.Headers.ETag!.Tag;
+            (first.Headers.CacheControl!.Private, first.Headers.CacheControl.NoCache, first.Headers.CacheControl.NoStore).Should().Be((true, true, false), url);
+            first.Headers.Vary.Should().Contain("Authorization", url);
 
             using var second = await GetAsync(sg, url, tag);
             second.StatusCode.Should().Be(HttpStatusCode.NotModified, url);
             second.Headers.ETag!.Tag.Should().Be(tag, url);
+            (second.Headers.CacheControl!.Private, second.Headers.CacheControl.NoCache, second.Headers.CacheControl.NoStore)
+                .Should().Be((true, true, false), "the 304 carries the caching headers of the 200 it stands for");
             (await second.Content.ReadAsByteArrayAsync(Ct)).Should().BeEmpty(url);
 
             using var weak = await GetAsync(sg, url, "W/" + tag);
