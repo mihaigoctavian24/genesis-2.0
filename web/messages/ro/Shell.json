@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "GENESIS 2.0",
+    "semester": "SEM. {roman}"
+  },
+  "nav": {
+    "rail": "Zonele aplicației",
+    "panel": "Panoul de proiect",
+    "tabs": "Navigare principală",
+    "home": "Genesis, ecranul de acasă",
+    "skip": "Sari la conținut",
+    "settings": "Setări"
+  },
+  "zones": {
+    "dashboard": "Centru de comandă",
+    "academicYear": "An universitar",
+    "semester": "Semestru",
+    "rooms": "Săli & rezervări",
+    "resources": "Resurse",
+    "workshop": "Atelier",
+    "data": "Date",
+    "myWeek": "Săptămâna mea",
+    "today": "Azi",
+    "users": "Utilizatori",
+    "building": "Clădirea facultății"
+  },
+  "tabs": {
+    "home": "Acasă",
+    "notifications": "Notificări",
+    "more": "Mai multe"
+  },
+  "roles": {
+    "general_secretariat": "Secretariat general",
+    "faculty_secretariat": "Secretariat facultate",
+    "teacher": "Profesor",
+    "student": "Student",
+    "admin": "Administrator",
+    "dean_office": "Decanat"
+  },
+  "panel": {
+    "year": "An universitar {year}",
+    "faculties": "Facultăți · stadiu",
+    "empty": "Nu avem încă facultăți de afișat.",
+    "collapse": "Strânge panoul",
+    "expand": "Deschide panoul",
+    "close": "Închide panoul",
+    "status": {
+      "done": "Date complete",
+      "incomplete": "Date în lucru",
+      "missing": "Date lipsă"
+    },
+    "facultyOf": "{name}"
+  },
+  "header": {
+    "notifications": "Notificări",
+    "panel": "Panoul de proiect"
+  },
+  "heading": {
+    "morning": "Bună dimineața, {name}",
+    "day": "Bună ziua, {name}",
+    "evening": "Bună seara, {name}"
+  },
+  "loading": {
+    "label": "Se încarcă ecranul",
+    "week": "Sem. {roman}: săpt. {week} din {total}"
+  },
+  "notifications": {
+    "title": "Notificări",
+    "empty": "Nu ai notificări noi.",
+    "emptyHint": "Când se întâmplă ceva care te privește, apare aici.",
+    "close": "Închide notificările",
+    "all": "Toate notificările",
+    "email": "Email imediat: forță majoră, conflicte · restul în digest zilnic",
+    "preferences": "Preferințe"
+  },
+  "more": {
+    "title": "Mai multe",
+    "year": "AN UNIVERSITAR {year}",
+    "week": "SEM. {roman} · SĂPT. {week}/{total}",
+    "university": "TOATĂ UNIVERSITATEA",
+    "account": "CONT",
+    "zones": "Zonele rolului",
+    "settings": "Setări",
+    "settingsHint": "preferințe · roluri",
+    "language": "Limba",
+    "languageName": {
+      "ro": "Română",
+      "en": "English"
+    },
+    "signOut": "Deconectare",
+    "signOutFailed": "Nu te-am putut deconecta. Încearcă din nou.",
+    "close": "Închide"
+  },
+  "notFound": {
+    "title": "Ecranul nu există",
+    "body": "Adresa nu duce la niciun ecran din această zonă.",
+    "home": "Înapoi la ecranul de acasă"
+  }
+}

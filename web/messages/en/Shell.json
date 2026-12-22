@@ -1,0 +1,99 @@
+{
+  "app": {
+    "name": "GENESIS 2.0",
+    "semester": "SEM. {roman}"
+  },
+  "nav": {
+    "rail": "Application areas",
+    "panel": "Project panel",
+    "tabs": "Main navigation",
+    "home": "Genesis, home screen",
+    "skip": "Skip to content",
+    "settings": "Settings"
+  },
+  "zones": {
+    "dashboard": "Command centre",
+    "academicYear": "Academic year",
+    "semester": "Semester",
+    "rooms": "Rooms & bookings",
+    "resources": "Resources",
+    "workshop": "Workshop",
+    "data": "Data",
+    "myWeek": "My week",
+    "today": "Today",
+    "users": "Users",
+    "building": "Faculty building"
+  },
+  "tabs": {
+    "home": "Home",
+    "notifications": "Notifications",
+    "more": "More"
+  },
+  "roles": {
+    "general_secretariat": "General secretariat",
+    "faculty_secretariat": "Faculty secretariat",
+    "teacher": "Teacher",
+    "student": "Student",
+    "admin": "Administrator",
+    "dean_office": "Dean's office"
+  },
+  "panel": {
+    "year": "Academic year {year}",
+    "faculties": "Faculties · progress",
+    "empty": "There are no faculties to show yet.",
+    "collapse": "Collapse the panel",
+    "expand": "Open the panel",
+    "close": "Close the panel",
+    "status": {
+      "done": "Data complete",
+      "incomplete": "Data in progress",
+      "missing": "Data missing"
+    },
+    "facultyOf": "{name}"
+  },
+  "header": {
+    "notifications": "Notifications",
+    "panel": "Project panel"
+  },
+  "heading": {
+    "morning": "Good morning, {name}",
+    "day": "Good afternoon, {name}",
+    "evening": "Good evening, {name}"
+  },
+  "loading": {
+    "label": "Loading the screen",
+    "week": "Sem. {roman}: week {week} of {total}"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "empty": "You have no new notifications.",
+    "emptyHint": "When something concerns you, it shows up here.",
+    "close": "Close notifications",
+    "all": "All notifications",
+    "email": "Immediate email: force majeure, conflicts · the rest in the daily digest",
+    "preferences": "Preferences"
+  },
+  "more": {
+    "title": "More",
+    "year": "ACADEMIC YEAR {year}",
+    "week": "SEM. {roman} · WEEK {week}/{total}",
+    "university": "WHOLE UNIVERSITY",
+    "account": "ACCOUNT",
+    "zones": "Role areas",
+    "settings": "Settings",
+    "settingsHint": "preferences · roles",
+    "language": "Language",
+    "languageName": {
+      "ro": "Română",
+      "en": "English"
+    },
+    "signOut": "Sign out",
+    "signOutFailed": "We could not sign you out. Try again.",
+    "close": "Close"
+  },
+  "notFound": {
+    "title": "This screen does not exist",
+    "body": "The address does not lead to any screen in this area.",
+    "home": "Back to the home screen"
+  }
+}

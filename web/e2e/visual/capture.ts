@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-export type CaptureVariant = "desktop" | "telefon";
+export type CaptureVariant = "desktop" | "tableta" | "telefon";
 export type CaptureTheme = "light" | "dark";
 
 export interface CaptureOptions {
@@ -19,6 +19,7 @@ export interface CaptureOptions {
 /** The size of the frame the page is compared with in Pencil. */
 export const FRAME_SIZE = {
   desktop: { width: 1440, height: 900 },
+  tableta: { width: 1180, height: 820 },
   telefon: { width: 390, height: 844 },
 } as const;
 

@@ -17,7 +17,7 @@ export async function loadActiveRole(
 ): Promise<{ active: ActiveRole | null; me: MeDto | null }> {
   const [me, faculties] = await Promise.all([
     queryClient.fetchQuery(meQuery(api)).catch(() => null),
-    queryClient.fetchQuery({ ...facultiesQuery(api) }).catch(() => null),
+    queryClient.fetchQuery(facultiesQuery(api)).catch(() => null),
   ]);
   if (me === null) {
     return { active: null, me: null };

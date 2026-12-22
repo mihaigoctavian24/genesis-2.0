@@ -18,6 +18,7 @@ export const FORMATS = {
   dateTime: {
     short: { day: "numeric", month: "short" },
     long: { weekday: "long", day: "numeric", month: "long", year: "numeric" },
+    weekdayDate: { weekday: "long", day: "numeric", month: "long" },
     time: { hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
     dateTime: {
       day: "numeric",
@@ -60,4 +61,14 @@ export function formatTime(
     ...FORMATS.dateTime.time,
     timeZone,
   }).format(date);
+}
+
+/** The hour of the day (0–23) in the institution's zone, for greetings. */
+export function hourOf(date: Date, timeZone: string = INSTITUTION_TIME_ZONE): number {
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    hour: "numeric",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
+  return Number(hour) % 24;
 }

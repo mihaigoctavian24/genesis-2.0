@@ -7,7 +7,9 @@
       "url": [
         "http://localhost:3000/ro/login",
         "http://localhost:3000/en/login",
-        "http://localhost:3000/ro"
+        "http://localhost:3000/ro",
+        "http://localhost:3000/ro/sg",
+        "http://localhost:3000/en/sg"
       ],
       "numberOfRuns": 3
     },

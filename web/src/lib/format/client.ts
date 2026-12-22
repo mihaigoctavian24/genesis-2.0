@@ -14,6 +14,7 @@ export function useInstitutionFormatter() {
     timeZone,
     time: (value: Date) => format.dateTime(value, "time", { timeZone }),
     dateTime: (value: Date) => format.dateTime(value, "dateTime", { timeZone }),
+    weekdayDate: (value: Date) => format.dateTime(value, "weekdayDate", { timeZone }),
     short: (value: Date) => format.dateTime(value, "short", { timeZone }),
     percent: (value: number) => format.number(value, "percent"),
   };

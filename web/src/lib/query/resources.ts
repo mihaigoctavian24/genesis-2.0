@@ -46,17 +46,14 @@ export function meQuery(client: ApiClient = api) {
 }
 
 /** The institution's public record (names, logo, e-mail domains); anonymous, so the sign-in page can use it. */
-export function institutionQuery({ enabled = true }: { enabled?: boolean } = {}) {
+export function institutionQuery({
+  enabled = true,
+  client = publicApi,
+}: { enabled?: boolean; client?: ApiClient } = {}) {
   return queryOptions({
     queryKey: ["institution"],
     enabled,
-    queryFn: async () => {
-      const { data, error, response } = await publicApi.GET("/api/v1/institution");
-      if (!response.ok || data === undefined) {
-        throw ApiError.from(response, error);
-      }
-      return data;
-    },
+    queryFn: () => unwrap(client.GET("/api/v1/institution")),
     staleTime: staleTime.institution,
   });
 }
