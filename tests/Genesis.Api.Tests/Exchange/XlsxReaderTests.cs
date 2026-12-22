@@ -203,6 +203,59 @@ public sealed class XlsxReaderTests
         table.Rows.Should().BeEmpty();
     }
 
+    [Fact]
+    public void AValueUnderABlankHeaderCellIsAnIssueAsInACsv()
+    {
+        using var stream = ExchangeFiles.Workbook("rooms", ["building_code", "number", "", "floor", "room_type"], [["A", "1", "stray", "1", "lab"]]);
+
+        var table = XlsxReader.Read(stream, Rooms);
+
+        var issue = table.Issues.Should().ContainSingle().Which;
+        (issue.Row, issue.Column, issue.Severity, issue.Code).Should().Be((2, null, ImportSeverity.Error, ErrorCodes.ExchangeImportInvalidFormat));
+    }
+
+    [Fact]
+    public void AValueBeyondTheHeaderIsAnIssue()
+    {
+        using var stream = ExchangeFiles.Workbook("rooms", ExchangeFiles.RoomHeader, [["A", "1", "1", "lab", "stray"]]);
+
+        var table = XlsxReader.Read(stream, Rooms);
+
+        table.Issues.Should().ContainSingle().Which.Row.Should().Be(2);
+    }
+
+    [Fact]
+    public void ARowWithOnlyAFormulaIsACountedRowSoItsErrorIsCounted()
+    {
+        using var stream = ExchangeFiles.Workbook("rooms", ExchangeFiles.RoomHeader, [["A", "1", "1", "lab"]],
+            sheet => sheet.Cell(3, 3).FormulaA1 = "1+1");
+
+        var table = XlsxReader.Read(stream, Rooms);
+
+        table.Rows.Select(r => r.RowNumber).Should().Equal(2, 3);
+        table.Issues.Should().ContainSingle().Which.Should().Match<ImportIssue>(i => i.Row == 3 && i.Code == ErrorCodes.ExchangeImportFormulaNotAllowed);
+    }
+
+    [Fact]
+    public void ACellLongerThanTheFieldLimitIsAnIssueOnItsCell()
+    {
+        using var stream = ExchangeFiles.Workbook("rooms", ExchangeFiles.RoomHeader, [["A", "1", "1", new string('x', ImportLimits.MaxFieldLength + 1)]]);
+
+        var table = XlsxReader.Read(stream, Rooms);
+
+        var issue = table.Issues.Should().ContainSingle().Which;
+        (issue.Row, issue.Column, issue.Code).Should().Be((2, "room_type", ErrorCodes.ExchangeImportInvalidFormat));
+        table.Rows.Single()["room_type"].Should().BeNull();
+    }
+
+    [Fact]
+    public void ACellOfExactlyTheFieldLimitIsAccepted()
+    {
+        using var stream = ExchangeFiles.Workbook("rooms", ExchangeFiles.RoomHeader, [["A", "1", "1", new string('x', ImportLimits.MaxFieldLength)]]);
+
+        XlsxReader.Read(stream, Rooms).Issues.Should().BeEmpty();
+    }
+
     private static void WriteRoomRows(IXLWorksheet sheet, params string[] row)
     {
         for (var c = 0; c < ExchangeFiles.RoomHeader.Length; c++)

@@ -14,7 +14,7 @@ internal static class ImportLimits
     /// <summary>The most columns a CSV header may have.</summary>
     public const int MaxColumns = 64;
 
-    /// <summary>The longest CSV field, in characters.</summary>
+    /// <summary>The longest field or cell, in characters.</summary>
     public const int MaxFieldLength = 4_096;
 }
 
@@ -96,6 +96,7 @@ internal sealed class ImportTableBuilder
     private readonly List<ImportIssue> _issues = [];
     private int[] _columnIndexes = [];
     private string?[] _columnKeys = [];
+    private bool[] _blankHeader = [];
     private ImportFileError? _fileError;
 
     public ImportTableBuilder(TemplateDefinition definition)
@@ -119,6 +120,7 @@ internal sealed class ImportTableBuilder
     public bool MapHeader(IReadOnlyList<string?> headerCells)
     {
         _columnKeys = new string?[headerCells.Count];
+        _blankHeader = new bool[headerCells.Count];
         var indexByKey = new Dictionary<string, int>(StringComparer.Ordinal);
 
         for (var i = 0; i < headerCells.Count; i++)
@@ -126,6 +128,7 @@ internal sealed class ImportTableBuilder
             var text = Normalize(headerCells[i]);
             if (text.Length == 0)
             {
+                _blankHeader[i] = true;
                 continue;
             }
 
@@ -158,13 +161,16 @@ internal sealed class ImportTableBuilder
     }
 
     /// <summary>
-    /// Adds a data row. Cells are trimmed and empty ones become null; a row without any value is skipped. Returns false when the row
-    /// limit is exceeded (a file error is then set and the reader stops).
+    /// Adds a data row. Cells are trimmed and empty ones become null; a row without any value is skipped, unless the reader already
+    /// reported an error on it (<paramref name="hasReaderError"/>, for example a formula cell), so every error belongs to a counted row.
+    /// A value under a blank header cell or past the header is an error, the same in every format; a value under a header the
+    /// template does not know is ignored, as the header warning says. Returns false when the row limit is exceeded (a file error is
+    /// then set and the reader stops).
     /// </summary>
-    public bool AddRow(int rowNumber, IReadOnlyList<string?> cells)
+    public bool AddRow(int rowNumber, IReadOnlyList<string?> cells, bool hasReaderError = false)
     {
         var values = new Dictionary<string, string?>(_definition.Columns.Count, StringComparer.Ordinal);
-        var any = false;
+        var any = hasReaderError;
 
         for (var c = 0; c < _definition.Columns.Count; c++)
         {
@@ -184,7 +190,7 @@ internal sealed class ImportTableBuilder
 
         for (var i = 0; i < cells.Count; i++)
         {
-            if (!string.IsNullOrWhiteSpace(cells[i]) && i >= _columnKeys.Length)
+            if (!string.IsNullOrWhiteSpace(cells[i]) && (i >= _columnKeys.Length || _blankHeader[i]))
             {
                 AddIssue(new ImportIssue(rowNumber, null, ImportSeverity.Error, ErrorCodes.ExchangeImportInvalidFormat,
                     "The row holds a value in a column that has no header."));

@@ -73,12 +73,14 @@ internal static class XlsxReader
                 continue;
             }
 
+            var rowHasError = false;
             for (var c = 1; c <= lastColumn; c++)
             {
                 var cell = row.Cell(c);
                 if (cell.HasFormula)
                 {
                     cells[c - 1] = null;
+                    rowHasError = true;
                     builder.AddIssue(new ImportIssue(r, builder.ColumnKeyAt(c - 1), ImportSeverity.Error,
                         ErrorCodes.ExchangeImportFormulaNotAllowed, "The cell holds a formula; formulas are not accepted, enter the value instead."));
                     continue;
@@ -88,15 +90,26 @@ internal static class XlsxReader
                 if (value.IsError)
                 {
                     cells[c - 1] = null;
+                    rowHasError = true;
                     builder.AddIssue(new ImportIssue(r, builder.ColumnKeyAt(c - 1), ImportSeverity.Error,
                         ErrorCodes.ExchangeImportInvalidFormat, "The cell holds an error value."));
                     continue;
                 }
 
-                cells[c - 1] = Render(value);
+                var text = Render(value);
+                if (text is { Length: > ImportLimits.MaxFieldLength })
+                {
+                    cells[c - 1] = null;
+                    rowHasError = true;
+                    builder.AddIssue(new ImportIssue(r, builder.ColumnKeyAt(c - 1), ImportSeverity.Error,
+                        ErrorCodes.ExchangeImportInvalidFormat, $"The cell is longer than {ImportLimits.MaxFieldLength} characters."));
+                    continue;
+                }
+
+                cells[c - 1] = text;
             }
 
-            if (!builder.AddRow(r, cells))
+            if (!builder.AddRow(r, cells, rowHasError))
             {
                 break;
             }
