@@ -70,6 +70,7 @@ internal sealed class CalendarDbContext(DbContextOptions<CalendarDbContext> opti
             entity.Property(x => x.SemesterId);
             entity.Property(x => x.Code).IsRequired();
             entity.Property(x => x.Label).IsRequired();
+            entity.Property(x => x.LabelEn);
             entity.Property(x => x.FirstWeek);
             entity.Property(x => x.LastWeek);
             entity.Property(x => x.WeekMask).HasConversion<WeekMaskConverter>().HasColumnType("bigint");

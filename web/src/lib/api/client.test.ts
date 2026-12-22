@@ -120,6 +120,7 @@ describe("week masks from the contract", () => {
       weekMask: 7,
       weeks: [1, 2, 3],
       isDefault: false,
+      labelEn: null,
     };
 
     expectTypeOf(period.weeks).toEqualTypeOf<number[]>();

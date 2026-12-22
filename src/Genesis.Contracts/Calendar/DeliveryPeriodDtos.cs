@@ -11,6 +11,7 @@ namespace Genesis.Contracts.Calendar;
 /// <param name="WeekMask">Weeks as a bit set, bit (w - 1) for week w.</param>
 /// <param name="Weeks">The same weeks as numbers.</param>
 /// <param name="IsDefault">True for a period created from the defaults.</param>
+/// <param name="LabelEn">English label of a period defined by the general secretariat, or null (the interface translates the default periods).</param>
 public sealed record DeliveryPeriodDto(
     Guid Id,
     string Code,
@@ -19,11 +20,13 @@ public sealed record DeliveryPeriodDto(
     int LastWeek,
     long WeekMask,
     IReadOnlyList<int> Weeks,
-    bool IsDefault);
+    bool IsDefault,
+    string? LabelEn);
 
 /// <summary>Body to create or replace a delivery period. Only the week list is accepted, never a mask (D-13).</summary>
 /// <param name="Code">Short code.</param>
 /// <param name="Label">Display label.</param>
 /// <param name="Weeks">Weeks of the period.</param>
+/// <param name="LabelEn">English label, optional; at most as long as <paramref name="Label"/> may be.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record DeliveryPeriodInput(string Code, string Label, IReadOnlyList<int> Weeks);
+public sealed record DeliveryPeriodInput(string Code, string Label, IReadOnlyList<int> Weeks, string? LabelEn = null);

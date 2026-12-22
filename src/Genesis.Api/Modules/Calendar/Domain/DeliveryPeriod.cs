@@ -35,6 +35,9 @@ internal sealed partial class DeliveryPeriod
 
     public string Label { get; set; } = string.Empty;
 
+    /// <summary>The English label of a period the general secretariat defined, or null.</summary>
+    public string? LabelEn { get; set; }
+
     public short FirstWeek { get; private set; }
 
     public short LastWeek { get; private set; }

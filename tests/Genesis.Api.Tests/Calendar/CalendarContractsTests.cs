@@ -43,7 +43,7 @@ public sealed class CalendarContractsTests
     public void D13APeriodMaskAboveTwoToTheFiftyThirdRoundTripsAsAJsonNumber()
     {
         const long mask = 0x4000000000003FFF;
-        var dto = new DeliveryPeriodDto(Guid.CreateVersion7(), "FULL", "Semestru", 1, 63, mask, [1, 2, 63], IsDefault: true);
+        var dto = new DeliveryPeriodDto(Guid.CreateVersion7(), "FULL", "Semestru", 1, 63, mask, [1, 2, 63], IsDefault: true, LabelEn: null);
 
         var json = JsonSerializer.Serialize(dto, Api);
         using var document = JsonDocument.Parse(json);

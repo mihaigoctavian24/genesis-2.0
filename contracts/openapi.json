@@ -10602,7 +10602,8 @@
           "lastWeek",
           "weekMask",
           "weeks",
-          "isDefault"
+          "isDefault",
+          "labelEn"
         ],
         "type": "object",
         "properties": {
@@ -10645,6 +10646,13 @@
           "isDefault": {
             "type": "boolean",
             "description": "True for a period created from the defaults."
+          },
+          "labelEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English label of a period defined by the general secretariat, or null (the interface translates the default periods)."
           }
         },
         "description": "A delivery period; the week set travels as an int64 mask and as the list of weeks (D-13)."
@@ -10672,6 +10680,13 @@
               "format": "int32"
             },
             "description": "Weeks of the period."
+          },
+          "labelEn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "English label, optional; at most as long as Label may be."
           }
         },
         "additionalProperties": false,
@@ -10998,6 +11013,16 @@
               }
             },
             "description": "Field-level validation messages keyed by field path; present on `validation.failed` problems."
+          },
+          "params": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Named values the message of this problem needs, for example the room or the period it concerns, so the interface can\nsay \"room A101 is taken\" and not \"the room\". Optional: absent when the problem has none. Only domain identifiers\n(a row, a column, a room or period code, an interval) go here, never personal data."
           }
         },
         "description": "The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's\ndomain `code` and the `traceId` that correlates the response with logs and traces."
@@ -11846,7 +11871,8 @@
           "shortName",
           "logoUrl",
           "allowedEmailDomains",
-          "studentEmailDomains"
+          "studentEmailDomains",
+          "timeZone"
         ],
         "type": "object",
         "properties": {
@@ -11878,6 +11904,10 @@
               "type": "string"
             },
             "description": "The subset of allowed domains whose holders are students; at least one allowed domain is not in it."
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone of the institution, for example `Europe/Bucharest`; the interface shows every date and time in it."
           }
         },
         "description": "The public face of the institution (`GET /institution`, readable without signing in). Every field is public by\ndesign, the student domains included: the sign-in screen tells students which address creates their account, and the\nsign-up refusal already lists every allowed domain."

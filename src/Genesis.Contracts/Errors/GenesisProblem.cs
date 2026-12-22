@@ -27,4 +27,13 @@ public sealed record GenesisProblem
 
     /// <summary>Field-level validation messages keyed by field path; present on <c>validation.failed</c> problems.</summary>
     public IReadOnlyDictionary<string, string[]>? Errors { get; init; }
+
+    /// <summary>
+    /// Named values the message of this problem needs, for example the room or the period it concerns, so the interface can
+    /// say "room A101 is taken" and not "the room". Optional: absent when the problem has none. Only domain identifiers
+    /// (a row, a column, a room or period code, an interval) go here, never personal data.
+    /// </summary>
+    [JsonPropertyName("params")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, string>? Params { get; init; }
 }

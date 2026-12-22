@@ -1793,6 +1793,8 @@ export interface components {
             weeks: number[];
             /** @description True for a period created from the defaults. */
             isDefault: boolean;
+            /** @description English label of a period defined by the general secretariat, or null (the interface translates the default periods). */
+            labelEn: null | string;
         };
         /** @description Body to create or replace a delivery period. Only the week list is accepted, never a mask (D-13). */
         DeliveryPeriodInput: {
@@ -1802,6 +1804,8 @@ export interface components {
             label: string;
             /** @description Weeks of the period. */
             weeks: number[];
+            /** @description English label, optional; at most as long as Label may be. */
+            labelEn?: null | string;
         };
         /** @description Body of `POST /departments`. */
         DepartmentCreate: {
@@ -1929,6 +1933,14 @@ export interface components {
             /** @description Field-level validation messages keyed by field path; present on `validation.failed` problems. */
             errors?: null | {
                 [key: string]: string[];
+            };
+            /**
+             * @description Named values the message of this problem needs, for example the room or the period it concerns, so the interface can
+             *     say "room A101 is taken" and not "the room". Optional: absent when the problem has none. Only domain identifiers
+             *     (a row, a column, a room or period code, an interval) go here, never personal data.
+             */
+            params?: null | {
+                [key: string]: string;
             };
         };
         /** @description Body of `POST /groups`. */
@@ -2335,6 +2347,8 @@ export interface components {
             allowedEmailDomains: string[];
             /** @description The subset of allowed domains whose holders are students; at least one allowed domain is not in it. */
             studentEmailDomains: string[];
+            /** @description IANA time zone of the institution, for example `Europe/Bucharest`; the interface shows every date and time in it. */
+            timeZone: string;
         };
         /**
          * @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains, and at least one allowed

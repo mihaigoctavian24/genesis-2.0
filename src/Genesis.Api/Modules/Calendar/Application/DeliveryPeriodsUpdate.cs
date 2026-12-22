@@ -105,7 +105,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
         ConcurrencyHeaders.ForCollection(semesterId.ToString("N"), periods.Select(p => (p.Id.ToString("N"), p.Version)));
 
     public static DeliveryPeriodDto ToDto(DeliveryPeriod period) =>
-        new(period.Id, period.Code, period.Label, period.FirstWeek, period.LastWeek, period.WeekMask.ToInt64(), [.. period.WeekMask.Weeks()], period.IsDefault);
+        new(period.Id, period.Code, period.Label, period.FirstWeek, period.LastWeek, period.WeekMask.ToInt64(), [.. period.WeekMask.Weeks()], period.IsDefault, period.LabelEn);
 
     private static CalendarResult<List<WantedPeriod>> Validate(IReadOnlyList<DeliveryPeriodInput>? body, int weekCount)
     {
@@ -156,6 +156,12 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
                 invalid[path + ".label"] = [string.Create(CultureInfo.InvariantCulture, $"A label has 1 to {MaxLabelLength} characters.")];
             }
 
+            var labelEn = string.IsNullOrWhiteSpace(item.LabelEn) ? null : item.LabelEn.Trim();
+            if (labelEn is { Length: > MaxLabelLength })
+            {
+                invalid[path + ".labelEn"] = [string.Create(CultureInfo.InvariantCulture, $"An English label has at most {MaxLabelLength} characters.")];
+            }
+
             var weeks = item.Weeks ?? [];
             if (weeks.Count == 0)
             {
@@ -175,7 +181,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
             }
             else
             {
-                wanted.Add(new WantedPeriod(code, label, WeekMask.FromWeeks(weeks)));
+                wanted.Add(new WantedPeriod(code, label, labelEn, WeekMask.FromWeeks(weeks)));
             }
         }
 
@@ -241,6 +247,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
         foreach (var (period, wanted) in plan.Changes)
         {
             period.Label = wanted.Label;
+            period.LabelEn = wanted.LabelEn;
             if (period.WeekMask != wanted.Mask)
             {
                 period.SetWeeks(wanted.Mask);
@@ -250,7 +257,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
         db.DeliveryPeriods.RemoveRange(plan.Removals);
         foreach (var added in plan.Additions)
         {
-            db.DeliveryPeriods.Add(new DeliveryPeriod(semesterId, added.Code, added.Label, added.Mask) { CreatedBy = actor });
+            db.DeliveryPeriods.Add(new DeliveryPeriod(semesterId, added.Code, added.Label, added.Mask) { LabelEn = added.LabelEn, CreatedBy = actor });
         }
     }
 
@@ -272,7 +279,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
     [GeneratedRegex("^[A-Z][A-Z0-9_]{0,15}$")]
     private static partial Regex CodePattern();
 
-    private sealed record WantedPeriod(string Code, string Label, WeekMask Mask);
+    private sealed record WantedPeriod(string Code, string Label, string? LabelEn, WeekMask Mask);
 
     private sealed class PeriodPlan
     {
