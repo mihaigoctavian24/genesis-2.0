@@ -65,4 +65,7 @@ public static class Policies
 
     /// <summary>Using the file imports: administrator, general secretariat or faculty secretariat (what each may import is decided per kind in the service).</summary>
     public const string ImportsUse = "imports.use";
+
+    /// <summary>Reading the onboarding checklist of a faculty: administrator, general secretariat or faculty secretariat (the faculty is checked in the service).</summary>
+    public const string ChecklistRead = "faculties.checklist";
 }

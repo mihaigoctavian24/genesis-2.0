@@ -9079,6 +9079,94 @@
           }
         ]
       }
+    },
+    "/api/v1/faculties/{id}/checklist": {
+      "get": {
+        "tags": [
+          "Exchange"
+        ],
+        "summary": "The onboarding checklist of a faculty for a semester: programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match.",
+        "operationId": "getFacultyChecklist",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingChecklistDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -12172,6 +12260,70 @@
           }
         },
         "description": "A course the generation did not offer, and why."
+      },
+      "OnboardingChecklistDto": {
+        "required": [
+          "facultyId",
+          "semesterId",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "facultyId": {
+            "type": "string",
+            "description": "The faculty.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester the plans, availabilities and rules are counted in.",
+            "format": "uuid"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingStepDto"
+            },
+            "description": "The six steps, in order."
+          }
+        },
+        "description": "What a faculty has set up for a semester and what is still missing, in the order the secretariat works through it:\nprogrammes, groups, the plans offered, teachers, availabilities and rules."
+      },
+      "OnboardingStepDto": {
+        "required": [
+          "key",
+          "status",
+          "done",
+          "total",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "One of `programs`, `groups`, `plans`, `teachers`, `availability`, `rules`."
+          },
+          "status": {
+            "type": "string",
+            "description": "One of `done`, `incomplete`, `missing`."
+          },
+          "done": {
+            "type": "integer",
+            "description": "How many of the step's items are complete.",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "description": "How many items the step has.",
+            "format": "int32"
+          },
+          "issues": {
+            "type": "integer",
+            "description": "Items that need attention: components whose pattern awaits confirmation, or hard contradictions between rules.",
+            "format": "int32"
+          }
+        },
+        "description": "One step of the onboarding checklist of a faculty."
       },
       "PageOfCourseDto": {
         "required": [

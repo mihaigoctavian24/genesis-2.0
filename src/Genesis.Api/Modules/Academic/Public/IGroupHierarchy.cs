@@ -55,4 +55,7 @@ public interface IGroupHierarchy
 
     /// <summary>The faculty of the node's programme, or null when the node does not exist.</summary>
     Task<Guid?> ProgramFacultyOfGroupAsync(IUnitOfWorkScope scope, Guid groupId, CancellationToken ct);
+
+    /// <summary>The faculty's programmes and how many of them have a group tree in the academic year.</summary>
+    Task<ProgramStructureCounts> CountsForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid academicYearId, CancellationToken ct);
 }

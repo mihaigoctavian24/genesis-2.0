@@ -66,4 +66,7 @@ public interface IRuleService
     /// faculties of each; the checklist shows them to every faculty named in them (D-33). Rules whose target no longer exists are left out.
     /// </summary>
     Task<IReadOnlyList<RuleContradiction>> ContradictionsForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid semesterId, CancellationToken ct);
+
+    /// <summary>The number of active rules the faculty owns in the semester.</summary>
+    Task<int> CountForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid semesterId, CancellationToken ct);
 }

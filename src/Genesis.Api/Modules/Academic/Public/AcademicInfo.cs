@@ -22,6 +22,12 @@ public sealed record ProgramInfo(ProgramDto Program, string ETag);
 /// <param name="ETag">The row's entity tag.</param>
 public sealed record GroupInfo(GroupDto Group, string ETag);
 
+/// <summary>The programmes of a faculty and their group trees in one academic year.</summary>
+/// <param name="Programs">Programmes of the faculty.</param>
+/// <param name="ProgramsWithGroups">Programmes that have at least one group node in the academic year.</param>
+/// <param name="Groups">Group nodes of those programmes in the academic year.</param>
+public sealed record ProgramStructureCounts(int Programs, int ProgramsWithGroups, int Groups);
+
 /// <summary>A course with the entity tag its updates need.</summary>
 /// <param name="Course">The course in its API form.</param>
 /// <param name="ETag">The row's entity tag.</param>

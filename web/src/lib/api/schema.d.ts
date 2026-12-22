@@ -1108,6 +1108,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/faculties/{id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The onboarding checklist of a faculty for a semester: programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match. */
+        get: operations["getFacultyChecklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2542,6 +2559,46 @@ export interface components {
              *     programme has no student groups in that year of study).
              */
             reason: string;
+        };
+        /**
+         * @description What a faculty has set up for a semester and what is still missing, in the order the secretariat works through it:
+         *     programmes, groups, the plans offered, teachers, availabilities and rules.
+         */
+        OnboardingChecklistDto: {
+            /**
+             * Format: uuid
+             * @description The faculty.
+             */
+            facultyId: string;
+            /**
+             * Format: uuid
+             * @description The semester the plans, availabilities and rules are counted in.
+             */
+            semesterId: string;
+            /** @description The six steps, in order. */
+            steps: components["schemas"]["OnboardingStepDto"][];
+        };
+        /** @description One step of the onboarding checklist of a faculty. */
+        OnboardingStepDto: {
+            /** @description One of `programs`, `groups`, `plans`, `teachers`, `availability`, `rules`. */
+            key: string;
+            /** @description One of `done`, `incomplete`, `missing`. */
+            status: string;
+            /**
+             * Format: int32
+             * @description How many of the step's items are complete.
+             */
+            done: number;
+            /**
+             * Format: int32
+             * @description How many items the step has.
+             */
+            total: number;
+            /**
+             * Format: int32
+             * @description Items that need attention: components whose pattern awaits confirmation, or hard contradictions between rules.
+             */
+            issues: number;
         };
         /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfCourseDto: {
@@ -10274,6 +10331,73 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getFacultyChecklist: {
+        parameters: {
+            query?: {
+                semester?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingChecklistDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

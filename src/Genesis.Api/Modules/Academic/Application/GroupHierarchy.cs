@@ -43,6 +43,20 @@ internal sealed class GroupHierarchy(ReferenceDataCache cache, AcademicAccess ac
     }
 
     /// <inheritdoc />
+    public async Task<ProgramStructureCounts> CountsForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid academicYearId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        var programs = db.Programs.AsNoTracking().Where(p => p.FacultyId == facultyId);
+        var groups = db.Groups.AsNoTracking().Where(g => g.AcademicYearId == academicYearId && programs.Any(p => p.Id == g.ProgramId));
+        return new ProgramStructureCounts(
+            await programs.CountAsync(ct),
+            await groups.Select(g => g.ProgramId).Distinct().CountAsync(ct),
+            await groups.CountAsync(ct));
+    }
+
+    /// <inheritdoc />
     public async Task<GroupTreeDto> GetTreeAsync(IUnitOfWorkScope scope, Guid programId, Guid academicYearId, CancellationToken ct) =>
         AcademicViews.BuildTree(programId, academicYearId, [.. (await ListAsync(scope, programId, academicYearId, ct)).Select(g => g.Group)]);
 

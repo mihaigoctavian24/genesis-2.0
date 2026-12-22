@@ -897,6 +897,19 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # The onboarding checklist is hosted in Exchange but answers for one faculty: its secretariat, the general secretariat and the
+  # administrator read it; the secretariat of another faculty is refused, the dean office does not use it.
+  - id: getFacultyChecklist
+    request: { route: "GET /api/v1/faculties/{rel.faculty}/checklist?semester={semester}" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

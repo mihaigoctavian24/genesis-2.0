@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Persistence;
+using Genesis.Api.Modules.Academic.Domain;
 using Genesis.Api.Modules.Academic.Persistence;
 using Genesis.Api.Modules.Academic.Public;
 using Genesis.Contracts.Academic;
@@ -112,10 +113,15 @@ internal sealed class OfferingService(OfferingGenerator generator) : IOfferingSe
         var components = db.Components.AsNoTracking().Where(c => offerings.Any(o => o.Id == c.OfferingId));
         var sections = db.Sections.AsNoTracking().Where(s => components.Any(c => c.Id == s.ComponentId));
         var series = db.Series.AsNoTracking().Where(s => s.RetiredAt == null && sections.Any(x => x.Id == s.SectionId));
+
+        // As in the component view: a derived component whose series fell back to a custom pattern is ambiguous until confirmed.
+        var needingPattern = components.Where(c => c.RecurrencePolicy == RecurrencePolicies.Derived
+            && db.Sections.Any(s => s.ComponentId == c.Id && db.Series.Any(x => x.SectionId == s.Id && x.RetiredAt == null && x.WeekPattern == SeriesPatterns.Custom)));
         return new OfferingCounts(
             await offerings.CountAsync(ct),
             await components.CountAsync(ct),
             await sections.CountAsync(ct),
-            await series.CountAsync(ct));
+            await series.CountAsync(ct),
+            await needingPattern.CountAsync(ct));
     }
 }

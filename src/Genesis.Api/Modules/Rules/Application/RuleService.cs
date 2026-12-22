@@ -359,6 +359,15 @@ internal sealed class RuleService(
         return [.. RuleContradictions.Detect(inputs).Where(c => c.OwnerFacultyIds.Contains(facultyId))];
     }
 
+    /// <inheritdoc />
+    public async Task<int> CountForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid semesterId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<RulesDbContext>();
+        return await db.Rules.AsNoTracking().CountAsync(r => r.FacultyId == facultyId && r.SemesterId == semesterId && r.IsActive, ct);
+    }
+
     private static bool IsVisible(SchedulingRule rule, RuleViewer viewer, Guid? faculty, IReadOnlyDictionary<Guid, TeacherAffiliations> affiliations)
     {
         var teacher = rule.TargetKind == RuleTargetKinds.Teacher ? affiliations.GetValueOrDefault(rule.TargetId) : null;

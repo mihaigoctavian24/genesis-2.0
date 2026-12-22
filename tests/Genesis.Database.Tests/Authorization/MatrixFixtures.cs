@@ -206,6 +206,7 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "roomFeature" => "m" + Guid.CreateVersion7().ToString("N"),
             "faculty" => await NewFacultyAsync(),
             "department" => await NewDepartmentAsync(),
+            "rel.faculty" => RelatedFaculty(context).ToString(),
             "rel.program" => await NewProgramAsync(RelatedFaculty(context)),
             "rel.newGroup" => await NewGroupAsync(Guid.Parse(await ValueAsync("rel.program", context))),
             "rel.course" => await NewCourseAsync(Guid.Parse(await ValueAsync("rel.program", context))),

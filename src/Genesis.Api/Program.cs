@@ -100,6 +100,7 @@ v1.MapAvailabilityEndpoints();
 v1.MapRuleEndpoints();
 v1.MapBookingsEndpoints();
 v1.MapImportEndpoints();
+v1.MapChecklistEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems
 // (UseStatusCodePages); the fallback authorization policy still answers 401 to anonymous callers first.

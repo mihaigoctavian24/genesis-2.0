@@ -8,7 +8,8 @@ namespace Genesis.Api.Modules.Academic.Public;
 /// <param name="Components">Components of those offerings.</param>
 /// <param name="Sections">Sections of those components.</param>
 /// <param name="Series">Meeting series of those sections.</param>
-public sealed record OfferingCounts(int Offerings, int Components, int Sections, int Series);
+/// <param name="ComponentsNeedingPattern">Components whose derived pattern was ambiguous, so a secretariat still has to confirm or choose the weeks.</param>
+public sealed record OfferingCounts(int Offerings, int Components, int Sections, int Series, int ComponentsNeedingPattern = 0);
 
 /// <summary>
 /// The offerings for the other modules (P05 §6.1) and the import. Every method works inside the caller's transaction and
