@@ -1447,7 +1447,11 @@ export interface components {
              * @description Length of one session.
              */
             sessionMinutes: number;
-            /** @description The level of the student-group tree the sections are made of: `year`, `series`, `group` or `subgroup`. */
+            /**
+             * @description The level of the student-group tree the component is meant to be split at: `year`, `series`, `group` or
+             *     `subgroup`. The generation makes the sections at this level; afterwards it is a label of the component, and the sections
+             *     change only through `PUT /offerings/{id}/sections`.
+             */
             audienceLevel: string;
             /** @description The room types the sessions may use. */
             roomTypes: string[];
@@ -1479,7 +1483,7 @@ export interface components {
              * @description Length of one session, a multiple of 5 minutes that fits the widest day window of the program's time grid.
              */
             sessionMinutes?: null | number;
-            /** @description One of `year`, `series`, `group`, `subgroup`. */
+            /** @description One of `year`, `series`, `group`, `subgroup`; it relabels the component and does not split its sections again (they change through `PUT /offerings/{id}/sections`). */
             audienceLevel?: null | string;
             /** @description A non-empty set of room types. */
             roomTypes?: null | string[];
@@ -1830,6 +1834,8 @@ export interface components {
             homeFacultyId?: null | string;
             /** @description False deactivates the department, true reactivates it. */
             isActive?: null | boolean;
+            /** @description True removes the host faculty; it cannot come with a new one. */
+            clearHomeFaculty?: null | boolean;
         };
         /** @description Body of `POST /faculties`. */
         FacultyCreate: {
@@ -1885,6 +1891,8 @@ export interface components {
             homeBuildingId?: null | string;
             /** @description False deactivates the faculty, true reactivates it. */
             isActive?: null | boolean;
+            /** @description True removes the main building; it cannot come with a new one. */
+            clearHomeBuilding?: null | boolean;
         };
         /**
          * @description The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's
@@ -1978,6 +1986,11 @@ export interface components {
              * @description The stored size: entered on a leaf, an optional override on an inner node.
              */
             size: null | number;
+            /**
+             * @description What a secretariat should check after `POST /groups`, such as a parent that kept its size as an override because the size
+             *     does not equal the sum of its children; empty when there is none, and null on every other answer.
+             */
+            warnings?: null | components["schemas"]["WarningDto"][];
         };
         /** @description A student account that belongs to a group; only what the secretariat needs to recognise the person. */
         GroupMemberDto: {
@@ -2558,7 +2571,8 @@ export interface components {
             /**
              * @description One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more
              *     than 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the
-             *     programme has no student groups in that year of study).
+             *     programme has no student groups in that year of study), `joint_audience` (an existing joint offering whose audience groups
+             *     of several programmes would give two sections the same label; its new activity is added by hand).
              */
             reason: string;
         };
