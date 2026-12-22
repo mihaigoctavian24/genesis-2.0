@@ -1,9 +1,14 @@
 {
   "ci": {
     "collect": {
-      "startServerCommand": "npm run start:standalone -- 3000",
+      "startServerCommand": "node scripts/lhci-stack.mjs",
       "startServerReadyPattern": "Ready",
-      "url": ["http://localhost:3000/ro/login", "http://localhost:3000/en/login"],
+      "puppeteerScript": "./scripts/lhci-puppeteer.cjs",
+      "url": [
+        "http://localhost:3000/ro/login",
+        "http://localhost:3000/en/login",
+        "http://localhost:3000/ro"
+      ],
       "numberOfRuns": 3
     },
     "assert": {

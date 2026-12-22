@@ -9,5 +9,6 @@ export default defineConfig({
     environment: "node",
     server: { deps: { inline: ["next-intl"] } },
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
+    exclude: ["e2e/**", "node_modules/**", ".next/**"],
   },
 });
