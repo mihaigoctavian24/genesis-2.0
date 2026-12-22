@@ -72,6 +72,15 @@ describe("AuthDialog (IN-08)", () => {
     expect(document.querySelector(".cover-edge-veiled")?.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("veils the whole page, down under the iOS keyboard, not only the layer the keyboard shrinks (SRS-IAM-01)", () => {
+    mount({ coverEdge: true });
+    const veil = document.querySelector<HTMLElement>("[data-auth-veil]")!;
+    const classes = veil.className.split(" ");
+    expect(classes).toContain("fixed");
+    expect(classes).not.toContain("absolute");
+    expect(classes).toContain("bottom-[-100lvh]");
+  });
+
   it("brings Tab back into the window when focus fell out of it, and closes on Escape", () => {
     const onClose = vi.fn();
     mount({ onClose });
