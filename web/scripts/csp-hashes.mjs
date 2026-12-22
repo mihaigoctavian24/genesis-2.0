@@ -40,6 +40,27 @@ export function readBuildId(nextDir) {
   return readFileSync(join(nextDir, "BUILD_ID"), "utf8").trim();
 }
 
+/**
+ * Where the build left a prerendered page: `server/app` for a plain `next build`, `server/route-cache/APP_PAGE/<id>/$`
+ * when the Vercel adapter ran (it moves the pages and names the folder by a hash).
+ */
+function locateHtml(nextDir, file) {
+  const plain = join(nextDir, "server", "app", file);
+  if (existsSync(plain)) {
+    return plain;
+  }
+  const cache = join(nextDir, "server", "route-cache", "APP_PAGE");
+  if (existsSync(cache)) {
+    for (const entry of readdirSync(cache, { withFileTypes: true })) {
+      const candidate = join(cache, entry.name, "$", file);
+      if (entry.isDirectory() && existsSync(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return undefined;
+}
+
 /** A listing of where the build put its HTML, for the error of a missing page (CI logs are the only view of it). */
 function describeBuildOutput(nextDir) {
   const found = [];
@@ -67,8 +88,8 @@ function describeBuildOutput(nextDir) {
 export function collectHashes(nextDir) {
   const routes = {};
   for (const { route, file, required } of STATIC_PAGES) {
-    const path = join(nextDir, "server", "app", file);
-    if (!existsSync(path)) {
+    const path = locateHtml(nextDir, file);
+    if (path === undefined) {
       if (required) {
         console.error(describeBuildOutput(nextDir));
         throw new Error(`the build has no ${file}; the prerendered pages changed`);
