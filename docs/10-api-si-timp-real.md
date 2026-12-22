@@ -262,6 +262,18 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 - Grilele orare (`/time-grids`) se validează cu aceeași regulă ca motorul: pas multiplu de 5 minute, ferestre pe zile ISO 1–7, ore de start care se încadrează în fereastră. Nu se șterg; o grilă modificată rămâne în uz, iar plasările existente se revalidează în fazele care le creează.
 - O scriere care eșuează la validare întoarce `422 validation.failed` cu `errors` (de exemplu `phases[3]`, `startTimes[1]`). Până când rolurile sunt legate de autentificare, scrierile Calendarului răspund `403`.
 
+**Structura academică și ofertele** au câteva reguli care nu se văd din formele cererilor.
+
+- O creare (`POST /faculties`, `/departments`, `/programs`, `/groups`, `/courses`, `/offerings`) răspunde `201` cu `Location` spre resursa creată (`/faculties/{id}` etc.), adresa pe care se face `PATCH`; facultățile, departamentele, programele și grupele se citesc prin liste.
+- `PATCH /faculties/{id}` golește clădirea principală cu `clearHomeBuilding: true`, iar `PATCH /departments/{id}` facultatea gazdă cu `clearHomeFaculty: true`; o valoare nouă și golirea în aceeași cerere dau `422`.
+- O grupă care primește un copil își păstrează mărimea ca suprascriere doar dacă ea diferă de suma copiilor; atunci răspunsul la `POST /groups` are în `warnings` avertismentul `academic.group.size_override_kept`. Dacă mărimea e egală cu suma, se golește și urmează copiii.
+- Starea ofertei urmează tranzițiile din modelul UML: `draft` → `ready` sau `cancelled`, `ready` → `cancelled`; o ofertă anulată rămâne anulată (`409 academic.offering.invalid_transition`).
+- O perioadă de predare nouă e refuzată cât o plasare a ofertei are săptămâni în afara ei, iar o regenerare a seriilor e refuzată cât o plasare n-ar mai încăpea în săptămânile sau în durata seriei ei (`409 academic.series.regeneration_conflict`, verificat și de baza de date).
+- O formație conține doar grupe din audiența acceptată a ofertei sau noduri de sub ele (`422 academic.section.group_not_in_audience`); o grupă nu iese din audiență cât e într-o formație (`409 academic.audience.group_in_section`).
+- `audienceLevel` al unei componente spune la ce nivel a împărțit generarea formațiile; schimbarea lui nu reface formațiile, care se schimbă doar prin `PUT /offerings/{id}/sections`.
+- Răspunsul audienței arată avertismentul de capacitate imediat după adăugarea unei grupe: o grupă care nu e încă în nicio formație a unei componente cu o singură formație se adună la ea, iar dacă suma depășește cea mai mare sală eligibilă, avertismentul apare pe grupă și pe grupele formației.
+- Înlocuirile de colecții (formațiile, audiența, o componentă cu seriile ei) se serializează pe ofertă: două cereri cu aceeași etichetă nu scriu amândouă, a doua primește `412`.
+
 **Votul și aplicarea** unei propuneri sunt două tranzacții succesive: votul se înregistrează mereu, iar dacă a completat acordul tuturor participanților obligatorii, aplicarea urmează sub lacătul pe semestru, cu reverificare. O reverificare eșuată nu pierde votul; propunerea devine `invalid` (`409 conflicts.apply.revalidation_failed`), iar discuția revine în votare.
 
 **Disponibilitatea profesorului** (`PUT /teachers/{id}/availability`) reușește chiar dacă noile intervale acoperă ore deja publicate; răspunsul le listează în `affectedPublishedOccurrences[]`, iar reprogramarea lor urmează fluxul de conflict. Declararea unei indisponibilități punctuale are o previzualizare fără efect (`…/unavailabilities/preview`).
@@ -867,8 +879,12 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `academic.group.has_commitments` | 409 | ștergerea unei grupe sau adăugarea de copii sub o frunză, când rezervări, formații, audiențe sau studenți o referă |
 | `academic.group.has_children` · `academic.group.invalid_level` · `academic.group.size_required` | 409 · 422 · 422 | nod cu copii; copil care nu are nivelul imediat inferior părintelui; nod nou fără mărime |
 | `academic.*.duplicate` | 409 | cheia naturală (facultate, departament, program, grupă, disciplină, ofertă) există deja |
-| `academic.series.regeneration_conflict` | 409 | regenerarea seriilor ar retrage serii la care se referă plasări sau ocurențe |
+| `academic.series.regeneration_conflict` | 409 | regenerarea seriilor ar retrage serii la care se referă plasări sau ocurențe, ar schimba săptămânile sau durata unei serii plasate astfel încât plasarea ei nu mai încape, sau o perioadă de predare nouă ar lăsa o plasare în afara ei; `errors.series` numește exact seriile care blochează, iar nimic nu se scrie |
 | `academic.section.has_placements` · `academic.section.scheduling_faculty_invalid` | 409 · 422 | formație cu plasări; facultate planificatoare care nu face parte din audiența ofertei |
+| `academic.section.group_not_in_audience` | 422 | formația conține o grupă care nu e în audiența acceptată a ofertei, nici sub o grupă din ea (o grupă a altei facultăți intră în formații doar după ce facultatea ei o acceptă) |
+| `academic.audience.group_in_section` | 409 | o grupă scoasă din audiență, sau un nod de sub ea, e încă într-o formație a ofertei; se scoate întâi din formație |
+| `academic.offering.invalid_transition` | 409 | starea ofertei nu poate trece în cea cerută: `draft` → `ready` sau `cancelled`, `ready` → `cancelled`; o ofertă anulată rămâne anulată |
+| `academic.offering.busy` | 409 | oferta e modificată de altă cerere care îi ține rândurile; cererea se poate relua |
 | `academic.coupling.not_proposed` · `academic.coupling.reason_required` | 409 · 422 | decizie pe un cuplaj care nu mai e propus; respingere fără motiv |
 | `rules.type.invalid` · `rules.target.not_found` · `rules.params.invalid` · `rules.params.unknown_member` · `rules.strength.fixed` · `rules.weight.invalid` · `rules.alternate_with.invalid` | 422 | scrierea unei reguli încalcă catalogul tipurilor, ținta sau schema parametrilor |
 | `availability.teacher.not_affiliated` | 403 / 422 | editarea disponibilității unui profesor neafiliat facultății (403); alocarea la o formație sau atașarea la o regulă a unui profesor neafiliat (422) |
