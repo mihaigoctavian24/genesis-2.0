@@ -722,6 +722,9 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # A secretariat changes only the affiliations of its own faculty: on a teacher of the other faculty the body adds the caller's
+  # own faculty, which is allowed; a body that touches a faculty the caller does not hold is refused by the service, and its test
+  # lives in SRS_ACA_12_TeacherApiTests.
   - id: putTeacherAffiliations
     request:
       route: "PUT /api/v1/teachers/{rel.teacher}/affiliations"
@@ -731,7 +734,7 @@ endpoints:
     outcomes:
       admin: { aal1: mfa, aal2: allow }
       general_secretariat: { aal1: mfa, aal2: allow }
-      faculty_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: allow }
       dean_office: deny
       teacher: deny
       student: deny

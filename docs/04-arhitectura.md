@@ -230,17 +230,17 @@ Modulele sunt paisprezece, fiecare cu o singură responsabilitate și cu un set 
 |------|-------|------------------|-----------------------------|
 | Resurse comune | `Identity` | utilizatori, invitații, roluri și domeniile lor, legarea contului de identitate, instantaneul apelantului cu cache în Redis, legăturile student–grupă, hook-ul furnizorului de identitate, setările instituției | `UserInvited`, `UserAccessChanged` |
 | | `Calendar` | ani, semestre, săptămâni didactice, perioade de predare (module), excepții (zile libere), grile orare, fazele planificării, arhivarea semestrului | `SemesterOpenedForPlanning`, `CalendarExceptionAdded`, `SemesterArchived` |
-| | `Spaces` | clădiri, săli, săli divizibile, catalogul de dotări, căutarea sălilor | — |
-| | `Bookings` | registrul de angajamente (singurul lui proprietar) și rezervările SG | `BookingRequested`, `BookingNeedsResolution` |
-| Date academice | `Academic` | facultăți, departamente, programe, grupe, discipline, oferte, componente, formații, cuplaje, derivarea seriilor de întâlniri | `CouplingRequested`, `AnchorConfirmationRequested` |
-| | `Availability` | profesori, afilieri, disponibilitate recurentă, indisponibilități punctuale | `TeacherUnavailabilityDeclared` |
-| | `Rules` | restricțiile secretariatelor și combinarea lor pentru profesorii comuni | — |
+| | `Spaces` | clădiri, săli, săli divizibile, săli folosite doar pentru evenimente, catalogul de dotări, căutarea sălilor (filtre pe dotări, cursor compus) | — |
+| | `Bookings` | registrul de angajamente (singurul lui proprietar), rezervările SG și căutarea sălilor libere într-un interval (`GET /rooms/availability`) | `BookingRequested`, `BookingNeedsResolution` |
+| Date academice | `Academic` | facultăți, departamente, programe, grupe, discipline, oferte, componente, formații, audiență și cuplaje, derivarea seriilor de întâlniri | `CouplingRequested`, `AnchorConfirmationRequested` |
+| | `Availability` | profesori, afilieri, disponibilitate recurentă (editabilă și în numele profesorului, de secretariatul lui), indisponibilități punctuale | `TeacherUnavailabilityDeclared` |
+| | `Rules` | restricțiile secretariatelor (un catalog de 17 tipuri), contradicțiile dintre ele și combinarea lor pentru profesorii comuni; combinarea și detectarea contradicțiilor sunt funcții pure în `Genesis.Scheduling` | — |
 | Planificare | `Timetabling` | orare, versiuni de lucru, plasări, blocări, rulări, profilurile motorului, diagnosticul de fezabilitate (*preflight*), snapshotul, *what-if* și micro-solverul | `PlacementChanged`, `RunCompleted`, `RunFailed` |
 | | `Publishing` | raportul de prepublicare, tranzacția de publicare, ocurențele, diferențele, republicarea parțială, reprogramările punctuale, sincronizarea drafturilor | `TimetablePublished`, `OccurrenceRescheduled` |
 | | `Conflicts` | discuții de conflict, participanți, mesaje, propuneri, voturi, escaladare, aplicare atomică | `ConflictThreadOpened`, `ProposalAdded`, `ThreadResolved` |
 | | `Overrides` | cererea, aprobarea, respingerea și revocarea forței majore | `OverrideRequested`, `OverrideDecided` |
 | Comunicare și urmă | `Notifications` | notificări în aplicație, preferințe, outbox de email, randarea șabloanelor, tokenurile de acțiune | — |
-| | `Exchange` | importuri, exporturi, fluxuri ICS, schimbul de instanțe ITC-2019 și CB-CTT | — |
+| | `Exchange` | importuri Excel și CSV (un singur circuit pentru toate tipurile), lista de verificare a pregătirii unei facultăți, exporturi, fluxuri ICS, schimbul de instanțe ITC-2019 și CB-CTT | — |
 | | `Audit` | jurnalul de audit, alimentat de un interceptor de persistență | — |
 
 Regula de proprietate este strictă: fiecare tabelă are cel mult un modul proprietar și doar acesta o scrie; celelalte o citesc prin interfața lui publică. Separările care nu sunt evidente la prima vedere au motive precise: disponibilitatea profesorilor are modulul ei pentru că este editată de profesor și de toate facultățile lui de afiliere; planificarea se împarte între `Timetabling` (versiunile de lucru) și `Publishing` (realitatea publicată); registrul de angajamente are un singur proprietar, `Bookings`, deci o singură poartă de scriere. Singura tabelă cu doi scriitori, cea a versiunilor de orar, este împărțită pe stări: `Timetabling` creează și editează versiunile `draft`, iar `Publishing` le duce prin `candidate` → `published` → `superseded`.
@@ -261,6 +261,8 @@ Dependențele dintre module sunt organizate pe niveluri. Un modul poate apela in
 Sunt interzise apelurile spre un nivel superior, accesul la tipurile interne ale altui modul, interogările pe entitățile altui modul și scrierea în tabelele lui. Trei cazuri cer totuși ca un modul inferior să obțină **sincron** un efect dintr-un modul superior: publicarea cu conflicte cross-facultate răspunde cu identificatorii discuțiilor deschise, cererea de ancorare a unui cuplaj deschide o discuție de ancorare, iar o rezervare SG peste ocurențe publicate deschide o discuție de rezervare. Pentru ele se folosește inversarea dependenței: portul `IConflictThreadOpener`, idempotent după o cheie de deduplicare, este definit în nucleul comun și realizat de `Conflicts`, iar modulele care au nevoie de el depind de port, nu de modul.
 
 Același principiu — apelurile coboară, efectele urcă — se aplică la provizionarea conturilor. `Identity` stă la nivelul 0, sub modulele care dețin datele legate de un cont nou, deci nu le apelează: la provizionare ridică portul `IUserProvisioningParticipant`, pe care îl implementează modulul de deasupra (de exemplu, `Availability` leagă profesorul cu același email). La fel, `IStudentMembershipLinker` leagă un email de o grupă, iar `IAccessAuditSink`, implementat de `Audit`, înregistrează legarea și dezlegarea studenților (`Identity` și `Audit` sunt pe același nivel și nu se apelează). Porturile care lucrează în tranzacția apelantului primesc `IUnitOfWorkScope` și nu deschid o unitate de lucru proprie; un test de arhitectură verifică această regulă.
+
+Registrul de date (spații, structură academică, profesori, reguli) își expune operațiile și prin porturi care primesc `IUnitOfWorkScope`: importul din `Exchange` le apelează în tranzacția și sub contextul de securitate al utilizatorului care a încărcat fișierul, fără HTTP intern și fără unitate de lucru proprie. Porturile verifică dreptul apelantului, deci un import rulează doar în cererea utilizatorului, iar scrierile pe programe, grupe, discipline și oferte aparțin secretariatului facultății, nu secretariatului general. `Rules` validează ținta unei reguli prin porturile modulelor `Academic` și `Availability`; ambele muchii sunt între module de același nivel și sunt înscrise explicit în regula de arhitectură. Citirile datelor de referință (calendar, grile orare, săli, structură academică) trec printr-un cache cu două niveluri, de 30 de secunde în procesul API și de 10 minute în Redis, invalidat după commit; cu mai multe instanțe API, memoria locală a celorlalte poate servi o valoare veche cel mult 30 de secunde.
 
 Ierarhia explică forma unor fluxuri care altfel ar părea ocolite. Când un profesor declară o indisponibilitate, modulul `Availability` (nivelul 2) nu poate deschide direct o discuție în `Conflicts` (nivelul 4); el emite `TeacherUnavailabilityDeclared`, iar gestionarul din `Conflicts` identifică ocurențele afectate și cere propuneri. Fluxul este mai lung cu un pas, dar granițele rămân aciclice, deci verificabile automat.
 
@@ -681,6 +683,8 @@ Versiunile sunt cele stabile la data deciziei (28 octombrie 2026), alese după r
 | | web-vitals | ultima stabilă | măsurarea LCP, INP și CLS în producție, trimisă prin OpenTelemetry |
 | Autentificare | Supabase Auth | cloud sau găzduit de universitate | chei JWT asimetrice, JWKS |
 | API | .NET și ASP.NET Core | 11.0 (STS), SDK 11.0.100, pachete 11.0.1 | suport până pe 2028-11-14 |
+| | ClosedXML | 0.105.1 | citirea și scrierea registrelor `.xlsx` ale importurilor; `SixLabors.Fonts` e fixat la 1.0.1, ultima linie cu licență permisivă |
+| | `Microsoft.Extensions.Caching.Hybrid` și `...StackExchangeRedis` | 11.1.0 / 11.0.1 | cache-ul datelor de referință pe două niveluri |
 | | EF Core și Npgsql | 11.0 | |
 | | Hangfire și Hangfire.PostgreSql | 1.8.25 / 1.21 | |
 | | SignalR cu backplane Redis | 11.0 | |

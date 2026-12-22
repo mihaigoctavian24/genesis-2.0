@@ -167,6 +167,7 @@ erDiagram
         uuid priority_faculty_id FK
         text booking_policy
         bool is_active
+        bool events_only
     }
     room_feature_definition {
         text key PK
@@ -203,6 +204,7 @@ erDiagram
 
 - **Dotările** sunt un document `jsonb` validat contra catalogului `room_feature_definition`, de exemplu `{"projector": true, "pcs": 24, "os": "windows", "accessible": true}`. Catalogul este editabil de SG, deci dotările noi nu cer migrații. Un index GIN servește condițiile booleene, iar indexuri pe expresie servesc dotările numerice des filtrate („laborator cu cel puțin 24 de calculatoare”).
 - **Prioritatea**: o sală poate fi „acasă” la o facultate (`priority_faculty_id`), cu o politică de rezervare (`open`, `priority`, `restricted`): algoritmul acelei facultăți o preferă, iar celelalte o pot folosi doar dacă politica permite.
+- **Sălile doar pentru evenimente** (`events_only`) ies din căutarea de planificare și nu sunt candidate pentru motor; cu `purpose=all` sau `purpose=events`, secretariatul general le vede în registru. O sală care are ocurențe publicate de azi încolo nu se poate dezactiva, micșora sau schimba ca tip: funcția `room_has_published_occurrences` (aceeași formă ca gărzile Calendarului, cu drepturile apelantului) spune dacă există astfel de ocurențe, iar API-ul răspunde `409 spaces.room.has_published_occurrences`.
 - **Sala virtuală** (`virtual`) reprezintă activitățile online: nu are capacitate și **nu creează angajamente de sală** (altfel toate activitățile online s-ar ciocni pe aceeași „sală”), dar creează angajamente pentru profesor și grupă.
 - **Sălile divizibile** (un amfiteatru cu perete mobil) se modelează ca trei săli — întregul și cele două jumătăți —, legate în `room_composition`. Ocuparea întregului scrie angajamente pe întreg și pe fiecare parte, iar ocuparea unei părți scrie pe parte și pe întreg; constrângerea de excludere face restul.
 
@@ -270,6 +272,7 @@ erDiagram
         jsonb day_window
         jsonb start_times
         int tick_minutes
+        smallint session_minutes
     }
 ```
 
@@ -280,7 +283,7 @@ erDiagram
 - **`semester.status`** ∈ `setup`, `planning`, `teaching`, `archived`. SG deschide planificarea; trecerea în `teaching` este automată, la data de început (ora instituției, cu schimbarea orei de vară), printr-un job programat idempotent; un semestru `archived` este doar citire, garantat de un trigger, iar arhivarea nu se anulează. Un semestru `setup` nu e vizibil celor fără rol.
 - **Gărzi în baza de date.** Funcția `semester_has_published_timetable` spune dacă o facultate are o versiune `published` sau `superseded` în semestru (structura calendarului e atunci înghețată), iar `delivery_period_in_use` spune dacă o ofertă folosește o perioadă. Ambele rulează cu drepturile apelantului și se acordă doar rolului API, nu workerului.
 - **`planning_phase`** ține fazele planificării, cu intervalul fiecăreia. Sunt șase (0–5), în ordine cronologică (începuturile și sfârșiturile nu merg înapoi, dar ferestrele se pot suprapune), și rămân editabile și după publicare. Sunt îndrumătoare: nu blochează nicio operație, dar alimentează tabloul de bord al SG și notificările de termen ([Corelare, conflicte și publicare](08-corelare-conflicte-publicare.md)).
-- **`time_grid`** este grila orară a unui program: fereastra zilnică (de exemplu `08:30–19:20` la licență, `16:30–20:50` la master) și orele de start permise, toate multipli ai pasului (`tick_minutes`) și încadrate în fereastră. Ferestrele se păstrează ca perechi `[început, sfârșit]` pe zile ISO 1–7. O grilă se poate modifica (modificarea e auditată), dar API-ul nu oferă ștergerea ei, pentru că programele o referă prin `program.time_grid_id`. Facultăți diferite pot avea grile diferite; corelarea se face pe minute, nu pe indici de interval.
+- **`time_grid`** este grila orară a unui program: fereastra zilnică (de exemplu `08:30–19:20` la licență, `16:30–20:50` la master) și orele de start permise, toate multipli ai pasului (`tick_minutes`) și încadrate în fereastră. `session_minutes` (implicit 80, multiplu de 5, cel mult 720) e durata unei ședințe de predare pe grilă; numărul de ședințe al unei componente se obține din orele nominale săptămânale (de 40 de minute) înmulțite cu săptămânile perioadei și împărțite la această durată. Ferestrele se păstrează ca perechi `[început, sfârșit]` pe zile ISO 1–7. O grilă se poate modifica (modificarea e auditată), dar API-ul nu oferă ștergerea ei, pentru că programele o referă prin `program.time_grid_id`. Facultăți diferite pot avea grile diferite; corelarea se face pe minute, nu pe indici de interval.
 
 ## 5. Structura academică și cuplajele
 
@@ -363,6 +366,7 @@ erDiagram
         text_array room_types
         jsonb required_features
         text recurrence_policy
+        text parity
         bigint custom_week_mask
     }
     component_section {
@@ -390,7 +394,7 @@ erDiagram
 
 **Profesorii se alocă pe formații** (`section_teacher`), nu pe ofertă: la aceeași disciplină, seminariile pot fi ținute de asistenți diferiți pe grupe.
 
-**Seriile de întâlniri** se **derivă automat** din componentă: numărul de ședințe din plan, raportat la lungimea perioadei de predare, dă numărul de serii săptămânale și, eventual, o serie la două săptămâni (`week_pattern` ∈ `weekly`, `biweekly`, `custom`, cu mască fixă la `custom`; pentru `biweekly`, `parity` ∈ `free`, `odd`, `even`). Regula de derivare este descrisă în [Algoritmul](06-algoritmul.md). Seriile se regenerează când se schimbă componenta; plasările existente se păstrează prin numărul de ordine al seriei (`ordinal`, aceeași serie logică), ca să nu se piardă munca manuală, iar seriile dispărute sunt retrase (`retired_at`), nu șterse.
+**Seriile de întâlniri** se **derivă automat** din componentă: numărul de ședințe din plan, raportat la lungimea perioadei de predare, dă numărul de serii săptămânale și, eventual, o serie la două săptămâni (`week_pattern` ∈ `weekly`, `biweekly`, `custom`, cu mască fixă la `custom`; pentru `biweekly`, `parity` ∈ `free`, `odd`, `even`). Regula de derivare este descrisă în [Algoritmul](06-algoritmul.md). Componenta păstrează și paritatea dorită pentru seriile la două săptămâni (`parity` ∈ `free`, `odd`, `even`; diferită de `free` doar la politicile `derived` și `biweekly`), ca intrare a derivării; seriile derivate își poartă propria paritate. Seriile se regenerează când se schimbă componenta; plasările existente se păstrează prin numărul de ordine al seriei (`ordinal`, aceeași serie logică), ca să nu se piardă munca manuală, iar seriile dispărute sunt retrase (`retired_at`), nu șterse.
 
 **Cuplajele** (R-06). O ofertă are o facultate inițiatoare și o audiență (`offering_audience`) care poate conține grupe din alte programe sau din alte facultăți. Dacă o grupă din audiență aparține altei facultăți, oferta este un **cuplaj cross-facultate**, iar rândul audienței trebuie acceptat de secretariatul facultății primitoare. Cine planifică fiecare formație este dat de `component_section.scheduling_faculty_id` (implicit facultatea inițiatoare); cazul frecvent — curs comun planificat de inițiator, seminarii planificate de fiecare facultate pentru grupele ei — se exprimă setând facultatea primitoare pe formațiile ei de seminar. Seriile pe care nu le planifică o facultate apar pentru ea ca ocupare externă.
 
@@ -590,14 +594,14 @@ erDiagram
 
 | Țintă | Exemple de tipuri și parametri |
 |-------|--------------------------------|
-| `teacher` | `max_hours_per_day {"hours": 6}`, `max_days {"days": 3}`, `day_off {"day": 5}`, `not_before {"time": "10:00"}`, `building_only` |
-| `component`, `section` | `fixed_day`, `time_window`, `room_pin`, `same_day_as`, `after` (seminar după curs), `alternate_with` (două semigrupe alternează pe săptămâni pare și impare în același interval, aceeași sală, același profesor) |
-| `group` | `max_hours_per_day`, `free_day`, `no_gaps_over {"minutes": 120}`, `blocked_window` (practica în afara campusului), `avoid_window` (deplasarea după o activitate la o bază externă) |
-| `program`, `faculty` | `time_window` (de exemplu, masterul după 16:30), `preferred_buildings`, `blocked_window`, `avoid_window`, `online_weeks` (anumite săptămâni se țin online) |
+| `teacher` | `max_hours_per_day {"hours": 6}`, `max_days {"days": 3}`, `day_off {"day": 5}`, `not_before {"time": "10:00"}`, `building_only {"building_id": …}`, `fixed_day {"days": [2, 4]}` |
+| `component`, `section` | `fixed_day`, `time_window` (cu zile opționale), `room_pin {"room_id": …}`, `same_day_as {"section_id": …}`, `after {"section_id": …}` (seminar după curs), `blocked_window`, `avoid_window`; doar pe `section`: `alternate_with {"section_id": …}` (două semigrupe ale aceleiași componente, la două săptămâni, alternează pe săptămâni pare și impare în același interval, aceeași sală, același profesor) |
+| `group` | `max_hours_per_day {"hours": 6}`, `free_day {"day": 5}`, `no_gaps_over {"minutes": 120}`, `blocked_window` (practica în afara campusului), `avoid_window` (deplasarea după o activitate la o bază externă) |
+| `program`, `faculty` | `time_window` (de exemplu, masterul după 16:30), `preferred_buildings {"building_ids": […]}`, `blocked_window`, `avoid_window`, `online_weeks` (anumite săptămâni se țin online) |
 
-Catalogul se extinde fără migrații: tipul este un `text` validat în API după schema parametrilor lui, deci un tip nou cere doar schema și compilarea lui în motor. Disponibilitatea profesorilor nu este o regulă, ci date proprii (§8).
+Catalogul are 17 tipuri; parametrii se numesc în `snake_case`, un membru necunoscut e refuzat, iar tăria e fixată de tip la `blocked_window`, `online_weeks` (`hard`) și `avoid_window` (`soft`). Catalogul se extinde fără migrații: tipul este un `text` validat în API după schema parametrilor lui, deci un tip nou cere doar schema și compilarea lui în motor. Disponibilitatea profesorilor nu este o regulă, ci date proprii (§8).
 
-**Regulile pentru profesorii comuni.** Un profesor care predă la mai multe facultăți poate primi reguli de la fiecare. Regulile cu ținta `teacher` sunt de aceea universitare: se văd de toate facultățile la care este afiliat, iar motorul le combină determinist — limitele numerice iau valoarea cea mai restrictivă, zilele libere și ferestrele interzise se reunesc. Două reguli hard incompatibile („doar luni” și „liber luni”) sunt semnalate de diagnosticul de fezabilitate tuturor secretariatelor implicate, nu rezolvate tacit.
+**Regulile pentru profesorii comuni.** Un profesor care predă la mai multe facultăți poate primi reguli de la fiecare. Regulile cu ținta `teacher` sunt de aceea universitare: se văd de toate facultățile la care este afiliat, iar motorul le combină determinist — limitele numerice iau valoarea cea mai restrictivă, zilele libere și ferestrele interzise se reunesc. Două reguli hard incompatibile („doar luni” și „liber luni”) sunt semnalate tuturor secretariatelor implicate, nu rezolvate tacit: API-ul le raportează în `warnings` la scrierea regulii și în `contradictions` pe fiecare regulă implicată, iar diagnosticul de fezabilitate le va relua ca eroare blocantă. Combinarea și detectarea sunt funcții pure, verificate prin teste pe proprietăți (independență de ordine, idempotență, restrictivitate).
 
 ### 7.2 Forța majoră
 
@@ -796,7 +800,7 @@ erDiagram
 | `audit_event` | Jurnalul de audit (§16). |
 | `ics_feed` | Fluxurile personale de calendar: proprietarul, ținta (orarul propriu, o grupă, un profesor sau o sală pe care proprietarul le poate vedea), amprenta tokenului din adresa secretă, revocabil. Nu există fluxuri fără proprietar. |
 | `push_subscription` | Abonamentele la notificările push, câte unul pe dispozitiv: utilizatorul, adresa serviciului de push al browserului (`endpoint`, unică), cheile publice ale dispozitivului pentru criptarea conținutului (`p256dh`, `auth`), eticheta afișată în preferințe (de exemplu „iPhone · Safari”), data creării și a ultimei livrări reușite. Fiecare dispozitiv se revocă separat; abonamentele respinse de serviciul de push (`404`/`410`) se șterg automat (ADR-0015). |
-| `exchange_job` | Importurile (încărcat → validat → aplicat, cu erori pe rând) și exporturile asincrone; fișierele expiră după 7 zile. |
+| `exchange_job` | Importurile (încărcat → validat → aplicat, cu probleme pe rând; rândurile cu erori nu se importă) și exporturile asincrone; fișierul încărcat (`input_file`, cu numele în `input_filename`) poate conține date personale și expiră după 7 zile. |
 | `idempotency_request` | Cheile `Idempotency-Key` ale cererilor HTTP, pe utilizator, cu răspunsul salvat, 24 de ore. |
 
 ## 11. Masca de săptămâni în date
@@ -1145,7 +1149,7 @@ La începutul fiecărei tranzacții de scriere, un interceptor stabilește param
 
 ### 17.3 Politicile
 
-RLS este activat pe **toate** tabelele. Pe tabelele fără risc de scriere încrucișată între facultăți, rolul API-ului are o politică permisivă (necesară, pentru că un tabel cu RLS și fără politici ar refuza orice acces). Tabelele de scriere sensibile — plasările, versiunile, ocurențele, restricțiile, forța majoră și registrul de angajamente — au politici separate pe comandă: **citirea rămâne permisivă**, pentru că un secretariat trebuie să vadă orarele publicate ale celorlalte facultăți, iar **scrierea este permisă doar pentru facultățile din context** sau, într-un context de sistem, doar pentru obiectele listate în propunerea pe care contextul o face scriibilă.
+RLS este activat pe **toate** tabelele. Tabelele pe care o facultate le deține prin programele ei (`program`, `student_group`, `course`, `course_offering`, `offering_audience`) au citire deschisă și politici separate de scriere, limitate la facultățile din contextul cererii: facultatea programului, a grupei sau a disciplinei, respectiv facultatea inițiatoare a ofertei; secretariatul general și administratorul nu au facultate în context, deci nu le scriu. Pe tabelele fără risc de scriere încrucișată între facultăți, rolul API-ului are o politică permisivă (necesară, pentru că un tabel cu RLS și fără politici ar refuza orice acces). Tabelele de scriere sensibile — plasările, versiunile, ocurențele, restricțiile, forța majoră și registrul de angajamente — au politici separate pe comandă: **citirea rămâne permisivă**, pentru că un secretariat trebuie să vadă orarele publicate ale celorlalte facultăți, iar **scrierea este permisă doar pentru facultățile din context** sau, într-un context de sistem, doar pentru obiectele listate în propunerea pe care contextul o face scriibilă.
 
 ```sql
 -- Predicatul comun: facultatea este în contextul utilizatorului
