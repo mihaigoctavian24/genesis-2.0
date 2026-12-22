@@ -7,6 +7,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // The lint-rule tests start a typed ESLint program over the whole project on their first call; on a shared CI
+    // runner that took 7 s with the shell added, over the 5 s default.
+    testTimeout: 30_000,
     server: { deps: { inline: ["next-intl"] } },
     include: ["src/**/*.test.{ts,tsx}", "scripts/**/*.test.mjs"],
     exclude: ["e2e/**", "node_modules/**", ".next/**"],
