@@ -620,6 +620,29 @@
       color-mix(in srgb, var(--c-surface) 30%, transparent)
     );
 }
+/*
+ * The colour of the phone cover's top edge (the illustration's sky; under the dark veil in the dark theme), sampled
+ * from the rendered page. iOS Safari keeps the page below the status bar and paints that band in the colour of the
+ * fixed element at the top edge (the page background when there is none): the scene's strip carries the cover's edge
+ * and fades into it, so the band and the cover meet without a seam. While the sign-in window is open its veil covers
+ * the strip, so the veil carries its own, in the colour of the veiled cover.
+ */
+@utility cover-edge {
+  --cover-edge: #dad7c8;
+  background-color: var(--cover-edge);
+  mask-image: linear-gradient(180deg, #000 25%, transparent);
+  @variant dark {
+    --cover-edge: #9d9b91;
+  }
+}
+@utility cover-edge-veiled {
+  --cover-edge: #ebe9e3;
+  background-color: var(--cover-edge);
+  mask-image: linear-gradient(180deg, #000 25%, transparent);
+  @variant dark {
+    --cover-edge: #3a3a39;
+  }
+}
 @utility cover-veil-phone {
   background-image:
     linear-gradient(

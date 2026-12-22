@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useLoginParams } from "@/lib/auth/login-params";
 import { safeNext } from "@/lib/auth/paths";
@@ -15,10 +15,37 @@ import { LimeArrow } from "./AuthField";
 import type { Heading, View } from "./AuthViews";
 import { Brand } from "./Brand";
 import { KeyIcon, ShieldCheckIcon, UserPlusIcon } from "./icons";
+import { holdKeyboard } from "./keyboard-proxy";
 import { canMorph, clearMorphed, morph, MORPH_NAME } from "./motion";
 
-const loadViews = () => import("./AuthViews");
-const AuthViews = lazy(loadViews);
+type Views = typeof import("./AuthViews").default;
+
+/** The forms of the window, once their module has arrived (it carries the Supabase client the scene does not need). */
+let loadedViews: Views | undefined;
+let pendingViews: Promise<Views> | undefined;
+
+/** Loads the forms once; a failed load (offline) is tried again on the next call. */
+function loadViews(): Promise<Views> {
+  pendingViews ??= import("./AuthViews").then(
+    (module) => {
+      loadedViews = module.default;
+      return loadedViews;
+    },
+    (error: unknown) => {
+      pendingViews = undefined;
+      throw error;
+    },
+  );
+  return pendingViews;
+}
+
+/**
+ * Starts loading the forms on intent (the pointer over the button, its focus, the touch that starts a tap); the
+ * caller does not wait. They are not fetched up front, to keep the scene inside the JavaScript budget (ADR-0015).
+ */
+function preloadViews(): void {
+  loadViews().catch(() => {});
+}
 
 /** The origins the CSP lets images come from; a logo served from anywhere else is not shown (WR-10). */
 function isServedLogo(url: string): boolean {
@@ -47,7 +74,10 @@ interface AuthWindowProps {
  * Motion (P11 · Mișcare): the brand, the heading, the lead and the button rise in, staggered by 60 ms, over a cover
  * that settles from a 2% zoom (the heading is the LCP element and never starts invisible). On a wide screen the
  * window grows out of the button through a view transition and shrinks back into it on close; elsewhere it enters
- * on its own (AuthDialog). Each step of the window fades in.
+ * on its own (AuthDialog). Each step of the window fades in. The window always opens with its forms already
+ * rendered, so the first opening plays the same entrance as every later one, and on a phone the e-mail field takes
+ * focus within the tap, which is what lets iOS raise the keyboard (`holdKeyboard` bridges a tap that comes before
+ * the forms have loaded).
  */
 export function AuthWindow({ locale }: AuthWindowProps) {
   const { next: nextPath, step, invitation } = useLoginParams();
@@ -60,6 +90,10 @@ export function AuthWindow({ locale }: AuthWindowProps) {
   const [view, setView] = useState<View>("signIn");
   const [heading, setHeading] = useState<Heading>();
   const [email, setEmail] = useState("");
+  // The forms render in the same commit as the window, never after it: a window that opened empty and grew once
+  // its forms arrived would enter differently from one opened with them, and its field would take focus too late
+  // for iOS to open the keyboard.
+  const [AuthViews, setAuthViews] = useState<Views | undefined>(() => loadedViews);
   const { data: institution } = useQuery(institutionQuery({ enabled: invitation }));
 
   // Focus goes back to the button that opened the window once it closes.
@@ -70,6 +104,16 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     }
     wasOpen.current = open;
   }, [open]);
+
+  // A window opened without a tap (the second-factor step after a redirect) fetches its forms itself.
+  useEffect(() => {
+    if (open && !AuthViews) {
+      loadViews().then(
+        (views) => setAuthViews(() => views),
+        () => {},
+      );
+    }
+  }, [open, AuthViews]);
 
   // The route stays mounted while the user visits other pages, so a new `step` arrives as a prop change.
   const [seenStep, setSeenStep] = useState(step);
@@ -101,19 +145,44 @@ export function AuthWindow({ locale }: AuthWindowProps) {
     setView(target);
   }
 
-  function openWindow() {
+  /** Puts the window in, with its forms, in one commit (inside a view transition on a wide screen). */
+  function present(views: Views | undefined) {
+    const update = () => {
+      setAuthViews(() => views);
+      setOpen(true);
+    };
     const button = opener.current;
     if (!button || !canMorph()) {
       clearMorphed();
-      setOpen(true);
+      flushSync(update);
       return;
     }
     // The button holds the shared name in the old picture and hands it to the window in the new one.
     button.style.viewTransitionName = MORPH_NAME;
     morph("open", () => {
       button.style.viewTransitionName = "";
-      flushSync(() => setOpen(true));
+      flushSync(update);
     });
+  }
+
+  function openWindow() {
+    if (loadedViews) {
+      // Still inside the tap: the e-mail field's focus brings up the iOS keyboard.
+      present(loadedViews);
+      return;
+    }
+    // The forms are not here yet: a stand-in field holds the keyboard until the window opens with them.
+    const release = holdKeyboard();
+    loadViews().then(
+      (views) => {
+        present(views);
+        release();
+      },
+      () => {
+        present(undefined);
+        release();
+      },
+    );
   }
 
   function reset() {
@@ -198,8 +267,9 @@ export function AuthWindow({ locale }: AuthWindowProps) {
               ref={opener}
               type="button"
               onClick={openWindow}
-              onPointerEnter={() => void loadViews()}
-              onFocus={() => void loadViews()}
+              onPointerEnter={preloadViews}
+              onPointerDown={preloadViews}
+              onFocus={preloadViews}
               className="enter-rise lime-button rim mt-7 [--motion-order:2] w-full justify-between focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink md:mt-8 md:w-fit md:justify-start"
             >
               {t("scene.open")}
@@ -207,6 +277,15 @@ export function AuthWindow({ locale }: AuthWindowProps) {
             </button>
           </div>
         </main>
+        {/*
+          iOS Safari keeps the page below the status bar and tints that band from the fixed element at the top edge
+          (the page background otherwise): this strip gives it the colour of the cover's top edge and fades into the
+          cover, so the illustration reads as running under the status bar, as in the phone frames.
+        */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 top-0 h-4 cover-edge md:hidden"
+        />
         <header className="enter-fade absolute top-[calc(0.75rem+max(2.875rem,env(safe-area-inset-top)))] left-5 md:top-8 md:left-10 md:z-50">
           <Brand label={tMeta("title")} />
         </header>
@@ -218,9 +297,10 @@ export function AuthWindow({ locale }: AuthWindowProps) {
           closeLabel={t("dialog.close")}
           dismissOnVeil={view === "signIn" && heading === undefined}
           morph
+          coverEdge
           onClose={close}
         >
-          <Suspense fallback={null}>
+          {AuthViews ? (
             <div key={view} className="enter-fade">
               <AuthViews
                 view={view}
@@ -230,7 +310,7 @@ export function AuthWindow({ locale }: AuthWindowProps) {
                 onSignedIn={finish}
               />
             </div>
-          </Suspense>
+          ) : null}
         </AuthDialog>
       ) : null}
     </>

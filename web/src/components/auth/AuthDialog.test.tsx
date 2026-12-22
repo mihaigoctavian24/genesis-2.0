@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthDialog } from "./AuthDialog";
 import { PasswordField } from "./AuthField";
+import { KEYBOARD_PROXY_ATTRIBUTE } from "./keyboard-proxy";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -14,7 +15,7 @@ const Dialog = AuthDialog as ComponentType<
 
 afterEach(() => document.body.replaceChildren());
 
-function mount(props: { dismissOnVeil?: boolean; onClose?: () => void } = {}) {
+function mount(props: { dismissOnVeil?: boolean; coverEdge?: boolean; onClose?: () => void } = {}) {
   const page = document.createElement("div");
   page.id = "page";
   page.innerHTML = '<button id="opener">open</button>';
@@ -51,6 +52,24 @@ describe("AuthDialog (IN-08)", () => {
     expect(dialog().getAttribute("aria-modal")).toBe("true");
     unmount();
     expect(page.hasAttribute("inert")).toBe(false);
+  });
+
+  it("leaves the stand-in field that holds the iOS keyboard live (SRS-IAM-01)", () => {
+    const proxy = document.createElement("input");
+    proxy.setAttribute(KEYBOARD_PROXY_ATTRIBUTE, "");
+    document.body.append(proxy);
+    const { page, unmount } = mount();
+    expect(page.hasAttribute("inert")).toBe(true);
+    expect(proxy.hasAttribute("inert")).toBe(false);
+    unmount();
+  });
+
+  it("carries the veiled cover's edge for the status bar only over the sign-in cover", () => {
+    const plain = mount();
+    expect(document.querySelector(".cover-edge-veiled")).toBeNull();
+    plain.unmount();
+    mount({ coverEdge: true });
+    expect(document.querySelector(".cover-edge-veiled")?.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("brings Tab back into the window when focus fell out of it, and closes on Escape", () => {
