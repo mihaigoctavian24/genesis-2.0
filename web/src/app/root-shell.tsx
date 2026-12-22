@@ -1,18 +1,10 @@
 import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata, Viewport } from "next";
-import { hasLocale, NextIntlClientProvider } from "next-intl";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { notFound } from "next/navigation";
+import { NextIntlClientProvider } from "next-intl";
+import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { geistMono, inter, urbanist } from "@/app/fonts";
-import { routing } from "@/i18n/routing";
 import { THEME_BOOT_SCRIPT, THEME_COLORS } from "@/lib/theme/theme";
-import "../globals.css";
-import { Providers } from "./providers";
-
-export function generateStaticParams() {
-  return routing.locales.map((locale) => ({ locale }));
-}
 
 /**
  * Form controls, scrollbars and the browser chrome follow the theme the system asks for (a saved choice pins them).
@@ -44,19 +36,19 @@ export async function generateMetadata({
   return { title: t("title"), description: t("description") };
 }
 
-export default async function LocaleLayout({
+/**
+ * The document both root layouts render: the static one (sign-in, offline page) leaves `nonce` out, so its boot
+ * script is covered by a hash; the signed-in one passes the per-request nonce from the proxy.
+ */
+export function RootHtml({
+  locale,
+  nonce,
   children,
-  params,
 }: {
+  locale: string;
+  nonce?: string | undefined;
   children: ReactNode;
-  params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) {
-    notFound();
-  }
-  setRequestLocale(locale);
-
   return (
     // The boot script may add the saved theme's class before hydration.
     <html
@@ -67,13 +59,11 @@ export default async function LocaleLayout({
       <head>
         {/* A constant from src/lib/theme, never user input: it applies a saved theme before the first paint. */}
         {/* eslint-disable-next-line react/no-danger */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body className="font-ui">
         <SerwistProvider swUrl="/serwist/sw.js">
-          <NextIntlClientProvider>
-            <Providers>{children}</Providers>
-          </NextIntlClientProvider>
+          <NextIntlClientProvider>{children}</NextIntlClientProvider>
         </SerwistProvider>
       </body>
     </html>
