@@ -57,6 +57,32 @@ public sealed class SRS_AVL_01_AvailabilityApiTests(PostgresFixture fixture) : I
     }
 
     [Fact]
+    public async Task SRS_AVL_01_two_replacements_with_the_same_tag_do_not_both_win_and_never_merge()
+    {
+        var (teacher, self) = await TeacherWithAccountAsync();
+        var secretariat = _data.Sf(_data.F1);
+
+        for (var round = 0; round < 5; round++)
+        {
+            var (_, tag) = await _data.GetAvailabilityAsync(self, teacher);
+            var answers = await Task.WhenAll(
+                _data.PutAvailabilityAsync(self, teacher, [Interval(day: 1, start: "10:00", end: "12:00", kind: "avoid"), Interval(day: 4, start: $"{9 + round:00}:00", end: $"{10 + round:00}:00")], ifMatch: tag),
+                _data.PutAvailabilityAsync(secretariat, teacher, [Interval(day: 1, start: "11:00", end: "13:00", kind: "avoid"), Interval(day: 5, start: $"{9 + round:00}:00", end: $"{10 + round:00}:00")], ifMatch: tag));
+            var statuses = answers.Select(a => a.StatusCode).ToList();
+            var bodies = string.Join(" | ", await Task.WhenAll(answers.Select(a => a.Content.ReadAsStringAsync(Ct))));
+            foreach (var answer in answers)
+            {
+                answer.Dispose();
+            }
+
+            statuses.Count(c => c == HttpStatusCode.OK).Should().Be(1, because: "the second replacement's tag is stale once the first has written: " + bodies);
+            statuses.Should().Contain(HttpStatusCode.PreconditionFailed);
+            var stored = (await _data.GetAvailabilityAsync(self, teacher)).Availability.Intervals;
+            stored.Count(i => i.Kind == "avoid").Should().Be(1, because: "the two requests are never merged into overlapping intervals");
+        }
+    }
+
+    [Fact]
     public async Task SRS_AVL_01_a_get_answers_304_to_the_current_tag_and_a_put_gives_a_new_tag_that_the_next_get_serves()
     {
         var (teacher, self) = await TeacherWithAccountAsync();

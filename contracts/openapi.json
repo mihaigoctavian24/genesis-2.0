@@ -3102,7 +3102,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match.",
+        "summary": "Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: a timetable shows students where its rooms are.",
         "operationId": "listBuildings",
         "responses": {
           "200": {
@@ -3228,7 +3228,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building.",
+        "summary": "Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building, once none of its rooms is active (409 otherwise).",
         "operationId": "patchBuilding",
         "parameters": [
           {
@@ -3302,6 +3302,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "Precondition Failed",
             "content": {
@@ -3345,7 +3355,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Lists the room-feature catalog; answers 304 to a matching If-None-Match.",
+        "summary": "Lists the room-feature catalog; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: the catalog names the features a room shows.",
         "operationId": "listRoomFeatures",
         "responses": {
           "200": {
@@ -3822,7 +3832,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Changes a room; needs If-Match. Deactivating it, lowering its capacity or changing its type while a published timetable uses it is 409.",
+        "summary": "Changes a room; needs If-Match. Deactivating it, lowering its capacity, changing its type or keeping it for events only while a published timetable or a future event booking uses it is 409.",
         "operationId": "patchRoom",
         "parameters": [
           {
@@ -3949,7 +3959,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole.",
+        "summary": "Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual, no larger than the whole and not parts of another room.",
         "operationId": "putRoomComposition",
         "parameters": [
           {
@@ -4015,6 +4025,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14242,8 +14262,15 @@
               "null",
               "string"
             ],
-            "description": "New primary faculty, or null; the teacher stays affiliated with it.",
+            "description": "New primary faculty, or null; the teacher stays affiliated with it and with the faculty that was primary before.",
             "format": "uuid"
+          },
+          "clearDepartment": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the department; it cannot be combined with DepartmentId."
           }
         },
         "additionalProperties": false,

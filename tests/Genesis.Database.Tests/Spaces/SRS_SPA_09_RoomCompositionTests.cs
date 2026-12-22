@@ -161,4 +161,106 @@ public sealed class SRS_SPA_09_RoomCompositionTests(PostgresFixture fixture) : I
         await using var s = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator);
         (await s.ScalarAsync<long>("SELECT count(*) FROM audit_event WHERE entity = 'room_composition' AND entity_id = $1 AND action = 'update'", whole.Id)).Should().Be(1);
     }
+
+    [Fact]
+    public async Task SRS_SPA_09_a_part_of_one_divisible_room_cannot_become_a_part_of_another()
+    {
+        var (first, _) = await _data.CreateRoomAsync(_building.Id, "D1", capacity: 100);
+        var (second, _) = await _data.CreateRoomAsync(_building.Id, "D2", capacity: 100);
+        var (shared, _) = await _data.CreateRoomAsync(_building.Id, "D-S", capacity: 40);
+        (await ComposeAsync(_data.AsSg(), first.Id, (await _data.ReadRoomAsync(first.Id)).ETag, shared.Id)).EnsureSuccessStatusCode();
+
+        await ExpectInvalidAsync(second.Id, shared.Id);
+
+        (await _data.ReadRoomAsync(shared.Id)).Room.WholeRoomIds.Should().Equal(first.Id);
+        // Restating the parts of the whole the part already belongs to is not a second whole.
+        (await ComposeAsync(_data.AsSg(), first.Id, (await _data.ReadRoomAsync(first.Id)).ETag, shared.Id)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task SRS_SPA_09_the_database_refuses_a_second_whole_for_one_part()
+    {
+        var (first, _) = await _data.CreateRoomAsync(_building.Id, "U1", capacity: 100);
+        var (second, _) = await _data.CreateRoomAsync(_building.Id, "U2", capacity: 100);
+        var (part, _) = await _data.CreateRoomAsync(_building.Id, "U-P", capacity: 40);
+
+        await using var s = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator);
+        await s.ExecAsync("INSERT INTO room_composition (whole_room_id, part_room_id) VALUES ($1, $2)", first.Id, part.Id);
+        await s.ExpectErrorAsync("23505", "room_composition_part_uk", "INSERT INTO room_composition (whole_room_id, part_room_id) VALUES ($1, $2)", second.Id, part.Id);
+    }
+
+    [Fact]
+    public async Task SRS_SPA_09_a_part_or_a_whole_cannot_be_deactivated_while_it_is_in_a_composition()
+    {
+        var (whole, _) = await _data.CreateRoomAsync(_building.Id, "Z", capacity: 100);
+        var (part, _) = await _data.CreateRoomAsync(_building.Id, "Z-1", capacity: 40);
+        (await ComposeAsync(_data.AsSg(), whole.Id, (await _data.ReadRoomAsync(whole.Id)).ETag, part.Id)).EnsureSuccessStatusCode();
+
+        foreach (var room in new[] { whole.Id, part.Id })
+        {
+            var (_, tag) = await _data.ReadRoomAsync(room);
+            await CalendarApiCalls.ExpectProblemAsync(
+                await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/rooms/{room}", new RoomPatch(IsActive: false), tag),
+                HttpStatusCode.UnprocessableEntity,
+                "spaces.room.composition_invalid",
+                Ct);
+            (await _data.ReadRoomAsync(room)).Room.IsActive.Should().BeTrue();
+        }
+
+        // Once the composition is cleared, the part may go.
+        (await ComposeAsync(_data.AsSg(), whole.Id, (await _data.ReadRoomAsync(whole.Id)).ETag)).EnsureSuccessStatusCode();
+        var (_, partTag) = await _data.ReadRoomAsync(part.Id);
+        (await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/rooms/{part.Id}", new RoomPatch(IsActive: false), partTag)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task SRS_SPA_09_two_changes_of_parts_with_the_same_tag_do_not_both_win()
+    {
+        var (whole, _) = await _data.CreateRoomAsync(_building.Id, "C", capacity: 100);
+        var (left, _) = await _data.CreateRoomAsync(_building.Id, "C-L", capacity: 40);
+        var (right, _) = await _data.CreateRoomAsync(_building.Id, "C-R", capacity: 40);
+
+        for (var round = 0; round < 5; round++)
+        {
+            var current = (await _data.ReadRoomAsync(whole.Id)).ETag;
+            var answers = await Task.WhenAll(
+                ComposeAsync(_data.AsSg(), whole.Id, current, left.Id),
+                ComposeAsync(_data.AsSg(), whole.Id, current, right.Id));
+            var statuses = answers.Select(a => a.StatusCode).ToList();
+            foreach (var answer in answers)
+            {
+                answer.Dispose();
+            }
+
+            statuses.Count(c => c == HttpStatusCode.OK).Should().Be(1, because: "the second writer's tag is stale once the first has written");
+            statuses.Should().Contain(HttpStatusCode.PreconditionFailed);
+            (await _data.ReadRoomAsync(whole.Id)).Room.PartRoomIds.Should().HaveCount(1);
+
+            (await ComposeAsync(_data.AsSg(), whole.Id, (await _data.ReadRoomAsync(whole.Id)).ETag)).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
+    public async Task SRS_SPA_09_two_wholes_claiming_the_same_part_at_once_leave_it_in_one()
+    {
+        for (var round = 0; round < 5; round++)
+        {
+            var (first, firstTag) = await _data.CreateRoomAsync(_building.Id, $"Y{round}-A", capacity: 100);
+            var (second, secondTag) = await _data.CreateRoomAsync(_building.Id, $"Y{round}-B", capacity: 100);
+            var (part, _) = await _data.CreateRoomAsync(_building.Id, $"Y{round}-P", capacity: 40);
+
+            var answers = await Task.WhenAll(
+                ComposeAsync(_data.AsSg(), first.Id, firstTag, part.Id),
+                ComposeAsync(_data.AsSg(), second.Id, secondTag, part.Id));
+            var statuses = answers.Select(a => a.StatusCode).ToList();
+            foreach (var answer in answers)
+            {
+                answer.Dispose();
+            }
+
+            statuses.Count(c => c == HttpStatusCode.OK).Should().Be(1);
+            statuses.Should().Contain(HttpStatusCode.UnprocessableEntity);
+            (await _data.ReadRoomAsync(part.Id)).Room.WholeRoomIds.Should().HaveCount(1);
+        }
+    }
 }

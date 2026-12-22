@@ -115,7 +115,10 @@ public static class ErrorCodes
     /// <summary>A room feature's type or an enum option is still used by rooms; used with 409.</summary>
     public const string SpacesRoomFeatureInUse = "spaces.room_feature.in_use";
 
-    /// <summary>The room has published, current or future occurrences, so it cannot be deactivated, shrunk or retyped; used with 409.</summary>
+    /// <summary>
+    /// The room has published, current or future occurrences, or future event bookings, so it cannot be deactivated, shrunk,
+    /// retyped or kept for events only; used with 409.
+    /// </summary>
     public const string SpacesRoomHasPublishedOccurrences = "spaces.room.has_published_occurrences";
 
     /// <summary>The parts given for a divisible room break a composition rule; used with 422.</summary>
@@ -126,6 +129,12 @@ public static class ErrorCodes
 
     /// <summary>A building with this code already exists; used with 409.</summary>
     public const string SpacesBuildingDuplicate = "spaces.building.duplicate";
+
+    /// <summary>The building still has active rooms, so it cannot be deactivated before they are; used with 409.</summary>
+    public const string SpacesBuildingHasActiveRooms = "spaces.building.has_active_rooms";
+
+    /// <summary>The room data is locked by another request (lock timeout or deadlock); used with 409, the request may be retried.</summary>
+    public const string SpacesRoomBusy = "spaces.room.busy";
 
     /// <summary>A faculty with this short code already exists; used with 409.</summary>
     public const string AcademicFacultyDuplicate = "academic.faculty.duplicate";
@@ -177,6 +186,9 @@ public static class ErrorCodes
     /// secretariat edits the availability of a teacher who is not affiliated with its faculty.
     /// </summary>
     public const string AvailabilityTeacherNotAffiliated = "availability.teacher.not_affiliated";
+
+    /// <summary>The teacher data is locked by another request (lock timeout or deadlock); used with 409, the request may be retried.</summary>
+    public const string AvailabilityTeacherBusy = "availability.teacher.busy";
 
     /// <summary>A section that a placement or a scheduled session refers to cannot be removed; used with 409.</summary>
     public const string AcademicSectionHasPlacements = "academic.section.has_placements";

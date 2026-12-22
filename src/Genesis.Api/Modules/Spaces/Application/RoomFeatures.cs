@@ -125,9 +125,10 @@ internal sealed partial class RoomFeatures(
             await db.SaveChangesAsync(ct);
             if (diff.Count > 0)
             {
+                using var document = JsonSerializer.SerializeToDocument(diff);
                 await audit.WriteAsync(
                     scope,
-                    new AuditEntry(created ? "create" : "update", "room_feature_definition", SpacesViews.KeyId(key), Diff: JsonSerializer.SerializeToDocument(diff)),
+                    new AuditEntry(created ? "create" : "update", "room_feature_definition", SpacesViews.KeyId(key), Diff: document),
                     ct);
             }
 

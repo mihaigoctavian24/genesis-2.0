@@ -111,6 +111,24 @@ public sealed class SRS_SPA_02_RoomApiTests(PostgresFixture fixture) : IAsyncLif
     }
 
     [Fact]
+    public async Task SRS_SPA_02_an_open_room_keeps_no_priority_faculty()
+    {
+        var faculty = await _data.SeedFacultyAsync();
+        using var created = await PostAsync(_data.AsSg(), new RoomCreate(_building.Id, "PO", "seminar", 1, 30, PriorityFacultyId: faculty, BookingPolicy: "priority"));
+        created.StatusCode.Should().Be(HttpStatusCode.Created, because: await created.Content.ReadAsStringAsync(Ct));
+        var room = (await created.Content.ReadFromJsonAsync<RoomDto>(Ct))!;
+
+        using var opened = await PatchAsync(_data.AsSg(), room.Id, new RoomPatch(BookingPolicy: "open"), created.Headers.ETag!.Tag);
+
+        opened.StatusCode.Should().Be(HttpStatusCode.OK, because: await opened.Content.ReadAsStringAsync(Ct));
+        (await opened.Content.ReadFromJsonAsync<RoomDto>(Ct))!.Should().Match<RoomDto>(r => r.BookingPolicy == "open" && r.PriorityFacultyId == null);
+
+        using var openWithFaculty = await PostAsync(_data.AsSg(), new RoomCreate(_building.Id, "PO2", "seminar", 1, 30, PriorityFacultyId: faculty));
+        openWithFaculty.StatusCode.Should().Be(HttpStatusCode.Created);
+        (await openWithFaculty.Content.ReadFromJsonAsync<RoomDto>(Ct))!.PriorityFacultyId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task SRS_SPA_02_a_room_in_an_unknown_or_inactive_building_is_422()
     {
         await CalendarApiCalls.ExpectProblemAsync(
