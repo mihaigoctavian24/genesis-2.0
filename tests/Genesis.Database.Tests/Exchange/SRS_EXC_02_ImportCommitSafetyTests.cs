@@ -97,15 +97,20 @@ public sealed class SRS_EXC_02_ImportCommitSafetyTests(PostgresFixture fixture) 
     [Fact]
     public async Task SRS_INT_COM_05_commits_that_race_with_the_same_key_give_one_effect_and_one_replay()
     {
-        var job = await ImportTestCalls.UploadedAsync(_data.AsSg(), [Line("BX", "100")]);
-        var key = NewKey();
+        // Several rounds, so the second request meets the first at every step: before the claim, at the claim, after the file is dropped.
+        for (var round = 0; round < 5; round++)
+        {
+            var job = await ImportTestCalls.UploadedAsync(_data.AsSg(), [Line("BX", $"{round}00")]);
+            var key = NewKey();
 
-        var answers = await Task.WhenAll(
-            ImportTestCalls.CommitWithKeyAsync(_data.AsSg(), job.Id, key), ImportTestCalls.CommitWithKeyAsync(_data.AsSg(), job.Id, key));
+            var answers = await Task.WhenAll(
+                ImportTestCalls.CommitWithKeyAsync(_data.AsSg(), job.Id, key), ImportTestCalls.CommitWithKeyAsync(_data.AsSg(), job.Id, key));
 
-        answers.Should().OnlyContain(a => a.StatusCode == HttpStatusCode.Accepted);
-        answers.Count(a => a.Headers.Contains("Idempotent-Replayed")).Should().Be(1);
-        (await ImportTestCalls.CountAsync(_data, "room")).Should().Be(1);
+            answers.Should().OnlyContain(a => a.StatusCode == HttpStatusCode.Accepted, $"round {round}");
+            answers.Count(a => a.Headers.Contains("Idempotent-Replayed")).Should().Be(1, $"round {round}");
+        }
+
+        (await ImportTestCalls.CountAsync(_data, "room")).Should().Be(5);
     }
 
     [Fact]

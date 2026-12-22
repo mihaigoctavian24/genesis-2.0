@@ -247,9 +247,7 @@ internal sealed class ImportJobs(
         request ??= new ImportCommitRequest();
         if (job.Status is not (JobStatus.Validated or JobStatus.Invalid))
         {
-            // A concurrent request with the same key may have committed it since the filter looked: its answer is this one's.
-            return await IdempotencyFilter.TryReplayAsync(http, ct)
-                ?? ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, $"The import is {job.Status} and cannot be committed.");
+            return await ConflictOrReplayAsync(http, $"The import is {job.Status} and cannot be committed.", ct);
         }
 
         var handler = handlers.Find(job.Kind);
@@ -282,7 +280,7 @@ internal sealed class ImportJobs(
 
         if (await ReadFileAsync(id, ct) is not { } file)
         {
-            return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, "The import no longer has its file and cannot be committed.");
+            return await ConflictOrReplayAsync(http, "The import no longer has its file and cannot be committed.", ct);
         }
 
         var table = Read(new ImportUpload(job.Filename ?? string.Empty, file, parameters.Separator, job.FacultyId, job.SemesterId, parameters.CreateMissingBuildings), TemplateDefinitions.Get(job.Kind));
@@ -299,8 +297,7 @@ internal sealed class ImportJobs(
             if (!await ClaimAsync(scope, id, ct))
             {
                 await scope.DisposeAsync();
-                return await IdempotencyFilter.TryReplayAsync(http, ct)
-                    ?? ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, "The import is being committed or was committed.");
+                return await ConflictOrReplayAsync(http, "The import is being committed or was committed.", ct);
             }
 
             ImportReportDto report;
@@ -593,7 +590,7 @@ internal sealed class ImportJobs(
         await using var scope = await unitOfWork.BeginAsync(context, ct);
         if (!await SaveStateAsync(scope, job.Id, Committable, JobStatus.Failed, parameters, report, finished, ct))
         {
-            return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, "The import is being committed or was committed.");
+            return await ConflictOrReplayAsync(http, "The import is being committed or was committed.", ct);
         }
 
         var dto = ToDto(job, JobStatus.Failed, finished, parameters, report);
@@ -621,6 +618,12 @@ internal sealed class ImportJobs(
 
         return false;
     }
+
+    // Every way a commit finds the job already taken (its state, its dropped file, a lost claim) may be a concurrent request with
+    // the same Idempotency-Key that committed it since the filter looked: that request's answer is this one's.
+    private static async Task<IResult> ConflictOrReplayAsync(HttpContext http, string detail, CancellationToken ct) =>
+        await IdempotencyFilter.TryReplayAsync(http, ct)
+            ?? ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, detail);
 
     private static int? RowOf(Exception exception) => (exception as ImportRowException)?.Row;
 
