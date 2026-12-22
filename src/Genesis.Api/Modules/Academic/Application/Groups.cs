@@ -47,7 +47,7 @@ internal sealed class Groups(AcademicWriter writer, AcademicRowsCache rows, Grou
 
     /// <summary>Adds a node to the tree of a program the caller manages.</summary>
     public Task<AcademicResult<GroupInfo>> CreateAsync(GroupCreate? body, CancellationToken ct) =>
-        writer.RunAsync(scope => hierarchy.CreateAsync(scope, body!, ct), ct);
+        writer.RunAsync(scope => hierarchy.CreateAsync(scope, body!, settleParentSize: true, ct), ct);
 
     /// <summary>Changes a node. Needs the node's entity tag, or the tag of its program's list or tree, in <c>If-Match</c>.</summary>
     public Task<AcademicResult<GroupInfo>> PatchAsync(Guid id, GroupPatch? patch, HttpRequest request, CancellationToken ct)

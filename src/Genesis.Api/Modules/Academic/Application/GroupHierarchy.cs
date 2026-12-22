@@ -140,7 +140,16 @@ internal sealed class GroupHierarchy(ReferenceDataCache cache, AcademicAccess ac
     }
 
     /// <inheritdoc />
-    public async Task<AcademicResult<GroupInfo>> CreateAsync(IUnitOfWorkScope scope, GroupCreate create, CancellationToken ct)
+    public Task<AcademicResult<GroupInfo>> CreateAsync(IUnitOfWorkScope scope, GroupCreate create, CancellationToken ct) =>
+        CreateAsync(scope, create, settleParentSize: false, ct);
+
+    /// <summary>
+    /// Creates a node. With <paramref name="settleParentSize"/> (a secretariat adding one node through the API), a parent that had a
+    /// stored size loses it when the size equals the sum of its children and keeps it with a warning otherwise (code review SA-A-01).
+    /// The import does not settle: a file states the size of every node, so a size it gives the parent is the parent's override and
+    /// importing the same file again changes nothing.
+    /// </summary>
+    internal async Task<AcademicResult<GroupInfo>> CreateAsync(IUnitOfWorkScope scope, GroupCreate create, bool settleParentSize, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);
         if (create is null)
@@ -193,7 +202,7 @@ internal sealed class GroupHierarchy(ReferenceDataCache cache, AcademicAccess ac
                 CreatedBy = scope.Context.UserId,
             };
             db.Groups.Add(group);
-            var warnings = place.Parent is { } parent ? await SettleParentSizeAsync(db, parent, group, ct) : [];
+            var warnings = settleParentSize && place.Parent is { } parent ? await SettleParentSizeAsync(db, parent, group, ct) : [];
             await db.SaveChangesAsync(ct);
             cache.InvalidateAfterCommit(scope, ReferenceTags.AcademicFaculty(program.FacultyId));
             var info = AcademicViews.ToInfo(group);
