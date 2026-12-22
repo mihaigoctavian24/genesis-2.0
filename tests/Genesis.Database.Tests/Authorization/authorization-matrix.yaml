@@ -857,6 +857,9 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # The matrix probes the rooms kind (university-wide). The faculty kinds (teachers, curricula, courses, groups) take the faculty
+  # secretariat of the faculty named in facultyId and refuse another faculty's secretariat and the general secretariat with 403;
+  # that is asserted per kind in SRS_EXC_03_TeacherImportTests, SRS_EXC_01_CurriculumImportTests and SRS_EXC_01_GroupImportTests.
   - id: uploadImport
     request:
       route: "POST /api/v1/imports/rooms"

@@ -96,7 +96,8 @@ internal static class TemplateDefinitions
             Text("parent_code", "Cod părinte", "Parent code", required: false, maxLength: 50,
                 noteRo: "Lipsește doar la nivelul year.", noteEn: "Left empty only at the year level."),
             Whole("student_count", "Număr de studenți", "Student count", required: false, min: 0,
-                noteRo: "Se completează pe frunze.", noteEn: "Filled in on leaf levels."),
+                noteRo: "Obligatoriu la un nod nou, care nu are încă copii; pe un nod interior înlocuiește suma frunzelor.",
+                noteEn: "Required for a new node, which has no children yet; on an inner node it replaces the sum of its leaves."),
         ]),
         new(ImportKinds.Users, "Șablon import utilizatori", "Users import template",
         [

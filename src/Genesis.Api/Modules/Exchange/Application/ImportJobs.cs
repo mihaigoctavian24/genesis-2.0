@@ -5,6 +5,7 @@ using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Idempotency;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Exchange.Domain;
 using Genesis.Api.Modules.Exchange.Persistence;
 using Genesis.Api.Modules.Exchange.Readers;
@@ -47,6 +48,7 @@ internal sealed record JobView(
 internal sealed class ImportJobs(
     IUnitOfWork unitOfWork,
     ICallerContext caller,
+    ISemesterService semesters,
     ImportPipeline pipeline,
     ImportHandlers handlers,
     IIdempotencyStore idempotency,
@@ -95,6 +97,11 @@ internal sealed class ImportJobs(
         }
 
         var access = ImportAccess.For(kind);
+        if (await RefuseRolesAsync(kind, upload.FacultyId, ct) is { } refusal)
+        {
+            return refusal;
+        }
+
         if (access.FacultyScoped && upload.FacultyId is null)
         {
             return ProblemResults.Problem(
@@ -104,11 +111,6 @@ internal sealed class ImportJobs(
                 new Dictionary<string, string[]> { ["facultyId"] = ["The faculty is required."] });
         }
 
-        if (await RefuseRolesAsync(kind, upload.FacultyId, ct) is { } refusal)
-        {
-            return refusal;
-        }
-
         if (access.SemesterRequired && upload.SemesterId is null)
         {
             return ProblemResults.Problem(
@@ -116,6 +118,15 @@ internal sealed class ImportJobs(
                 ErrorCodes.ValidationFailed,
                 "The semester, which gives the academic year, is required for this kind of import.",
                 new Dictionary<string, string[]> { ["semesterId"] = ["The semester is required."] });
+        }
+
+        if (upload.SemesterId is { } semesterId && await semesters.FindAsync(semesterId, ct) is null)
+        {
+            return ProblemResults.Problem(
+                StatusCodes.Status422UnprocessableEntity,
+                ErrorCodes.ValidationFailed,
+                "The semester does not exist.",
+                new Dictionary<string, string[]> { ["semesterId"] = ["The semester does not exist."] });
         }
 
         if (upload.Content.Length > MaxFileBytes)
