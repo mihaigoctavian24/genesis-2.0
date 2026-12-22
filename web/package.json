@@ -8,7 +8,8 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/csp-hashes.mjs && next build && node scripts/check-csp-hashes.mjs",
+    "build:once": "next build",
     "start": "next start",
     "start:standalone": "bash scripts/start-standalone.sh",
     "lint": "eslint . --max-warnings 0",

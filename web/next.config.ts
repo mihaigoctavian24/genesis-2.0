@@ -1,3 +1,5 @@
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
 import createNextIntlPlugin from "next-intl/plugin";
@@ -27,7 +29,27 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
+/**
+ * The build id lands in the inline scripts of the prerendered pages, and the CSP hashes those scripts, so it must be the
+ * same in the two passes of `npm run build` (D-36): the commit when there is one, else the package version.
+ */
+function deterministicBuildId(): string {
+  const fromEnvironment = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA;
+  if (fromEnvironment) {
+    return fromEnvironment;
+  }
+  try {
+    return execSync("git rev-parse HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .trim();
+  } catch {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
+    return `v${pkg.version}`;
+  }
+}
+
 const nextConfig: NextConfig = {
+  generateBuildId: async () => deterministicBuildId(),
   output: "standalone",
   reactCompiler: true,
   cacheComponents: true,

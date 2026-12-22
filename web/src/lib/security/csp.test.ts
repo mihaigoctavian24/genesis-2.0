@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildCspReportOnly, buildEnforcedCsp, CSP_HEADER, originOf } from "./csp";
+import {
+  buildEnforcedAppCsp,
+  buildEnforcedCsp,
+  buildStaticCsp,
+  buildTrustedTypesProbe,
+  CSP_ENFORCED_HEADER,
+  CSP_REPORT_ONLY_HEADER,
+  originOf,
+} from "./csp";
 
 const input = {
   apiOrigin: "https://api.example.test",
@@ -9,53 +17,98 @@ const input = {
 const directive = (csp: string, name: string) =>
   csp.split("; ").find((d) => d === name || d.startsWith(`${name} `));
 
-describe("buildCspReportOnly", () => {
-  it("uses the Report-Only header name", () => {
-    expect(CSP_HEADER).toBe("Content-Security-Policy-Report-Only");
+const nonce = "bm9uY2UtdGVzdA==";
+const app = (extra: Partial<Parameters<typeof buildEnforcedAppCsp>[0]> = {}) =>
+  buildEnforcedAppCsp({ ...input, nonce, ...extra });
+const hashes = ["sha256-AAA=", "sha256-BBB="];
+const page = (extra: Partial<Parameters<typeof buildStaticCsp>[0]> = {}) =>
+  buildStaticCsp({ ...input, hashes, ...extra });
+
+describe("header names", () => {
+  it("separates the enforced header from the Report-Only one", () => {
+    expect(CSP_ENFORCED_HEADER).toBe("Content-Security-Policy");
+    expect(CSP_REPORT_ONLY_HEADER).toBe("Content-Security-Policy-Report-Only");
+  });
+});
+
+describe("buildEnforcedAppCsp", () => {
+  it("allows scripts by the request's nonce and strict-dynamic, never by unsafe-inline", () => {
+    const script = directive(app(), "script-src") ?? "";
+    expect(script).toBe(`script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`);
+    expect(script).not.toContain("unsafe-inline");
+    expect(script).not.toContain("unsafe-eval");
+  });
+
+  it("allows styles by nonce and inline style attributes as the one exception (D-37)", () => {
+    const csp = app();
+    expect(directive(csp, "style-src")).toBe(`style-src 'self' 'nonce-${nonce}'`);
+    expect(directive(csp, "style-src-attr")).toBe("style-src-attr 'unsafe-inline'");
   });
 
   it("carries the worker, manifest and framing directives", () => {
-    const csp = buildCspReportOnly(input);
+    const csp = app();
     expect(csp).toContain("worker-src 'self'");
     expect(csp).toContain("manifest-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("base-uri 'none'");
     expect(csp).toContain("object-src 'none'");
   });
 
-  it("matches the prerendered output: no nonce and no strict-dynamic, which would report every script", () => {
-    const csp = buildCspReportOnly(input);
-    expect(directive(csp, "script-src")).toBe("script-src 'self' 'unsafe-inline'");
-    expect(directive(csp, "style-src")).toBe("style-src 'self' 'unsafe-inline'");
-    expect(csp).not.toContain("nonce-");
-    expect(csp).not.toContain("strict-dynamic");
-  });
-
-  it("drops directives that do nothing in Report-Only and reports to both endpoints", () => {
-    const csp = buildCspReportOnly(input);
-    expect(csp).not.toContain("upgrade-insecure-requests");
-    expect(directive(csp, "report-uri")).toBe("report-uri /csp-report");
-    expect(directive(csp, "report-to")).toBe("report-to csp");
-  });
-
   it("allows the API, its websocket form and Supabase in connect-src", () => {
-    expect(directive(buildCspReportOnly(input), "connect-src")).toBe(
+    expect(directive(app(), "connect-src")).toBe(
       "connect-src 'self' https://api.example.test wss://api.example.test https://auth.example.test",
+    );
+    expect(directive(app({ apiOrigin: undefined, supabaseOrigin: undefined }), "connect-src")).toBe(
+      "connect-src 'self'",
     );
   });
 
   it("allows images from the API and Supabase Storage, where the institution logo is served (WR-10)", () => {
-    expect(directive(buildCspReportOnly(input), "img-src")).toBe(
+    expect(directive(app(), "img-src")).toBe(
       "img-src 'self' data: blob: https://api.example.test https://auth.example.test",
     );
-    expect(directive(buildCspReportOnly({}), "img-src")).toBe("img-src 'self' data: blob:");
   });
 
-  it("never allows eval", () => {
-    expect(buildCspReportOnly(input)).not.toContain("'unsafe-eval'");
+  it("allows eval only in development", () => {
+    expect(directive(app({ dev: true }), "script-src")).toContain("'unsafe-eval'");
+    expect(app({ dev: false })).not.toContain("'unsafe-eval'");
   });
 
-  it("adds no origin when the environment is unset", () => {
-    expect(directive(buildCspReportOnly({}), "connect-src")).toBe("connect-src 'self'");
+  it("reports to both endpoints and upgrades insecure requests only when asked", () => {
+    expect(directive(app(), "report-uri")).toBe("report-uri /csp-report");
+    expect(directive(app(), "report-to")).toBe("report-to csp");
+    expect(app()).not.toContain("upgrade-insecure-requests");
+    expect(app({ upgradeInsecureRequests: true })).toContain("upgrade-insecure-requests");
+  });
+});
+
+describe("buildStaticCsp", () => {
+  it("allows the page's inline scripts by hash, with no nonce and no unsafe-inline", () => {
+    const csp = page();
+    expect(directive(csp, "script-src")).toBe("script-src 'self' 'sha256-AAA=' 'sha256-BBB='");
+    expect(csp).not.toContain("nonce-");
+    expect(directive(csp, "style-src")).toBe("style-src 'self'");
+  });
+
+  it("falls back to inline scripts and eval in development, where there is no build output to hash", () => {
+    const csp = page({ dev: true });
+    expect(directive(csp, "script-src")).toBe("script-src 'self' 'unsafe-inline' 'unsafe-eval'");
+  });
+
+  it("shares the origins, framing and reporting directives with the app policy", () => {
+    const csp = page();
+    expect(directive(csp, "connect-src")).toBe(directive(app(), "connect-src"));
+    expect(directive(csp, "img-src")).toBe(directive(app(), "img-src"));
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(directive(csp, "style-src-attr")).toBe("style-src-attr 'unsafe-inline'");
+  });
+});
+
+describe("buildTrustedTypesProbe", () => {
+  it("is a Report-Only policy about Trusted Types alone", () => {
+    expect(buildTrustedTypesProbe()).toBe(
+      "require-trusted-types-for 'script'; report-uri /csp-report; report-to csp",
+    );
   });
 });
 

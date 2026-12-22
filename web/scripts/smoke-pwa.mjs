@@ -38,8 +38,8 @@ await check("/serwist/sw.js", async () => {
 await check("/ro/login CSP allows the service worker", async () => {
   const res = await get("/ro/login");
   expect(res.status === 200, `status ${res.status}`);
-  const csp = res.headers.get("content-security-policy-report-only") ?? "";
-  expect(csp.includes("worker-src 'self'"), "CSP report-only lacks worker-src 'self'");
+  const csp = res.headers.get("content-security-policy") ?? "";
+  expect(csp.includes("worker-src 'self'"), "the enforced CSP lacks worker-src 'self'");
 });
 
 if (failures.length > 0) {

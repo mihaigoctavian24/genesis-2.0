@@ -1,5 +1,6 @@
-// Loads pages in headless Chrome and fails when the Report-Only CSP reports any violation, so the policy
-// keeps matching what the app really renders and a report in production means a real deviation.
+// Checks that every page answers with the enforced Content-Security-Policy (script-src without 'unsafe-inline'),
+// then loads it in headless Chrome and fails on any violation, so the policy keeps matching what the app really
+// renders and a report in production means a real deviation.
 // Chrome comes from CHROME_PATH or the usual install locations; it is driven over the DevTools protocol.
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -120,7 +121,9 @@ async function violationsOf(cdp, path) {
   if (violations === null) {
     throw new Error(`${path}: the violation recorder did not run`);
   }
-  return violations;
+  // The Trusted Types probe is Report-Only on purpose: Next.js itself writes to a sink, and its reports are the
+  // to-do list for enforcing them later. Everything else, enforced or reported, is a deviation.
+  return violations.filter((v) => v.directive !== "require-trusted-types-for");
 }
 
 const profile = mkdtempSync(join(tmpdir(), "smoke-csp-"));
@@ -139,10 +142,34 @@ const chrome = spawn(
   { stdio: "ignore" },
 );
 
+/** The enforced header of a path, and the problems with it. */
+async function headerProblems(path) {
+  const response = await fetch(new URL(path, base), { redirect: "manual" });
+  const policy = response.headers.get("content-security-policy") ?? "";
+  const script = policy.split(/;\s*/).find((directive) => directive.startsWith("script-src"));
+  const problems = [];
+  if (!script) {
+    problems.push("no enforced script-src");
+  } else if (script.includes("'unsafe-inline'")) {
+    problems.push(`script-src allows unsafe-inline: ${script}`);
+  }
+  if (!response.headers.has("content-security-policy-report-only")) {
+    problems.push("no Report-Only Trusted Types probe");
+  }
+  return problems;
+}
+
 let failed = false;
 try {
   const cdp = await connect(await devtoolsUrl(profile));
   for (const path of paths) {
+    const problems = await headerProblems(path);
+    if (problems.length > 0) {
+      failed = true;
+      console.error(`FAIL ${path}: ${problems.join("; ")}`);
+      continue;
+    }
+    console.log(`ok   ${path}: enforced Content-Security-Policy, no unsafe-inline for scripts`);
     const violations = await violationsOf(cdp, path);
     if (violations.length === 0) {
       console.log(`ok   ${path}: no CSP violation`);

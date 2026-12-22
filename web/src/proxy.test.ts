@@ -55,7 +55,9 @@ describe("proxy", () => {
     expect(location.pathname).toBe("/ro/login");
     expect(location.searchParams.get("next")).toBe("/ro/orar?week=3");
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(response.headers.has("Content-Security-Policy-Report-Only")).toBe(true);
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'none'; frame-ancestors 'none'",
+    );
   });
 
   it("uses the English sign-in page under /en", async () => {
@@ -83,7 +85,7 @@ describe("proxy", () => {
     expect(response.status).toBe(200);
     expect(response.cookies.get("sb-auth-token")?.value).toBe("fresh");
     expect(response.headers.get("Cache-Control")).toContain("no-store");
-    expect(response.headers.get("Content-Security-Policy-Report-Only")).toContain("connect-src");
+    expect(response.headers.get("Content-Security-Policy")).toContain("connect-src");
   });
 
   it("keeps refreshed cookies on the sign-in redirect", async () => {
@@ -140,8 +142,66 @@ describe("proxy", () => {
   });
 });
 
+describe("enforced CSP (D-22)", () => {
+  const nonceOf = (response: Response) =>
+    /'nonce-([^']+)'/.exec(response.headers.get("Content-Security-Policy") ?? "")?.[1];
+
+  it("gives every signed-in page its own nonce, on the request and on the response", async () => {
+    state.claims = { sub: "u1" };
+
+    const first = await proxy(request("/ro"));
+    const second = await proxy(request("/ro"));
+
+    expect(nonceOf(first)).toBeTruthy();
+    expect(nonceOf(first)).not.toBe(nonceOf(second));
+    expect(first.headers.get("x-middleware-request-x-nonce")).toBe(nonceOf(first));
+    expect(first.headers.get("x-middleware-request-content-security-policy")).toBe(
+      first.headers.get("Content-Security-Policy"),
+    );
+  });
+
+  it("enforces nonce and strict-dynamic on the signed-in area, without unsafe-inline for scripts", async () => {
+    state.claims = { sub: "u1" };
+
+    const response = await proxy(request("/ro/sg"));
+    const script = (response.headers.get("Content-Security-Policy") ?? "")
+      .split("; ")
+      .find((d) => d.startsWith("script-src"));
+
+    expect(script).toContain("'strict-dynamic'");
+    expect(script).not.toContain("unsafe-inline");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("keeps Trusted Types in a Report-Only policy of their own", async () => {
+    state.claims = { sub: "u1" };
+
+    const response = await proxy(request("/ro/sg"));
+
+    expect(response.headers.get("Content-Security-Policy-Report-Only")).toBe(
+      "require-trusted-types-for 'script'; report-uri /csp-report; report-to csp",
+    );
+  });
+
+  it("serves the prerendered pages with hashes and no nonce", async () => {
+    const response = await proxy(request("/ro/login"));
+    const policy = response.headers.get("Content-Security-Policy") ?? "";
+
+    expect(policy).toContain("script-src 'self'");
+    expect(policy).not.toContain("nonce-");
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBeNull();
+  });
+});
+
 describe("proxy matcher (IN-13)", () => {
-  const matches = (url: string) => unstable_doesMiddlewareMatch({ config, url });
+  const matches = (url: string, headers: Record<string, string[]> = {}) =>
+    unstable_doesMiddlewareMatch({ config, url, headers });
+
+  it("skips prefetch requests, which must not mint a nonce", () => {
+    expect(matches("/ro/sg", { "next-router-prefetch": ["1"] })).toBe(false);
+    expect(matches("/ro/sg", { purpose: ["prefetch"] })).toBe(false);
+    expect(matches("/ro/sg", { purpose: ["other"] })).toBe(true);
+  });
 
   it("runs on pages, including paths with a dot in a segment", () => {
     for (const url of ["/", "/ro", "/ro/login", "/ro/users/ana.pop", "/ro/orar/v1.2", "/icons-x"]) {
