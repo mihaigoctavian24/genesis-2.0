@@ -14,12 +14,19 @@ internal static class SemesterEndpoints
     {
         v1.MapGet(
                 "/semesters",
-                async ([FromQuery] Guid? academicYear, [FromQuery] string? status, [FromServices] SemesterQueries queries, CancellationToken ct) =>
-                    (await queries.ListAsync(academicYear, status, ct)).ToHttpResult(list => TypedResults.Ok(list)))
+                async (
+                    [FromQuery] Guid? academicYear,
+                    [FromQuery] string? status,
+                    HttpRequest request,
+                    HttpResponse response,
+                    [FromServices] SemesterQueries queries,
+                    CancellationToken ct) =>
+                    (await queries.ListAsync(academicYear, status, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Semesters)))
             .WithName("listSemesters")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the semesters the caller may see, optionally of one academic year or status.")
+            .WithSummary("Lists the semesters the caller may see, optionally of one academic year or status; answers 304 to a matching If-None-Match.")
             .Produces<SemesterDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json");
 
@@ -40,6 +47,8 @@ internal static class SemesterEndpoints
         v1.MapGet("/semesters/{id:guid}", async (Guid id, HttpResponse response, [FromServices] SemesterQueries queries, CancellationToken ct) =>
                 (await queries.GetAsync(id, ct)).ToHttpResult(view =>
                 {
+                    // The tag is the row version the PATCH needs. The body also carries the week count, which a change of the
+                    // weeks alters without touching the row, so this resource is not offered a 304.
                     ConcurrencyHeaders.SetETag(response, ConcurrencyHeaders.ForRow(view.Semester.Id, view.Version));
                     return TypedResults.Ok(view.Semester);
                 }))
@@ -75,16 +84,13 @@ internal static class SemesterEndpoints
             .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status428PreconditionRequired, "application/problem+json");
 
-        v1.MapGet("/semesters/{id:guid}/weeks", async (Guid id, HttpResponse response, [FromServices] SemesterQueries queries, CancellationToken ct) =>
-                (await queries.WeeksAsync(id, ct)).ToHttpResult(view =>
-                {
-                    ConcurrencyHeaders.SetETag(response, view.ETag);
-                    return TypedResults.Ok(view.Weeks);
-                }))
+        v1.MapGet("/semesters/{id:guid}/weeks", async (Guid id, HttpRequest request, HttpResponse response, [FromServices] SemesterQueries queries, CancellationToken ct) =>
+                (await queries.WeeksAsync(id, ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Weeks)))
             .WithName("listTeachingWeeks")
             .WithTags(CalendarEndpoints.Tag)
-            .WithSummary("Lists the teaching weeks of a semester with their parity.")
+            .WithSummary("Lists the teaching weeks of a semester with their parity; answers 304 to a matching If-None-Match.")
             .Produces<TeachingWeekDto[]>(StatusCodes.Status200OK)
+            .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json");
 

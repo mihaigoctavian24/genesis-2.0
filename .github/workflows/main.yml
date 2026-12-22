@@ -493,10 +493,23 @@ jobs:
           grep -qi '^www-authenticate: bearer' <<<"$cal_headers" \
             || { echo "::error::expected a Bearer challenge on /api/v1/semesters" >&2; exit 1; }
 
+          # The registry routes are refused the same way: one representative route per module (spaces, academic structure,
+          # teachers, rules, and the import template download of the exchange module), each a 401 problem with the Bearer challenge.
+          for route in /api/v1/rooms /api/v1/programs /api/v1/teachers /api/v1/rules /api/v1/imports/templates/rooms; do
+            reg_headers=$(curl -s -o /dev/null -D - "$base$route" || true)
+            reg_status=${reg_headers%%$'\n'*}
+            grep -q ' 401' <<<"$reg_status" \
+              || { echo "::error::expected 401 on $route, got: $reg_status" >&2; exit 1; }
+            grep -qi '^content-type: application/problem+json' <<<"$reg_headers" \
+              || { echo "::error::expected application/problem+json on $route" >&2; exit 1; }
+            grep -qi '^www-authenticate: bearer' <<<"$reg_headers" \
+              || { echo "::error::expected a Bearer challenge on $route" >&2; exit 1; }
+          done
+
           # That the routes exist is proven through the build instead, read-only and without a token: the contract
           # of this commit declares them (the API tests require the served OpenAPI document to equal it), and the
           # api container running on the VM is exactly the signed image built from this commit.
-          for route in /api/v1/semesters /api/v1/academic-years /api/v1/time-grids; do
+          for route in /api/v1/semesters /api/v1/academic-years /api/v1/time-grids /api/v1/rooms /api/v1/buildings /api/v1/programs /api/v1/groups /api/v1/rules /api/v1/rule-types '/api/v1/imports/templates/{kind}'; do
             jq -e --arg r "$route" '.paths[$r].get' contracts/openapi.json > /dev/null \
               || { echo "::error::contracts/openapi.json does not declare GET $route" >&2; exit 1; }
           done

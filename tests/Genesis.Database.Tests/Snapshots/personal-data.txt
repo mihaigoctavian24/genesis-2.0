@@ -6,6 +6,8 @@ app_user.email # institutional e-mail address, the sign-in identifier (ADR-0017)
 booking.title # free text typed by the booker; the interface warns against personal data
 commitment.title # free text copied from the booking or the course; the interface warns against personal data
 conflict_thread.title # free text typed by the thread opener; the interface warns against personal data
+exchange_job.input_file # the uploaded import file holds names and e-mail addresses; discarded with the job after 7 days (D-48)
+exchange_job.input_filename # the name the uploader gave the file, which may carry a person's name; discarded with the job after 7 days (D-48)
 pending_student_membership.email # e-mail of a student who has no account yet, kept only until first sign-in (ADR-0017 section 4)
 push_subscription.endpoint # identifies a device of the user, deleted when the user unsubscribes
 teacher.academic_title # academic title shown on the timetable

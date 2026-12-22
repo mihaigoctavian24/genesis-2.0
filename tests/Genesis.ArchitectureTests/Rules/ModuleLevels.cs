@@ -30,6 +30,7 @@ internal static class ModuleLevels
         "Bookings>Spaces",
         "Availability>Academic",
         "Rules>Availability",
+        "Rules>Academic",
         "Overrides>Academic",
         "Publishing>Timetabling",
     };

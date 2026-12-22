@@ -26,7 +26,7 @@ API-ul este **REST orientat pe resurse**, peste HTTPS, cu reprezentări JSON:
 
 Resursele editabile întorc antetul `ETag`, format din identificatorul rândului și coloana de sistem `xmin` (de exemplu `"3f2a…c41d.8121403"`), deci eticheta unei resurse nu se potrivește niciodată altei resurse, chiar dacă rândurile au fost scrise în aceeași tranzacție. Orice `PUT`, `PATCH` sau `DELETE` pe ele cere `If-Match` cu valoarea primită (sau `*`, care se potrivește oricărei versiuni existente): fără antet, răspunsul este `428 Precondition Required`; cu un antet care nu se poate interpreta, `400 request.malformed`; cu o valoare depășită, `412 Precondition Failed`, iar corpul conține reprezentarea curentă și noul `ETag`, ca interfața să poată arăta „o colegă a mutat cardul între timp”.
 
-**Colecțiile** Calendarului (`…/weeks`, `…/delivery-periods`, `…/phases`) au un `ETag` al colecției: o amprentă a semestrului și a versiunilor tuturor rândurilor, deci un `PUT` cu eticheta citită anterior reușește o singură dată, iar al doilea `PUT` concurent primește `412`. Zilele libere (`POST` și `DELETE …/exceptions`) nu au `If-Match`: sunt serializate pe semestru, iar două adăugări concurente ale aceleiași zile dau `201` și `409`.
+**Colecțiile** Calendarului (`…/weeks`, `…/delivery-periods`, `…/phases`) au un `ETag` al colecției: o amprentă a semestrului și a versiunilor tuturor rândurilor, deci un `PUT` cu eticheta citită anterior reușește o singură dată, iar al doilea `PUT` concurent primește `412`. La clădiri, la catalogul de dotări și la componentele, formațiile și audiența unei oferte, unde nu există citire pe rând, `If-Match` primește și eticheta colecției; eticheta unei săli include părțile ei. `PUT /room-features/{key}` răspunde `201` la o cheie nouă și `200` la înlocuire. Zilele libere (`POST` și `DELETE …/exceptions`) nu au `If-Match`: sunt serializate pe semestru, iar două adăugări concurente ale aceleiași zile dau `201` și `409`.
 
 Acțiunile `POST` care modifică starea unei versiuni de orar cer și ele `If-Match` cu `ETag`-ul versiunii: publicarea și aplicarea în lot a mutărilor (`POST /versions/{id}/placements/batch`). Pentru că mutarea unei plasări modifică doar rândul plasării, nu și pe cel al versiunii, lotul cere în plus `ifMatch` pe fiecare mutare, cu `ETag`-ul plasării; altfel ar putea suprascrie mutarea concurentă a unei colege. La publicare, schimbările de plasări făcute după raportul de prepublicare sunt prinse de amprenta raportului (§3.3).
 
@@ -38,6 +38,8 @@ Operațiile cu efecte costisitoare sau nereversibile acceptă antetul `Idempoten
 - aceeași cheie, alt corp → `422 idempotency.key_reused`;
 - aceeași cheie pentru o operație asincronă încă în curs → `409 idempotency.in_progress`, cu `Location` spre resursa de urmărire.
 
+Cheia are 8–128 de caractere ASCII tipăribile (altfel `400 request.malformed`). La `multipart/form-data` (importurile), amprenta cererii este SHA-256 al fișierului împreună cu câmpurile formularului, nu corpul brut. Se memorează doar răspunsurile finalizate: o cerere concurentă cu aceeași cheie, care pierde cursa, primește răspunsul memorat al celei câștigătoare. `409 idempotency.in_progress` apare abia când operațiile asincrone rulează pe worker; până atunci importurile și celelalte operații cu cheie sunt sincrone. `Idempotent-Replayed` este expus prin CORS. Corpul memorat este `jsonb`: un răspuns reluat are aceeași valoare JSON, nu neapărat aceeași spațiere.
+
 Clientul web generează cheia la deschiderea dialogului de confirmare, nu la apăsarea butonului, deci un dublu clic sau o reîncercare automată trimit aceeași cheie.
 
 ### 1.4 Paginare, sortare și filtrare
@@ -48,13 +50,13 @@ Listele mari (săli, ocurențe, discuții, notificări, audit, rulări) folosesc
 { "items": [ … ], "nextCursor": "eyJrIjoiMjAyNi0xMS0wNVQxMDowMDowMFoiLCJpZCI6IjAxOTMuLi4ifQ", "hasMore": true }
 ```
 
-Cursorul este un șir opac care codifică valoarea cheii de sortare și identificatorul ultimului element (paginare *keyset*), deci paginile rămân stabile când se inserează rânduri noi și nu cer `OFFSET`. Listele mici și mărginite (facultățile, perioadele unui semestru, plasările unei versiuni) se întorc întregi.
+Cursorul este un șir opac care codifică valoarea cheii de sortare și identificatorul ultimului element (paginare *keyset*), deci paginile rămân stabile când se inserează rânduri noi și nu cer `OFFSET`. Listele ordonate după mai multe chei (săli, discipline, oferte, profesori) folosesc un cursor compus, versionat, cu cel mult 8 chei tipate și cel mult 1 024 de caractere; un cursor emis pentru altă ordine sau alterat dă `400 request.malformed`. Listele mici și mărginite (facultățile, perioadele unui semestru, plasările unei versiuni) se întorc întregi.
 
-**Sortarea** se cere prin `sort=câmp` sau `sort=-câmp` (descendent), doar pe câmpurile listate pentru fiecare resursă. **Filtrarea** folosește parametri expliciți, numiți ca proprietățile resursei; filtrele repetate se combină prin „sau” (`status=open&status=voting`), iar filtre diferite prin „și”. Dotările sălilor au o sintaxă dedicată: `feature=projector` (boolean), `feature=pcs>=24` (comparație numerică), `feature=os:linux` (enumerare). Exemplu: `GET /rooms?minCapacity=50&floor=2&feature=projector&feature=pcs>=24&freeAt=…`.
+**Sortarea** se cere prin `sort=câmp` sau `sort=-câmp` (descendent), doar pe câmpurile listate pentru fiecare resursă. **Filtrarea** folosește parametri expliciți, numiți ca proprietățile resursei; filtrele repetate se combină prin „sau” (`status=open&status=voting`), iar filtre diferite prin „și”. Dotările sălilor au o sintaxă dedicată: `feature=projector` (boolean), `feature=pcs>=24` (comparație numerică), `feature=os:linux` (enumerare). Gramatica unei expresii `feature` este `cheie`, `cheie>=n`, `cheie<=n`, `cheie=n` (dotare numerică, `n` între 0 și 100 000) sau `cheie:valoare` (enumerare sau text); o cerere poartă cel mult 16 expresii, combinate prin „și”, spre deosebire de `type` și `building`, care se combină prin „sau”. O cheie din afara catalogului dă `400 spaces.room.unknown_feature`, cu cele mai apropiate chei ca sugestii. Exemplu: `GET /rooms?minCapacity=50&floor=2&feature=projector&feature=pcs>=24`; sălile libere într-un interval se cer prin `GET /rooms/availability`, cu aceleași filtre. `GET /rooms` ia și `purpose` (`planning` implicit, `events`, `all`), `includeVirtual` (implicit `false`) și `sort` ∈ `capacityFit`, `number`, `name`.
 
 ### 1.5 Operațiile asincrone
 
-Operațiile care durează mai mult de câteva secunde (rulări, importuri, exporturi, reparări în masă) răspund `202 Accepted` cu `Location` spre o resursă de urmărire (`/runs/{id}`, `/imports/{id}`, `/exports/{id}`). Starea se citește prin `GET` pe acea resursă și, pentru rulări, se primește în timp real prin SignalR (§5). Resursele de urmărire au aceleași reguli de autorizare ca operația care le-a creat.
+Operațiile care durează mai mult de câteva secunde (rulări, importuri, exporturi, reparări în masă) răspund `202 Accepted` cu `Location` spre o resursă de urmărire (`/runs/{id}`, `/imports/{id}`, `/exports/{id}`). Starea se citește prin `GET` pe acea resursă și, pentru rulări, se primește în timp real prin SignalR (§5). Resursele de urmărire au aceleași reguli de autorizare ca operația care le-a creat. Până când execuția trece pe worker, importurile rulează sincron: `POST /imports/{kind}` și `POST /imports/{id}/commit` întorc `202` cu jobul deja în starea finală, cu același contract ca la o operație asincronă. Politica de limitare a importurilor permite, implicit, 10 cereri pe oră și utilizator.
 
 ### 1.6 Limitarea ratei
 
@@ -86,7 +88,7 @@ Fiecare cerere primește sau propagă contextul W3C `traceparent`. Identificator
 Cache-ul este organizat pe trei niveluri, astfel încât un ecran să ceară cât mai puține date și niciodată aceleași date de două ori (T-12, N-10, ADR-0015):
 
 - **Cererile condiționate.** GET-urile care întorc `ETag` acceptă `If-None-Match`: dacă resursa nu s-a schimbat, răspunsul este `304 Not Modified`, fără corp. Mecanismul este același `ETag` folosit la concurența optimistă (§1.2).
-- **Cache-ul pe server.** Datele de referință care se schimbă rar (calendarul semestrului, grilele orare, sălile, structura academică) stau în `HybridCache`: un nivel în memoria procesului API și un al doilea în Redis. Intrările poartă etichete, invalidate la scrierea datelor respective. Răspunsurile care nu depind de utilizator, adică fluxurile ICS și orarele publicate consultate cu cont, trec prin *output caching*. Toate răspunsurile se comprimă Brotli. Căile citite des folosesc proiecții directe în obiectele de transfer, citiri fără urmărirea modificărilor (`AsNoTracking`), interogări compilate și paginare după cheie (§1.4).
+- **Cache-ul pe server.** Datele de referință care se schimbă rar (calendarul semestrului, grilele orare, sălile, structura academică) stau în `HybridCache`: un nivel în memoria procesului API (30 de secunde) și un al doilea în Redis (10 minute). Intrările poartă etichete (`ref:calendar:…`, `ref:time-grids`, `ref:spaces`, `ref:academic:…`), invalidate după commit la scrierea datelor respective; o eroare a cache-ului nu oprește cererea, care se răspunde din baza de date. Invalidarea este logică pe instanța curentă și în Redis, deci, cu mai multe instanțe API, memoria locală a celorlalte poate servi o valoare veche cel mult 30 de secunde. Răspunsurile care nu depind de utilizator, adică fluxurile ICS și orarele publicate consultate cu cont, trec prin *output caching*. Toate răspunsurile se comprimă Brotli. Căile citite des folosesc proiecții directe în obiectele de transfer, citiri fără urmărirea modificărilor (`AsNoTracking`), interogări compilate și paginare după cheie (§1.4).
 - **Cache-ul în browser.** Aplicația web ține datele în TanStack Query, cu o durată de valabilitate (`staleTime`) declarată într-un singur loc pentru fiecare tip de resursă. Datele încărcate pe serverul Next.js se transmit în cache-ul clientului, deci nu se cer a doua oară. Invalidarea vine din evenimentele SignalR (§5.4): un eveniment subțire marchează învechite exact interogările atinse, care se recitesc prin REST; nu există interogare periodică (*polling*).
 - **Preîncărcarea.** Legăturile vizibile se preîncarcă implicit. Pentru ecranele grele (editorul, generarea, discuția de conflict), datele se cer deja la intenția de navigare (trecerea mouse-ului sau focusul pe legătură), astfel încât deschiderea lor nu mai așteaptă o cerere nouă.
 
@@ -209,11 +211,11 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 |-----------------|-------------------------|--------|
 | Identitate (`Identity`) | `GET/PATCH /me`, `GET /me/schedule?from=&to=`, `GET /me/conflicts`; `GET /users`, `GET /users/{id}`, `GET /users/invitations`, `POST /users/invitations` (1–500 de rânduri, cu rezultat pe rând și `signInUrl`; și `…/revoke`), `PUT /users/{id}/roles` (cu `If-Match`; cel puțin un rol rămâne), `POST /users/{id}/suspend`, `…/reactivate`, `…/deactivate`, `…/anonymize`; `GET /groups/{groupId}/students`, `POST /groups/{groupId}/students` (rezultat `linked`, `pending`, `already_linked` sau `already_pending`), `DELETE /groups/{groupId}/students/{userId}`, `POST /groups/{groupId}/students/pending/remove` (adresa în corp, niciodată în URL); `GET /institution` (anonim), `PUT /institution`; `GET /search` | toți (`/me`); AD și SG (utilizatori; SG fără conturile `admin` și `general_secretariat`); SF invită doar profesori ai facultății proprii și gestionează studenții grupelor facultății proprii; studenții unei grupe îi citesc și decanatul facultății și SG, iar îi modifică doar SF-ul facultății și administratorul |
 | Calendar (`Calendar`) | `GET/POST /academic-years`, `GET/POST /semesters`, `GET/PATCH /semesters/{id}` (deschiderea planificării și datele), `GET/PUT /semesters/{id}/weeks`, `GET/PUT /semesters/{id}/delivery-periods`, `GET/POST /semesters/{id}/exceptions`, `DELETE /semesters/{id}/exceptions/{exceptionId}`, `GET/PUT /semesters/{id}/phases`, `GET/POST /time-grids`, `GET/PATCH /time-grids/{id}`, `GET /semesters/{id}/dashboard`, `GET /semesters/{id}/occupancy-heatmap`, `POST /semesters/{id}/reminders`, `POST /semesters/{id}/archive` | SG scrie; ceilalți citesc |
-| Spații (`Spaces`) | `GET/POST /buildings`, `GET/POST/PATCH /rooms`, `PUT /rooms/{id}/composition` (săli divizibile), `GET /rooms/availability?from=&to=&minCapacity=`, `GET /rooms/{id}/occupancy?week=`, `GET /room-features`, `PUT /room-features/{key}` | SG scrie; SF filtrează și citește |
+| Spații (`Spaces`) | `GET/POST/PATCH /buildings`, `GET/POST /rooms`, `GET/PATCH /rooms/{id}`, `PUT /rooms/{id}/composition` (săli divizibile), `GET /rooms/availability?from=&to=&minCapacity=` (în modulul `Bookings`; SG, SF și administratorul), `GET /rooms/{id}/occupancy?week=`, `GET /room-features`, `PUT /room-features/{key}` | SG scrie (cu al doilea factor); SF filtrează și citește |
 | Rezervări (`Bookings`) | `GET/POST /bookings`, `POST /bookings/{id}/confirm`, `…/reject`, `…/cancel` | SG; SF poate cere o rezervare |
-| Structură academică și cuplaje (`Academic`) | `GET/POST /faculties`, `GET /faculties/{id}/checklist`, `/departments`, `/programs`, `/groups` (arbore), `/courses`, `/offerings` (și `POST /offerings/generate`), `/offerings/{id}/components`, `/offerings/{id}/sections`, `/offerings/{id}/audience`, `POST /offerings/{id}/audience/{groupId}/accept`, `…/reject`, `…/comment`, `GET /couplings`, `GET /series/{id}`, `POST /series/{id}/anchor` | SF |
-| Profesori și disponibilitate (`Availability`) | `GET/POST /teachers`, `PUT /teachers/{id}/affiliations`, `GET/PUT /teachers/{id}/availability`, `POST /teachers/{id}/unavailabilities/preview`, `POST /teachers/{id}/unavailabilities`, `…/{uid}/withdraw`, `GET /teachers/{id}/schedule?from=&to=` | PR (propria disponibilitate); SF (profesorii afiliați, în numele lor) |
-| Reguli și profiluri (`Rules`, `Timetabling`) | `GET/POST/PATCH /rules`, `GET /rule-types`, `GET/POST/PATCH /engine-profiles` | SF; SG pentru profilurile instituției (`PATCH`) |
+| Structură academică și cuplaje (`Academic`) | `GET/POST /faculties`, `GET /faculties/{id}/checklist?semester=` (lista de verificare a pregătirii facultății, în modulul `Exchange`), `/departments`, `/programs`, `/groups` (arbore), `/courses`, `/offerings` (și `POST /offerings/generate`), `/offerings/{id}/components`, `/offerings/{id}/sections`, `/offerings/{id}/audience`, `POST /offerings/{id}/audience/{groupId}/accept`, `…/reject`, `…/comment`, `GET /couplings`, `GET /series/{id}`, `POST /series/{id}/anchor` | SF scrie; SG, administratorul și decanatul citesc |
+| Profesori și disponibilitate (`Availability`) | `GET/POST /teachers`, `GET/PATCH /teachers/{id}`, `PUT /teachers/{id}/affiliations`, `GET/PUT /teachers/{id}/availability` (cu `editedOnBehalf`; lista `affectedPublishedOccurrences` e vidă cât timp nu există orare publicate), `POST /teachers/{id}/unavailabilities/preview`, `POST /teachers/{id}/unavailabilities`, `…/{uid}/withdraw`, `GET /teachers/{id}/schedule?from=&to=` | PR (propria disponibilitate); SF (profesorii afiliați, în numele lor) |
+| Reguli și profiluri (`Rules`, `Timetabling`) | `GET/POST /rules`, `GET/PATCH/DELETE /rules/{id}`, `GET /rule-types` (cele 17 tipuri, cu schema parametrilor), `GET/POST/PATCH /engine-profiles` | SF; SG pentru profilurile instituției (`PATCH`) |
 | Rulări (`Timetabling`) | `GET /timetables/{id}/preflight`, `POST /timetables/{id}/runs`, `GET /timetables/{id}/runs`, `GET /runs/{id}`, `GET /runs/{id}/progress`, `DELETE /runs/{id}` (anulare), `GET /runs/{id}/snapshot` (depanare) | SF; DE citește; AD doar snapshot-ul |
 | Orare, versiuni, plasări (`Timetabling`) | `GET /timetables?faculty=&semester=`, `GET/POST /timetables/{id}/versions`, `GET /versions/{id}`, `POST /versions/{id}/discard`, `GET /versions/{id}/placements`, `PATCH /versions/{id}/placements/{seriesId}` (mutarea din editor), `POST /versions/{id}/placements/batch`, `POST /versions/{id}/lock`, `GET /versions/{id}/compare/{otherId}`, `GET /versions/{id}/conflicts`, `GET/PUT /versions/{id}/reconciliation…` | SF |
 | What-if și micro-solver (`Timetabling`) | `POST /what-if/feasibility-map` (harta verde/galben/roșu a unei serii), `POST /what-if/evaluate` (efectele unei liste de modificări), `POST /what-if/suggest` (propunerile A/B/C pentru o țintă), `GET /what-if/jobs/{id}` (sugestii asincrone) | SF |
@@ -225,7 +227,7 @@ Tabelul prezintă endpoint-urile principale, grupate pe domenii. Antetele `ETag`
 | Push (`Notifications`) | `GET /push/vapid-public-key` (cheia publică VAPID a instalării), `POST /me/push-subscriptions` (abonarea dispozitivului curent: `endpoint`, cheile `p256dh` și `auth`, eticheta dispozitivului), `DELETE /me/push-subscriptions/{id}` (revocarea unui dispozitiv); abonamentele respinse de serviciul de push (`404`/`410`) se șterg automat | toți, fiecare pentru propriile dispozitive |
 | Ecrane-tablou (agregate) | `GET /dashboards/sg?semester=` (tabloul SG), `GET /dashboards/faculty/{id}?semester=` (tabloul facultății), `GET /me/week?from=` (săptămâna profesorului și ziua studentului): tot ce afișează ecranul la prima încărcare, într-o singură cerere; interogările independente rulează în paralel pe server, fiecare cu propriul context de persistență; răspund cu `ETag` și `304` | SG; SF și decanatul facultății; profesorii și studenții |
 | Calendar personal (`Exchange`) | `GET/POST /me/ics-feeds`, `POST /me/ics-feeds/{id}/rotate`, `DELETE /me/ics-feeds/{id}`, `GET /ics/{token}.ics` | toți; fluxul fără JWT |
-| Import și export (`Exchange`) | `GET /imports/templates/{kind}`, `POST /imports/{kind}`, `GET /imports/{id}`, `POST /imports/{id}/commit`, `POST /imports/itc2019`, `POST /imports/ectt`, `POST /exports`, `GET /exports/{id}`, `GET /exports/{id}/file` | SG (săli, utilizatori), SF (celelalte), AD (instanțe standard) |
+| Import și export (`Exchange`) | `GET /imports/templates/{kind}`, `POST /imports/{kind}`, `GET /imports/{id}`, `POST /imports/{id}/commit`, `POST /imports/itc2019`, `POST /imports/ectt`, `POST /exports`, `GET /exports/{id}`, `GET /exports/{id}/file` | SG și AD (săli, utilizatori), SF (profesori, planuri, discipline, grupe; doar în facultatea proprie), AD (instanțe standard) |
 | Audit (`Audit`) | `GET /audit-events`, `GET /audit-events/export` | SG, AD; SF și DE pentru facultatea proprie |
 | Administrare | `GET /admin/system`, `GET /admin/jobs`, `POST /admin/email-test`, `GET /health/live`, `GET /health/ready`, `POST /webhooks/resend` | AD; sănătatea și webhook-ul fără JWT |
 
@@ -714,7 +716,7 @@ Răspunsul are `ETag`, `Last-Modified` și `Cache-Control: private, max-age=900`
 
 ### 9.1 Importul
 
-Importurile au două etape, validare și aplicare, separate de confirmarea utilizatorului.
+Importurile au două etape, previzualizare și aplicare, separate de confirmarea utilizatorului. Un fișier corectat se încarcă ca job nou. Până când execuția trece pe worker, stările `uploaded` și `committing` nu se scriu: jobul pornește în `validating`, iar aplicarea îl duce direct în `committed` sau `failed`.
 
 ```mermaid
 stateDiagram-v2
@@ -723,8 +725,8 @@ stateDiagram-v2
     validating --> validated: fără erori blocante / previzualizare
     validating --> invalid: erori pe rând / raport
     validating --> failed: excepție
-    invalid --> uploaded: fișier corectat reîncărcat
-    invalid --> expired: 7 zile fără reîncărcare
+    invalid --> committed: POST commit / rândurile cu erori se sar
+    invalid --> expired: 7 zile fără confirmare
     validated --> committing: POST commit cu Idempotency-Key
     committing --> committed: tranzacție reușită / audit
     committing --> failed: eroare / rollback complet
@@ -734,17 +736,19 @@ stateDiagram-v2
     expired --> [*]
 ```
 
-Validarea nu modifică datele aplicației: citește fișierul, îl pune în corespondență cu entitățile existente, verifică regulile și produce un raport cu erorile și avertismentele pe rând (de exemplu, „dotare necunoscută: «tablă smart»”, cu sugestia `smartboard`; „profesorul există deja; va fi afiliat, nu duplicat”). Aplicarea rulează într-o singură tranzacție, deci un import este „totul sau nimic”.
+Previzualizarea nu modifică datele aplicației: citește fișierul, aplică fiecare rând într-o tranzacție care se anulează, îl pune în corespondență cu entitățile existente, verifică regulile și produce un raport cu erorile și avertismentele pe rând (de exemplu, „dotare necunoscută: «tablă smart»”, cu sugestia `smartboard`; „clădirea nu există și se creează la confirmare”). Raportul conține contoarele (`rows`, `valid`, `errors`, `warnings`, `unchanged`), problemele (rând, coloană, severitate, cod, mesaj, sugestie, valoare; cel mult 1 000, cu `truncated`), pentru fiecare rând modificat vechea și noua valoare pe coloană (`changes`), corespondența rând → entitate (`mapping`: `created`, `updated`, `unchanged`, `skipped`) și o amprentă a clasificării rândurilor.
 
-Șabloanele se descarcă din aplicație (`GET /imports/templates/{kind}`), au o foaie de instrucțiuni bilingvă și liste de validare pentru câmpurile cu valori închise; CSV-ul este acceptat cu aceleași coloane, în UTF-8.
+Aplicarea rulează într-o singură tranzacție. **Rândurile cu erori nu se importă**: cele valide se aplică, cele cu erori și cele care depind de ele se sar și rămân în raport. Un rând care coincide exact cu registrul este `unchanged` și nu scrie nimic, deci un al doilea import al aceluiași fișier nu schimbă nimic. Dacă amprenta recalculată la aplicare diferă de cea din previzualizare, importul se oprește cu `409 exchange.import.stale`, fără nicio scriere; avertismentele cer `acceptWarnings`. Un eșec neașteptat anulează întreaga tranzacție (`exchange.import.failed`). Fișierul are cel mult 10 MB și 5 000 de rânduri; antetul are forma `ro / en`, dar coloanele se recunosc după cheia lor în `snake_case` englez; o celulă goală lasă valoarea curentă neschimbată, iar celulele-formulă se refuză.
+
+Șabloanele se descarcă din aplicație (`GET /imports/templates/{kind}`), au o foaie de instrucțiuni bilingvă și liste de validare pentru câmpurile cu valori închise; CSV-ul este acceptat cu aceleași coloane, în UTF-8, cu separatorul `;`, `,` sau tab (detectat sau cerut prin `separator`). Importurile unei facultăți (`teachers`, `curricula`, `courses`, `groups`) cer `facultyId` și sunt făcute de secretariatul ei; `rooms` și `users` sunt ale secretariatului general și ale administratorului; `groups` cere și `semesterId`, din care vine anul universitar.
 
 | Șablon | Conținut | Validări principale |
 |--------|----------|---------------------|
-| `rooms` | clădire, număr, nume, etaj, capacitate, tip, dotări, facultatea cu prioritate, politica | clădire existentă sau nouă; capacitate lipsă doar la sala virtuală; dotări din catalog; unicitatea (clădire, număr) |
+| `rooms` | clădire, număr, nume, etaj, capacitate, tip, dotări (`cheie=valoare`), facultatea cu prioritate, politica | clădire existentă sau nouă (se creează doar cu `createMissingBuildings`); capacitate lipsă doar la sala virtuală; dotări din catalog; unicitatea (clădire, număr) |
 | `teachers` | nume, titlu, email, facultatea principală, departament, afiliere | email valid și unic; un profesor existent este afiliat, nu duplicat |
-| `curricula`, `courses` | program, cod, denumire, an, semestru, ore de curs, seminar, laborator și proiect, credite, departament | program existent; ore ≥ 0; credite 0–30; cod unic în program |
-| `groups` | program, an, cod, nivel, codul părintelui, numărul de studenți | arbore coerent; mărimea pe frunze |
-| `users` | email, nume, rol, facultate, program | rol valid; facultatea obligatorie la secretariate și decanat |
+| `curricula`, `courses` | aceleași coloane (program, cod, denumire, denumire în engleză, an, semestru, ore de curs, seminar, laborator și proiect, credite, opțională, departament); `courses` cuprinde o singură disciplină | program existent; ore întregi ≥ 0; credite 0–30; cod unic în program |
+| `groups` | program, an, cod, nivel, codul părintelui, numărul de studenți | arbore coerent, pe nivelul imediat inferior; număr de studenți la fiecare nod nou |
+| `users` | email, nume, rol, facultate, program, grupă (doar studenți) | rol valid; facultatea obligatorie la secretariate și decanat; personalul nou primește o invitație, fără email trimis; numele nu se stochează |
 
 ### 9.2 Exporturile
 
@@ -853,10 +857,21 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `calendar.time_grid.name_taken` | 409 | numele grilei orare există deja |
 | `calendar.week_outside_semester` | 422 | săptămâna sau ziua cade în afara săptămânilor didactice ale semestrului |
 | `calendar.still_referenced` | 409 | rândul e încă referit de date din afara calendarului și nu se poate modifica sau șterge |
-| `spaces.room.has_published_occurrences` | 409 | dezactivarea unei săli cu ocurențe publicate |
+| `spaces.room.has_published_occurrences` | 409 | dezactivarea, micșorarea sau schimbarea tipului unei săli cu ocurențe publicate de azi încolo |
+| `spaces.room.unknown_feature` | 422 / 400 | dotare în afara catalogului: 422 pe corpul unei scrieri, 400 pe `feature` dintr-o căutare |
+| `spaces.room_feature.in_use` | 409 | tipul unei dotări sau o opțiune a ei e folosit încă de săli |
+| `spaces.room.composition_invalid` | 422 | părțile unei săli divizibile încalcă regulile compoziției |
+| `spaces.room.duplicate`, `spaces.building.duplicate` | 409 | numărul sălii în clădire, respectiv codul clădirii, există deja |
+| `request.payload_too_large` | 413 | corpul sau fișierul încărcat depășește limita (10 MB la importuri) |
 | `bookings.booking.slot_taken` | 409 | intervalul este deja ocupat |
-| `academic.group.has_commitments` | 409 | restructurarea unei grupe-frunză cu angajamente active |
-| `availability.teacher.not_affiliated` | 403 | editarea disponibilității unui profesor neafiliat facultății |
+| `academic.group.has_commitments` | 409 | ștergerea unei grupe sau adăugarea de copii sub o frunză, când rezervări, formații, audiențe sau studenți o referă |
+| `academic.group.has_children` · `academic.group.invalid_level` · `academic.group.size_required` | 409 · 422 · 422 | nod cu copii; copil care nu are nivelul imediat inferior părintelui; nod nou fără mărime |
+| `academic.*.duplicate` | 409 | cheia naturală (facultate, departament, program, grupă, disciplină, ofertă) există deja |
+| `academic.series.regeneration_conflict` | 409 | regenerarea seriilor ar retrage serii la care se referă plasări sau ocurențe |
+| `academic.section.has_placements` · `academic.section.scheduling_faculty_invalid` | 409 · 422 | formație cu plasări; facultate planificatoare care nu face parte din audiența ofertei |
+| `academic.coupling.not_proposed` · `academic.coupling.reason_required` | 409 · 422 | decizie pe un cuplaj care nu mai e propus; respingere fără motiv |
+| `rules.type.invalid` · `rules.target.not_found` · `rules.params.invalid` · `rules.params.unknown_member` · `rules.strength.fixed` · `rules.weight.invalid` · `rules.alternate_with.invalid` | 422 | scrierea unei reguli încalcă catalogul tipurilor, ținta sau schema parametrilor |
+| `availability.teacher.not_affiliated` | 403 / 422 | editarea disponibilității unui profesor neafiliat facultății (403); alocarea la o formație sau atașarea la o regulă a unui profesor neafiliat (422) |
 | `timetabling.preflight.blocking` | 422 | rularea nu pornește din cauza problemelor blocante |
 | `timetabling.run.already_active` | 409 | orarul are deja o rulare activă |
 | `timetabling.placement.out_of_domain` | 422 | mască în afara perioadei, oră în afara grilei, sală neeligibilă |
@@ -871,7 +886,12 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `overrides.override.in_use` | 409 | revocarea definitivă a unei forțe majore care încă acoperă angajamente |
 | `publishing.occurrence.in_past` | 409 | reprogramarea unei ocurențe deja ținute |
 | `notifications.action_token.*` | 404 / 410 | token invalid, expirat, folosit sau invalidat |
-| `exchange.import.invalid` | 422 | importul are erori pe rând, cu raportul |
+| `exchange.import.invalid` | 422 | fișierul nu are niciun rând de date sau niciun rând valid |
+| `exchange.import.invalid_format` · `exchange.import.too_many_rows` · `exchange.import.missing_column` | 422 | fișier ilizibil sau peste limita de siguranță (un tip de fișier necunoscut e tot 422); peste 5 000 de rânduri; coloană cerută lipsă |
+| `exchange.import.stale` | 409 | datele s-au schimbat între previzualizare și aplicare; nimic nu s-a scris |
+| `exchange.import.warnings_not_accepted` | 422 | previzualizarea are avertismente pe care aplicarea nu le-a acceptat |
+| `exchange.job.invalid_state` · `exchange.job.expired` | 409 · 410 | jobul nu poate fi aplicat în starea lui; jobul și fișierul au expirat |
+| `exchange.import.*` (probleme pe rând) | — | `duplicate_in_file`, `depends_on_row`, `reference_not_found`, `not_an_integer`, `account_conflict`, `formula_not_allowed`, `building_created` (avertisment), `unknown_column` (avertisment): apar în raport, nu ca răspuns de eroare |
 | `identity.user.last_admin` | 409 | suspendarea, dezactivarea sau retragerea rolului de la ultimul administrator activ |
 | `rate_limit.exceeded` | 429 | limita de rată a politicii respective |
 | `platform.dependency_unavailable` | 503 | o dependență critică este indisponibilă |

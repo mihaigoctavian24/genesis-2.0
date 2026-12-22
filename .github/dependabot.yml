@@ -11,6 +11,11 @@ updates:
     groups:
       nuget-minor-patch:
         update-types: [minor, patch]
+    # ClosedXML needs SixLabors.Fonts below 3.0, and 2.x onward is under the Six Labors Split License, which
+    # deploy/licenses/allowed.json does not admit. The pin stays on 1.x.
+    ignore:
+      - dependency-name: SixLabors.Fonts
+        versions: [">= 2.0.0"]
   - package-ecosystem: npm
     directory: /web
     schedule:

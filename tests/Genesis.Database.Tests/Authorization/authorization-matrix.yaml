@@ -334,6 +334,585 @@ endpoints:
     writes: [time_grid, audit_event]
     outcomes: *calendarWrite
 
+  # Spaces (D-06): buildings, the room-feature catalog and rooms. Writes are for the general secretariat and administrators
+  # (second factor); the catalog and buildings are open to every signed-in user, rooms to staff and teachers.
+  - id: listBuildings
+    request: { route: "GET /api/v1/buildings" }
+    outcomes: *authenticated
+
+  - id: createBuilding
+    request:
+      route: "POST /api/v1/buildings"
+      body: "{body.building}"
+    writes: [building, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: patchBuilding
+    request:
+      route: "PATCH /api/v1/buildings/{building}"
+      body: "{body.buildingPatch}"
+      headers: { If-Match: "*" }
+    writes: [building, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listRoomFeatures
+    request: { route: "GET /api/v1/room-features" }
+    outcomes: *authenticated
+
+  - id: putRoomFeature
+    request:
+      route: "PUT /api/v1/room-features/{roomFeature}"
+      body: "{body.roomFeature}"
+      headers: { If-Match: "*" }
+    writes: [room_feature_definition, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: createRoom
+    request:
+      route: "POST /api/v1/rooms"
+      body: "{body.room}"
+    writes: [room, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: getRoom
+    request: { route: "GET /api/v1/rooms/{room}" }
+    outcomes: &roomsRead
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: deny
+      anonymous: unauthenticated
+
+  - id: listRooms
+    request: { route: "GET /api/v1/rooms" }
+    outcomes: *roomsRead
+
+  # Which rooms are free reveals the occupancy of every faculty, so it is for the secretariats and administrators only (P09.7).
+  - id: listAvailableRooms
+    request: { route: "GET /api/v1/rooms/availability?from=2030-01-01T08:00:00Z&to=2030-01-01T10:00:00Z" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchRoom
+    request:
+      route: "PATCH /api/v1/rooms/{room}"
+      body: "{body.roomPatch}"
+      headers: { If-Match: "*" }
+    writes: [room, audit_event]
+    outcomes: *calendarWrite
+
+  - id: putRoomComposition
+    request:
+      route: "PUT /api/v1/rooms/{room}/composition"
+      body: "{body.composition}"
+      headers: { If-Match: "*" }
+    writes: [room_composition, audit_event]
+    outcomes: *calendarWrite
+
+  # Academic structure (D-14): everyone signed in reads it; the faculty secretariat writes programs, groups and courses of its own faculty.
+  - id: listFaculties
+    request: { route: "GET /api/v1/faculties" }
+    outcomes: *authenticated
+
+  - id: createFaculty
+    request:
+      route: "POST /api/v1/faculties"
+      body: "{body.faculty}"
+    writes: [faculty, audit_event]
+    success: 201
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: deny
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchFaculty
+    request:
+      route: "PATCH /api/v1/faculties/{faculty}"
+      body: "{body.facultyPatch}"
+      headers: { If-Match: "*" }
+    writes: [faculty, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listDepartments
+    request: { route: "GET /api/v1/departments" }
+    outcomes: *authenticated
+
+  - id: createDepartment
+    request:
+      route: "POST /api/v1/departments"
+      body: "{body.department}"
+    writes: [department, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: patchDepartment
+    request:
+      route: "PATCH /api/v1/departments/{department}"
+      body: "{body.departmentPatch}"
+      headers: { If-Match: "*" }
+    writes: [department, audit_event]
+    outcomes: *calendarWrite
+
+  - id: listPrograms
+    request: { route: "GET /api/v1/programs" }
+    outcomes: *authenticated
+
+  - id: createProgram
+    request:
+      route: "POST /api/v1/programs"
+      body: "{body.program}"
+    writes: [program, audit_event]
+    success: 201
+    outcomes: &facultyOwn
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchProgram
+    request:
+      route: "PATCH /api/v1/programs/{rel.program}"
+      body: "{body.programPatch}"
+      headers: { If-Match: "*" }
+    writes: [program, audit_event]
+    outcomes: *facultyOwn
+
+  - id: listGroups
+    request: { route: "GET /api/v1/groups" }
+    outcomes: *authenticated
+
+  - id: createGroup
+    request:
+      route: "POST /api/v1/groups"
+      body: "{body.group}"
+    writes: [student_group, audit_event]
+    success: 201
+    outcomes: *facultyOwn
+
+  - id: patchGroup
+    request:
+      route: "PATCH /api/v1/groups/{rel.newGroup}"
+      body: "{body.groupPatch}"
+      headers: { If-Match: "*" }
+    writes: [student_group, audit_event]
+    outcomes: *facultyOwn
+
+  - id: deleteGroup
+    request:
+      route: "DELETE /api/v1/groups/{rel.newGroup}"
+      headers: { If-Match: "*" }
+    writes: [student_group, audit_event]
+    success: 204
+    outcomes: *facultyOwn
+
+  - id: listCourses
+    request: { route: "GET /api/v1/courses" }
+    outcomes: &coursesRead
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getCourse
+    request: { route: "GET /api/v1/courses/{rel.course}" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: { own: allow, other_faculty: hidden }
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: createCourse
+    request:
+      route: "POST /api/v1/courses"
+      body: "{body.course}"
+    writes: [course, audit_event]
+    success: 201
+    outcomes: *facultyOwn
+
+  - id: patchCourse
+    request:
+      route: "PATCH /api/v1/courses/{rel.course}"
+      body: "{body.coursePatch}"
+      headers: { If-Match: "*" }
+    writes: [course, audit_event]
+    outcomes: *facultyOwn
+
+  - id: listOfferings
+    request: { route: "GET /api/v1/offerings" }
+    outcomes: *coursesRead
+
+  - id: getOffering
+    request: { route: "GET /api/v1/offerings/{rel.offering}" }
+    outcomes: &offeringsRead
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: { own: allow, other_faculty: hidden }
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: listOfferingComponents
+    request: { route: "GET /api/v1/offerings/{rel.offering}/components" }
+    outcomes: *offeringsRead
+
+  - id: createOffering
+    request:
+      route: "POST /api/v1/offerings"
+      body: "{body.offering}"
+    writes: [course_offering, offering_component, component_section, section_group, meeting_series, offering_audience, audit_event]
+    success: 201
+    outcomes: *facultyOwn
+
+  - id: patchOffering
+    request:
+      route: "PATCH /api/v1/offerings/{rel.offering}"
+      body: "{body.offeringPatch}"
+      headers: { If-Match: "*" }
+    writes: [course_offering, meeting_series, audit_event]
+    outcomes: *facultyOwn
+
+  - id: updateOfferingComponent
+    request:
+      route: "PUT /api/v1/offerings/{rel.offering}/components/{rel.component}"
+      body: "{body.componentUpdate}"
+      headers: { If-Match: "*" }
+    writes: [offering_component, meeting_series, audit_event]
+    outcomes: *facultyOwn
+
+  - id: listOfferingSections
+    request: { route: "GET /api/v1/offerings/{rel.offering}/sections" }
+    outcomes: *offeringsRead
+
+  - id: replaceOfferingSections
+    request:
+      route: "PUT /api/v1/offerings/{rel.offering}/sections"
+      body: "{body.sections}"
+      headers: { If-Match: "*" }
+    writes: [component_section, section_group, section_teacher, meeting_series, audit_event]
+    outcomes: *facultyOwn
+
+  - id: getOfferingAudience
+    request: { route: "GET /api/v1/offerings/{rel.offering}/audience" }
+    outcomes: *offeringsRead
+
+  - id: replaceOfferingAudience
+    request:
+      route: "PUT /api/v1/offerings/{rel.offering}/audience"
+      body: "{body.audience}"
+      headers: { If-Match: "*" }
+    writes: [offering_audience, audit_event]
+    outcomes: *facultyOwn
+
+  # The caller is the receiving faculty in the own relation (the offering is another faculty's, the group the caller's) and the
+  # initiating faculty in the other_faculty relation, which is refused like a third faculty.
+  - id: acceptCoupling
+    request: { route: "POST /api/v1/offerings/{rel.couplingOffering}/audience/{rel.couplingGroup}/accept" }
+    writes: [offering_audience, idempotency_request, audit_event]
+    outcomes: *facultyOwn
+
+  - id: rejectCoupling
+    request:
+      route: "POST /api/v1/offerings/{rel.couplingOffering}/audience/{rel.couplingGroup}/reject"
+      body: '{"reason":"No room for these students."}'
+    writes: [offering_audience, idempotency_request, audit_event]
+    outcomes: *facultyOwn
+
+  - id: commentCoupling
+    request:
+      route: "POST /api/v1/offerings/{rel.couplingOffering}/audience/{rel.couplingGroup}/comment"
+      body: '{"comment":"Could the lecture move to the afternoon?"}'
+    writes: [offering_audience, audit_event]
+    outcomes: *facultyOwn
+
+  - id: listCouplings
+    request: { route: "GET /api/v1/couplings" }
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: generateOfferings
+    request:
+      route: "POST /api/v1/offerings/generate"
+      body: "{body.offeringGenerate}"
+    writes: [course_offering, offering_component, component_section, section_group, meeting_series, offering_audience, idempotency_request, audit_event]
+    outcomes: *facultyOwn
+
+  # Teachers and their availability (D-27, D-28). The teacher is one record for the university: the own relation is a teacher of
+  # the caller's faculty (and, for the teacher role, the caller's own record), the other relations a teacher of the other faculty.
+  - id: listTeachers
+    request: { route: "GET /api/v1/teachers" }
+    outcomes: &teachersManage
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: createTeacher
+    request:
+      route: "POST /api/v1/teachers"
+      body: "{body.teacherCreate}"
+    writes: [teacher, teacher_faculty_assignment, audit_event]
+    success: 201
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getTeacher
+    request: { route: "GET /api/v1/teachers/{rel.teacher}" }
+    relation: unrelated
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: { own: allow, unrelated: deny }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchTeacher
+    request:
+      route: "PATCH /api/v1/teachers/{rel.teacher}"
+      body: "{body.teacherPatch}"
+      headers: { If-Match: "*" }
+    writes: [teacher, audit_event]
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: "deny:availability.teacher.not_affiliated" }
+      dean_office: deny
+      teacher: { own: allow, unrelated: "deny:availability.teacher.not_affiliated" }
+      student: deny
+      anonymous: unauthenticated
+
+  # A secretariat changes only the affiliations of its own faculty: on a teacher of the other faculty the body adds the caller's
+  # own faculty, which is allowed; a body that touches a faculty the caller does not hold is refused by the service, and its test
+  # lives in SRS_ACA_12_TeacherApiTests.
+  - id: putTeacherAffiliations
+    request:
+      route: "PUT /api/v1/teachers/{rel.teacher}/affiliations"
+      body: "{body.affiliations}"
+      headers: { If-Match: "*" }
+    writes: [teacher, teacher_faculty_assignment, audit_event]
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: allow }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getTeacherAvailability
+    request:
+      route: "GET /api/v1/teachers/{rel.teacher}/availability"
+      query: "semester={semester}"
+    relation: unrelated
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: "deny:availability.teacher.not_affiliated" }
+      dean_office: deny
+      teacher: { own: allow, unrelated: "deny:availability.teacher.not_affiliated" }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: putTeacherAvailability
+    request:
+      route: "PUT /api/v1/teachers/{rel.teacher}/availability"
+      query: "semester={semester}"
+      body: "{body.availability}"
+      headers: { If-Match: "*" }
+    writes: [teacher_availability, audit_event]
+    outcomes:
+      admin: "deny:availability.teacher.not_affiliated"
+      general_secretariat: "deny:availability.teacher.not_affiliated"
+      faculty_secretariat: { own: allow, other_faculty: "deny:availability.teacher.not_affiliated" }
+      dean_office: deny
+      teacher: { own: allow, unrelated: "deny:availability.teacher.not_affiliated" }
+      student: deny
+      anonymous: unauthenticated
+
+  # Scheduling rules (D-31). The own relation is a rule of the caller's faculty on a teacher of that faculty (for the teacher role,
+  # on the caller's own record); the other relations a rule of the other faculty on a teacher of the other faculty. Only the
+  # secretariat of the owner faculty writes; the general secretariat and the administrators read every rule.
+  - id: listRuleTypes
+    request: { route: "GET /api/v1/rule-types" }
+    outcomes: *authenticated
+
+  - id: listRules
+    request:
+      route: "GET /api/v1/rules"
+      query: "semester={semester}"
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: allow
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getRule
+    request: { route: "GET /api/v1/rules/{rel.rule}" }
+    relation: unrelated
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: deny
+      teacher: { own: allow, unrelated: hidden }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: createRule
+    request:
+      route: "POST /api/v1/rules"
+      body: "{body.ruleCreate}"
+    writes: [scheduling_rule, audit_event]
+    success: 201
+    outcomes:
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchRule
+    request:
+      route: "PATCH /api/v1/rules/{rel.rule}"
+      body: "{body.rulePatch}"
+      headers: { If-Match: "*" }
+    writes: [scheduling_rule, audit_event]
+    outcomes:
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: deleteRule
+    request:
+      route: "DELETE /api/v1/rules/{rel.rule}"
+      headers: { If-Match: "*" }
+    writes: [scheduling_rule, audit_event]
+    success: 204
+    outcomes:
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # File imports (P09 table P09.23). Rooms belong to the university (general secretariat, administrator); a job is seen and
+  # committed only by the user who uploaded the file, anyone else gets the 404 of a job that does not exist.
+  - id: getImportTemplate
+    request: { route: "GET /api/v1/imports/templates/rooms" }
+    outcomes: &importsUniversity
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: deny
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # The matrix probes the rooms kind (university-wide). The faculty kinds (teachers, curricula, courses, groups) take the faculty
+  # secretariat of the faculty named in facultyId and refuse another faculty's secretariat and the general secretariat with 403;
+  # that is asserted per kind in SRS_EXC_03_TeacherImportTests, SRS_EXC_01_CurriculumImportTests and SRS_EXC_01_GroupImportTests.
+  - id: uploadImport
+    request:
+      route: "POST /api/v1/imports/rooms"
+      body: "multipart:{file.rooms}"
+    writes: [exchange_job, room, building, audit_event]
+    success: 202
+    outcomes: *importsUniversity
+
+  - id: getImport
+    request: { route: "GET /api/v1/imports/{rel.import}" }
+    relation: unrelated
+    outcomes:
+      admin: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      faculty_secretariat: { own: allow, unrelated: hidden }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # The seeded job has no valid row, so the caller who may commit it reaches the domain refusal 422 exchange.import.invalid.
+  - id: commitImport
+    request:
+      route: "POST /api/v1/imports/{rel.import}/commit"
+      body: "{body.importCommit}"
+    writes: [exchange_job, room, building, audit_event]
+    success: 422
+    relation: unrelated
+    outcomes:
+      admin: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      general_secretariat: { aal1: mfa, aal2.own: allow, aal2.unrelated: hidden }
+      faculty_secretariat: { own: deny, unrelated: hidden }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # The onboarding checklist is hosted in Exchange but answers for one faculty: its secretariat, the general secretariat and the
+  # administrator read it; the secretariat of another faculty is refused, the dean office does not use it.
+  - id: getFacultyChecklist
+    request: { route: "GET /api/v1/faculties/{rel.faculty}/checklist?semester={semester}" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

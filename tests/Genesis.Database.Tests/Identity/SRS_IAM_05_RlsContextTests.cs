@@ -177,6 +177,31 @@ public sealed class SRS_IAM_05_RlsContextTests(PostgresFixture postgres, RedisFi
         (await scope.Caller.HasRoleAsync(AppRoles.Teacher, _scenario.F1, Ct)).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task WR08_A_general_secretariat_grant_without_a_faculty_holds_in_every_faculty()
+    {
+        var user = await IdentitySeed.UserAsync(_database);
+        await IdentitySeed.RoleAsync(_database, user, AppRoles.GeneralSecretariat);
+
+        using var scope = Caller(user, "aal2");
+
+        (await scope.Caller.HasRoleAsync(AppRoles.GeneralSecretariat, _scenario.F1, Ct)).Should().BeTrue();
+        (await scope.Caller.HasRoleAsync(AppRoles.GeneralSecretariat, _scenario.F2, Ct)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task WR08_A_faculty_secretariat_grant_holds_only_in_its_own_faculty()
+    {
+        var user = await IdentitySeed.UserAsync(_database);
+        await IdentitySeed.RoleAsync(_database, user, AppRoles.FacultySecretariat, _scenario.F1);
+
+        using var scope = Caller(user, "aal1");
+
+        (await scope.Caller.HasRoleAsync(AppRoles.FacultySecretariat, null, Ct)).Should().BeTrue();
+        (await scope.Caller.HasRoleAsync(AppRoles.FacultySecretariat, _scenario.F1, Ct)).Should().BeTrue();
+        (await scope.Caller.HasRoleAsync(AppRoles.FacultySecretariat, _scenario.F2, Ct)).Should().BeFalse();
+    }
+
     // The session setting is a PostgreSQL array literal whose elements may be quoted.
     private static string[] Elements(string array) =>
         array.Trim('{', '}').Split(',', StringSplitOptions.RemoveEmptyEntries).Select(e => e.Trim('"')).ToArray();

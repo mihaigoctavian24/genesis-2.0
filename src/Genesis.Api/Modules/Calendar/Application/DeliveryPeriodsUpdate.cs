@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -23,7 +24,7 @@ internal sealed record PeriodsView(IReadOnlyList<DeliveryPeriodDto> Periods, str
 /// <c>FULL</c>, which the system owns; the server computes the masks and the first and last week. A structural write:
 /// it is refused once any faculty has published.
 /// </summary>
-internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
+internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access, ReferenceDataCache cache, CalendarRowsCache rows)
 {
     /// <summary>Most periods one request may carry.</summary>
     public const int MaxPeriods = 32;
@@ -33,17 +34,8 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
     /// <summary>The periods of a semester with their collection entity tag, or 404 when the semester is invisible.</summary>
     public async Task<CalendarResult<PeriodsView>> ListAsync(Guid id, CancellationToken ct)
     {
-        var context = await caller.GetRlsContextAsync(ct);
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<CalendarDbContext>();
-
-        var loaded = await access.LoadVisibleSemesterAsync(db, id, forWrite: false, ct);
-        if (!loaded.IsSuccess)
-        {
-            return loaded.FailureAs<PeriodsView>();
-        }
-
-        return CalendarResult<PeriodsView>.Success(await ReadAsync(db, id, ct));
+        var visible = await access.VisibleRowsAsync(rows, id, ct);
+        return visible.IsSuccess ? CalendarResult<PeriodsView>.Success(visible.Value.Periods) : visible.FailureAs<PeriodsView>();
     }
 
     /// <summary>
@@ -98,6 +90,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
 
             db.ChangeTracker.Clear();
             var view = await ReadAsync(db, id, ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(id));
             await scope.CommitAsync(ct);
             return CalendarResult<PeriodsView>.Success(view);
         }
@@ -261,7 +254,7 @@ internal sealed partial class DeliveryPeriodsUpdate(IUnitOfWork unitOfWork, ICal
         }
     }
 
-    private static async Task<PeriodsView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
+    internal static async Task<PeriodsView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
     {
         var rows = await db.DeliveryPeriods.AsNoTracking().Where(p => p.SemesterId == semesterId).ToListAsync(ct);
         var ordered = rows.OrderBy(p => Rank(p.Code)).ThenBy(p => p.Code, StringComparer.Ordinal);

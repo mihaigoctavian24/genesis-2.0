@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -21,7 +22,7 @@ internal sealed record UpdatedSemester(SemesterDto Semester, string ETag);
 /// <c>PATCH /semesters/{id}</c>: opens a semester for planning and moves its first or last day. Entering teaching is not
 /// available here; the date-driven <see cref="SemesterLifecycle"/> does it.
 /// </summary>
-internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
+internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access, ReferenceDataCache cache)
 {
     private static readonly string[] Statuses = [SemesterStatus.Setup, SemesterStatus.Planning, SemesterStatus.Teaching, SemesterStatus.Archived];
 
@@ -67,6 +68,7 @@ internal sealed partial class SemesterUpdate(IUnitOfWork unitOfWork, ICallerCont
 
             await db.SaveChangesAsync(ct);
             var weekCount = await db.TeachingWeeks.CountAsync(w => w.SemesterId == id, ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(id), ReferenceTags.CalendarYears);
             await scope.CommitAsync(ct);
             return CalendarResult<UpdatedSemester>.Success(
                 new UpdatedSemester(SemesterQueries.ToDto(semester, weekCount), ConcurrencyHeaders.ForRow(semester.Id, semester.Version)));

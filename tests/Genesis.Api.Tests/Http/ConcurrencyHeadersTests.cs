@@ -1,5 +1,6 @@
 using Genesis.Api.Infrastructure.Http;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Genesis.Api.Tests.Http;
 
@@ -66,5 +67,44 @@ public sealed class ConcurrencyHeadersTests
         ConcurrencyHeaders.SetETag(context.Response, "\"7\"");
 
         context.Response.Headers.ETag.ToString().Should().Be("\"7\"");
+    }
+
+    private static DefaultHttpContext RequestWithIfNoneMatch(string? ifNoneMatch)
+    {
+        var context = new DefaultHttpContext();
+        if (ifNoneMatch is not null)
+        {
+            context.Request.Headers.IfNoneMatch = ifNoneMatch;
+        }
+
+        return context;
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("\"v1\"", true)]
+    [InlineData("W/\"v1\"", true)]
+    [InlineData("*", true)]
+    [InlineData("\"v0\", \"v1\"", true)]
+    [InlineData("\"v0\"", false)]
+    [InlineData("v1", false)]
+    [InlineData("\"v1", false)]
+    public void NotModifiedComparesIfNoneMatchWeaklyAndIgnoresMalformedHeaders(string? header, bool expected)
+    {
+        ConcurrencyHeaders.NotModified(RequestWithIfNoneMatch(header).Request, "\"v1\"").Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task NotModifiedResultIsA304WithTheTagAndNoBody()
+    {
+        var context = new DefaultHttpContext { RequestServices = new ServiceCollection().AddLogging().BuildServiceProvider() };
+        context.Response.Body = new MemoryStream();
+
+        await ConcurrencyHeaders.NotModifiedResult(context.Response, "\"v1\"").ExecuteAsync(context);
+
+        context.Response.StatusCode.Should().Be(StatusCodes.Status304NotModified);
+        context.Response.Headers.ETag.ToString().Should().Be("\"v1\"");
+        context.Response.Headers.CacheControl.ToString().Should().Be("private, no-cache");
+        context.Response.Body.Length.Should().Be(0);
     }
 }

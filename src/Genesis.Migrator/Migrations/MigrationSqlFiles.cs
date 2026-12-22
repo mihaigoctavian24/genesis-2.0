@@ -108,6 +108,36 @@ public static class MigrationSqlFiles
         "0010_policies.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/RegistrySpaces</c> (migration <c>20261228090000_RegistrySpaces</c>).</summary>
+    public const string RegistrySpacesPrefix = "Genesis.Migrator.Migrations.Sql.RegistrySpaces.";
+
+    /// <summary>The files of <c>20261228090000_RegistrySpaces</c>, in execution order.</summary>
+    public static IReadOnlyList<string> RegistrySpaces { get; } =
+    [
+        "0010_room_events_only.sql",
+        "0020_room_has_published_occurrences.sql",
+    ];
+
+    /// <summary>Resource prefix of <c>Migrations/Sql/RegistryAcademic</c> (migration <c>20261229090000_RegistryAcademic</c>).</summary>
+    public const string RegistryAcademicPrefix = "Genesis.Migrator.Migrations.Sql.RegistryAcademic.";
+
+    /// <summary>The files of <c>20261229090000_RegistryAcademic</c>, in execution order.</summary>
+    public static IReadOnlyList<string> RegistryAcademic { get; } =
+    [
+        "0010_offering_component_parity.sql",
+        "0020_time_grid_session_minutes.sql",
+    ];
+
+    /// <summary>Resource prefix of <c>Migrations/Sql/RegistryRls</c> (migration <c>20261230090000_RegistryRls</c>).</summary>
+    public const string RegistryRlsPrefix = "Genesis.Migrator.Migrations.Sql.RegistryRls.";
+
+    /// <summary>The files of <c>20261230090000_RegistryRls</c>, in execution order.</summary>
+    public static IReadOnlyList<string> RegistryRls { get; } =
+    [
+        "0010_faculty_write_helpers.sql",
+        "0020_faculty_write_policies.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -119,5 +149,8 @@ public static class MigrationSqlFiles
             [SemesterDatesGuardPrefix] = SemesterDatesGuard,
             [PendingStudentMembershipPrefix] = PendingStudentMembership,
             [PendingMembershipScopePrefix] = PendingMembershipScope,
+            [RegistrySpacesPrefix] = RegistrySpaces,
+            [RegistryAcademicPrefix] = RegistryAcademic,
+            [RegistryRlsPrefix] = RegistryRls,
         };
 }

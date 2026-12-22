@@ -1,4 +1,5 @@
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Database.Tests.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
@@ -26,6 +27,13 @@ public sealed class CalendarApiFactory(TestDatabase database, string lockTimeout
 
     /// <summary>The database clone the host is connected to.</summary>
     public TestDatabase Database { get; } = database;
+
+    /// <summary>
+    /// Drops the reference-data cache entries under <paramref name="tags"/>, as the commit of a write on another instance would
+    /// for this one; for tests that change rows with SQL behind the API's back.
+    /// </summary>
+    public async Task InvalidateReferenceDataAsync(params string[] tags) =>
+        await Services.GetRequiredService<ReferenceDataCache>().InvalidateAsync(tags, CancellationToken.None);
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

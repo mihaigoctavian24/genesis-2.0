@@ -8,10 +8,11 @@ public static class BookingsModule
 {
     public const string Name = "Bookings";
 
-    /// <summary>Registers the commitment ledger.</summary>
+    /// <summary>Registers the commitment ledger and the free-room query.</summary>
     public static IServiceCollection AddBookingsModule(this IServiceCollection services)
     {
         services.TryAddScoped<ICommitmentLedger, CommitmentLedger>();
+        services.TryAddScoped<RoomAvailability>();
         return services;
     }
 }

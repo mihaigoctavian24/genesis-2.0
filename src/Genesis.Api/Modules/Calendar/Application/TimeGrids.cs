@@ -1,5 +1,6 @@
 using System.Globalization;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -8,6 +9,11 @@ using Genesis.Contracts.Calendar;
 using Microsoft.EntityFrameworkCore;
 
 namespace Genesis.Api.Modules.Calendar.Application;
+
+/// <summary>The time grids with the entity tag of the collection.</summary>
+/// <param name="Grids">The grids by name.</param>
+/// <param name="ETag">The collection entity tag over the grids and their row tags.</param>
+internal sealed record TimeGridsView(IReadOnlyList<TimeGridDto> Grids, string ETag);
 
 /// <summary>A time grid with the entity tag of its row.</summary>
 /// <param name="Grid">The grid in its API form.</param>
@@ -19,30 +25,25 @@ internal sealed record TimeGridView(TimeGridDto Grid, string ETag);
 /// general secretariat. There is no delete, because programs reference their grid. A grid change is audited; it does not
 /// re-check placements already made on the grid, which the planning and generation phases validate themselves.
 /// </summary>
-internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
+internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller, ReferenceDataCache cache, CalendarRowsCache rows)
 {
     private const int MaxNameLength = 100;
+    private const int MaxSessionMinutes = 720;
 
     /// <summary>Every grid, by name.</summary>
-    public async Task<CalendarResult<IReadOnlyList<TimeGridDto>>> ListAsync(CancellationToken ct)
+    public async Task<CalendarResult<TimeGridsView>> ListAsync(CancellationToken ct)
     {
-        var context = await caller.GetRlsContextAsync(ct);
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<CalendarDbContext>();
-
-        var rows = await db.TimeGrids.AsNoTracking().OrderBy(g => g.Name).ToListAsync(ct);
-        return CalendarResult<IReadOnlyList<TimeGridDto>>.Success([.. rows.Select(ToDto)]);
+        var grids = await rows.TimeGridsAsync(ct);
+        return CalendarResult<TimeGridsView>.Success(new TimeGridsView(
+            [.. grids.Select(g => g.Grid)],
+            ConcurrencyHeaders.ForCollection("time-grids", grids.Select(g => (g.ETag, 0u)))));
     }
 
     /// <summary>One grid with its entity tag, or 404.</summary>
     public async Task<CalendarResult<TimeGridView>> GetAsync(Guid id, CancellationToken ct)
     {
-        var context = await caller.GetRlsContextAsync(ct);
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<CalendarDbContext>();
-
-        var grid = await db.TimeGrids.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id, ct);
-        return grid is null ? NotFound() : CalendarResult<TimeGridView>.Success(ToView(grid));
+        var view = await rows.TimeGridAsync(id, ct);
+        return view is null ? NotFound() : CalendarResult<TimeGridView>.Success(view);
     }
 
     /// <summary>Creates a grid; a name already taken is 409, an invalid definition 422 with the field errors.</summary>
@@ -55,6 +56,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
         var valid = body is null
             ? null
             : Check(body.TickMinutes, body.DayWindow, body.StartTimes, errors);
+        var sessionMinutes = body is null ? Domain.TimeGrid.DefaultSessionMinutes : CheckSessionMinutes(body.SessionMinutes ?? Domain.TimeGrid.DefaultSessionMinutes, body.DayWindow, errors);
         if (body is null || valid is null || errors.Count > 0)
         {
             return Invalid<TimeGridView>(errors, body is null);
@@ -64,9 +66,10 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
         await using var db = scope.CreateDbContext<CalendarDbContext>();
         try
         {
-            var grid = new Domain.TimeGrid(name!, (short)valid.TickMinutes, valid.DayWindowJson, valid.StartTimesJson) { CreatedBy = context.UserId };
+            var grid = new Domain.TimeGrid(name!, (short)valid.TickMinutes, valid.DayWindowJson, valid.StartTimesJson, sessionMinutes) { CreatedBy = context.UserId };
             db.TimeGrids.Add(grid);
             await db.SaveChangesAsync(ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.TimeGrids);
             await scope.CommitAsync(ct);
             return CalendarResult<TimeGridView>.Success(ToView(grid));
         }
@@ -113,6 +116,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
                 patch.DayWindow ?? currentWindow,
                 patch.StartTimes ?? currentStarts,
                 errors);
+            var sessionMinutes = CheckSessionMinutes(patch.SessionMinutes ?? grid.SessionMinutes, patch.DayWindow ?? currentWindow, errors);
             if (valid is null || errors.Count > 0)
             {
                 return Invalid<TimeGridView>(errors, missingBody: false);
@@ -122,6 +126,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
             var (newWindow, newStarts) = TimeGridJson.ToApi(valid.DayWindowJson, valid.StartTimesJson);
             grid.Name = name!;
             grid.TickMinutes = (short)valid.TickMinutes;
+            grid.SessionMinutes = sessionMinutes;
             if (!SameWindows(currentWindow, newWindow))
             {
                 grid.DayWindowJson = valid.DayWindowJson;
@@ -136,6 +141,7 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
 
             db.ChangeTracker.Clear();
             var saved = await db.TimeGrids.AsNoTracking().FirstAsync(g => g.Id == id, ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.TimeGrids);
             await scope.CommitAsync(ct);
             return CalendarResult<TimeGridView>.Success(ToView(saved));
         }
@@ -160,10 +166,10 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
     public static TimeGridDto ToDto(Domain.TimeGrid grid)
     {
         var (window, starts) = TimeGridJson.ToApi(grid.DayWindowJson, grid.StartTimesJson);
-        return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts);
+        return new TimeGridDto(grid.Id, grid.Name, grid.TickMinutes, window, starts, grid.SessionMinutes);
     }
 
-    private static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Id, grid.Version));
+    internal static TimeGridView ToView(Domain.TimeGrid grid) => new(ToDto(grid), ConcurrencyHeaders.ForRow(grid.Id, grid.Version));
 
     private static bool SameWindows(IReadOnlyDictionary<string, DayWindowDto> left, IReadOnlyDictionary<string, DayWindowDto> right) =>
         left.Count == right.Count && left.All(pair => right.TryGetValue(pair.Key, out var other) && other == pair.Value);
@@ -189,6 +195,25 @@ internal sealed class TimeGrids(IUnitOfWork unitOfWork, ICallerContext caller)
         }
 
         return grid;
+    }
+
+    // A session is a positive multiple of 5 minutes, at most 720, and fits in the widest day window of the grid; windows that are
+    // not valid are reported by the grid's own validation, so an unreadable window is skipped here.
+    private static short CheckSessionMinutes(int minutes, IReadOnlyDictionary<string, DayWindowDto>? windows, Dictionary<string, string[]> errors)
+    {
+        if (minutes is <= 0 or > MaxSessionMinutes || minutes % 5 != 0)
+        {
+            errors["sessionMinutes"] = [string.Create(CultureInfo.InvariantCulture, $"A session lasts a multiple of 5 minutes, from 5 to {MaxSessionMinutes}.")];
+            return Domain.TimeGrid.DefaultSessionMinutes;
+        }
+
+        var widest = TimeGridJson.WidestWindowMinutes(windows);
+        if (widest > 0 && minutes > widest)
+        {
+            errors["sessionMinutes"] = [string.Create(CultureInfo.InvariantCulture, $"A session cannot be longer than the widest day window ({widest} minutes).")];
+        }
+
+        return (short)minutes;
     }
 
     private static CalendarResult<T> Invalid<T>(Dictionary<string, string[]> errors, bool missingBody)

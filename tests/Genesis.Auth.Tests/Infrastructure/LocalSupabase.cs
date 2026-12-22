@@ -93,7 +93,8 @@ public static class LocalSupabase
             return (false, "The local Supabase stack did not answer in time (supabase start).");
         }
 
-        return PortIsFree()
+        // With an API already running (a container the smoke script started, which holds the hook port), the port is meant to be taken.
+        return PortIsFree() || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(AuthStackFixture.ContainerApiVariable))
             ? (true, string.Empty)
             : (false, $"Port {ApiPort} is in use: stop Aspire's api resource before running the local Auth suite.");
     }

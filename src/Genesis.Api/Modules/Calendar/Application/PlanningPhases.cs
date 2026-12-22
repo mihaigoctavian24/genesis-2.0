@@ -1,5 +1,6 @@
 using System.Globalization;
 using Genesis.Api.Infrastructure.Auth;
+using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -20,7 +21,7 @@ internal sealed record PhasesView(IReadOnlyList<PlanningPhaseDto> Phases, string
 /// faculties and never block an operation, so the write is not structural: it stays allowed after publication, but it is
 /// serialised by the semester lock like every other write to the semester.
 /// </summary>
-internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access)
+internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext caller, CalendarAccess access, ReferenceDataCache cache, CalendarRowsCache rows)
 {
     /// <summary>The number of phases of a semester; they are numbered 0 to <c>PhaseCount - 1</c>.</summary>
     public const int PhaseCount = 6;
@@ -28,17 +29,8 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
     /// <summary>The phases of a semester with their collection entity tag, or 404 when the semester is invisible.</summary>
     public async Task<CalendarResult<PhasesView>> ListAsync(Guid id, CancellationToken ct)
     {
-        var context = await caller.GetRlsContextAsync(ct);
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<CalendarDbContext>();
-
-        var loaded = await access.LoadVisibleSemesterAsync(db, id, forWrite: false, ct);
-        if (!loaded.IsSuccess)
-        {
-            return loaded.FailureAs<PhasesView>();
-        }
-
-        return CalendarResult<PhasesView>.Success(await ReadAsync(db, id, ct));
+        var visible = await access.VisibleRowsAsync(rows, id, ct);
+        return visible.IsSuccess ? CalendarResult<PhasesView>.Success(visible.Value.Phases) : visible.FailureAs<PhasesView>();
     }
 
     /// <summary>
@@ -84,6 +76,7 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
 
             db.ChangeTracker.Clear();
             var view = await ReadAsync(db, id, ct);
+            cache.InvalidateAfterCommit(scope, ReferenceTags.Calendar(id));
             await scope.CommitAsync(ct);
             return CalendarResult<PhasesView>.Success(view);
         }
@@ -193,7 +186,7 @@ internal sealed class PlanningPhases(IUnitOfWork unitOfWork, ICallerContext call
         }
     }
 
-    private static async Task<PhasesView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
+    internal static async Task<PhasesView> ReadAsync(CalendarDbContext db, Guid semesterId, CancellationToken ct)
     {
         var rows = await db.PlanningPhases.AsNoTracking().Where(p => p.SemesterId == semesterId).OrderBy(p => p.PhaseNo).ToListAsync(ct);
         return new PhasesView([.. rows.Select(ToDto)], CollectionTag(semesterId, rows));

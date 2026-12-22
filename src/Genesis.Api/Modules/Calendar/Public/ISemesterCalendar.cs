@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Scheduling.Model;
 
 namespace Genesis.Api.Modules.Calendar.Public;
@@ -10,6 +11,12 @@ public interface ISemesterCalendar
 {
     /// <summary>Loads the calendar of a semester, or null when the semester does not exist or is not visible to the caller.</summary>
     Task<SemesterCalendarView?> GetAsync(Guid semesterId, CancellationToken ct);
+
+    /// <summary>
+    /// Loads the calendar of a semester inside the caller's transaction, so it sees what the caller has written and not yet
+    /// committed (a delivery period just added, for instance). Null when the semester does not exist or is not visible.
+    /// </summary>
+    Task<SemesterCalendarView?> GetAsync(IUnitOfWorkScope scope, Guid semesterId, CancellationToken ct);
 }
 
 /// <summary>One teaching week of a semester.</summary>
@@ -35,6 +42,9 @@ public abstract class SemesterCalendarView
 
     /// <summary>The weeks of the delivery period with this code; empty when there is no such period.</summary>
     public abstract WeekMask PeriodMask(string code);
+
+    /// <summary>The identifier of the delivery period with this code, or null when the semester has no such period.</summary>
+    public abstract Guid? PeriodId(string code);
 
     /// <summary>The weeks in which the ISO weekday (1 = Monday) is a holiday or a no-teaching day, university-wide or for the faculty.</summary>
     public abstract WeekMask HolidayMask(int isoDay, Guid? facultyId);

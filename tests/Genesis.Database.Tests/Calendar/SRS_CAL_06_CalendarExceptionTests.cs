@@ -225,6 +225,6 @@ public sealed class SRS_CAL_06_CalendarExceptionTests(PostgresFixture fixture) :
     {
         var unitOfWork = _data.Factory.Services.GetRequiredService<IUnitOfWork>();
         var caller = new FixedCaller(_data.Actor, "general_secretariat");
-        return await new SemesterCalendar(unitOfWork, caller, new CalendarAccess(caller)).GetAsync(_semester.Id, Ct);
+        return await new SemesterCalendar(new CalendarReadScope(unitOfWork, caller), new SemesterCalendarReader(new CalendarAccess(caller))).GetAsync(_semester.Id, Ct);
     }
 }

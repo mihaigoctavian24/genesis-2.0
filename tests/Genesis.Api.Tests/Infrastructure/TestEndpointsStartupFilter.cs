@@ -26,6 +26,10 @@ internal sealed partial class TestEndpointsStartupFilter : IStartupFilter
 
             endpoints.MapPost("/api/v1/__test/echo", (EchoBody body) => Results.Ok(body)).RequireAuthorization();
 
+            // The in-memory test server has no request body size limit; Kestrel signals an oversized body with exactly this exception.
+            endpoints.MapPost("/api/v1/__test/too-large", (Func<IResult>)(() =>
+                throw new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge))).RequireAuthorization();
+
             endpoints.MapGet("/api/v1/__test/log", (ILogger<TestEndpointsStartupFilter> logger) =>
             {
                 LogTestRecord(logger);

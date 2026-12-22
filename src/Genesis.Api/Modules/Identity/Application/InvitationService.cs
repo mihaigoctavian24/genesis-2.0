@@ -1,10 +1,10 @@
-using System.Text.Json;
 using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Identity.Domain;
 using Genesis.Api.Modules.Identity.Persistence;
+using Genesis.Api.Modules.Identity.Public;
 using Genesis.Contracts;
 using Genesis.Contracts.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -12,20 +12,14 @@ using Microsoft.EntityFrameworkCore;
 namespace Genesis.Api.Modules.Identity.Application;
 
 /// <summary>Staff invitations: creating them in bulk under the assignability rules, listing and revoking them (D-13).</summary>
-internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext caller, TimeProvider clock, IConfiguration configuration)
+internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext caller, TimeProvider clock, IConfiguration configuration, IInvitationIssuer issuer)
 {
     /// <summary>Most rows one request may carry.</summary>
     public const int MaxRows = 500;
 
-    /// <summary>How long a pending invitation stays usable.</summary>
-    public static readonly TimeSpan Lifetime = TimeSpan.FromDays(14);
-
     private const string DefaultWebBaseUrl = "http://localhost:3000";
-    private const string NotCreated = "not_created";
-    private const int MaxEmailLength = 254;
 
     private static readonly string[] Statuses = ["pending", "accepted", "expired", "revoked"];
-    private static readonly JsonSerializerOptions GrantOptions = new(JsonSerializerDefaults.Web);
 
     /// <summary>
     /// Creates the invitations of every acceptable row in one transaction. A row that cannot be invited (wrong domain, a role
@@ -44,7 +38,6 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
         }
 
         var context = await caller.GetRlsContextAsync(ct);
-        var secretariatFaculties = await caller.FacultyIdsForAsync(AppRoles.FacultySecretariat, ct);
 
         // Two requests inviting the same new address race on the unique index of pending invitations; the loser retries once
         // and finds the winner's row, which it reports as already invited.
@@ -52,7 +45,7 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
         {
             try
             {
-                return await InviteOnceAsync(request.Rows, context, secretariatFaculties, ct);
+                return await InviteOnceAsync(request.Rows, context, ct);
             }
             catch (Exception exception) when (attempt == 0 && exception is not OperationCanceledException && IdentityErrors.IsUniqueViolation(exception))
             {
@@ -96,7 +89,7 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
         await using var db = scope.CreateDbContext<IdentityDbContext>();
 
         var query = db.UserInvitations.AsNoTracking().AsQueryable();
-        if (!SeesAll(context.Roles))
+        if (!RoleAssignability.SeesAll(context.Roles))
         {
             // A faculty secretariat sees only what it sent.
             var self = caller.UserId;
@@ -136,14 +129,14 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
             var invitation = await db.UserInvitations.SingleOrDefaultAsync(i => i.Id == id, ct);
 
             // Undisclosed: another secretariat's invitation looks exactly like one that does not exist.
-            if (invitation is null || (!SeesAll(context.Roles) && invitation.InvitedBy != caller.UserId))
+            if (invitation is null || (!RoleAssignability.SeesAll(context.Roles) && invitation.InvitedBy != caller.UserId))
             {
                 return IdentityResult<bool>.Failed(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "The invitation does not exist.");
             }
 
             // Whoever may not grant a role may not take it away either, also before the account exists. An invitation
             // whose grants cannot be read is revocable only by an administrator.
-            var grants = ParseGrants(invitation.Grants);
+            var grants = InvitationIssuer.ParseGrants(invitation.Grants);
             var mayRevoke = grants is { Count: > 0 }
                 ? grants.All(g => RoleAssignability.Check(context.Roles, secretariatFaculties, g) is null)
                 : context.Roles.Contains(AppRoles.Admin, StringComparer.Ordinal);
@@ -174,25 +167,9 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
         }
     }
 
-    private static bool SeesAll(IReadOnlyCollection<string> roles) =>
-        roles.Contains(AppRoles.Admin, StringComparer.Ordinal) || roles.Contains(AppRoles.GeneralSecretariat, StringComparer.Ordinal);
-
-    // Null when the stored grants are not a JSON list; entries without a role are dropped.
-    private static List<RoleGrantDto>? ParseGrants(string json)
-    {
-        try
-        {
-            return [.. (JsonSerializer.Deserialize<List<RoleGrantDto>>(json, GrantOptions) ?? []).Where(g => g?.Role is not null)];
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
     private static InvitationDto ToDto(UserInvitation invitation, DateTimeOffset now)
     {
-        var grants = ParseGrants(invitation.Grants) ?? [];
+        var grants = InvitationIssuer.ParseGrants(invitation.Grants) ?? [];
         var status = invitation.Status == "pending" && invitation.ExpiresAt <= now ? "expired" : invitation.Status;
         return new InvitationDto(
             invitation.Id,
@@ -204,115 +181,17 @@ internal sealed class InvitationService(IUnitOfWork unitOfWork, ICallerContext c
             invitation.CreatedAt);
     }
 
-    private static InvitationRowResult Refused(int index, string email, string code) => new(index, email, "refused", null, code);
-
-    private async Task<IdentityResult<InvitationResultDto>> InviteOnceAsync(
-        IReadOnlyList<InvitationRow?> rows,
-        RlsContext context,
-        IReadOnlyCollection<Guid> secretariatFaculties,
-        CancellationToken ct)
+    private async Task<IdentityResult<InvitationResultDto>> InviteOnceAsync(IReadOnlyList<InvitationRow> rows, RlsContext context, CancellationToken ct)
     {
-        var now = clock.GetUtcNow();
         await using var scope = await unitOfWork.BeginAsync(context, ct);
-        await using var db = scope.CreateDbContext<IdentityDbContext>();
-
-        var institution = await db.Institutions.AsNoTracking().FirstOrDefaultAsync(ct);
-        if (institution is null)
+        var outcome = await issuer.InviteAsync(scope, new InvitationRequest(rows), ct);
+        if (outcome is null)
         {
             return IdentityResult<InvitationResultDto>.Failed(StatusCodes.Status404NotFound, ErrorCodes.NotFound, "The institution is not set up.");
         }
 
-        var validation = new GrantValidation(db);
-        var invitedInThisRequest = new HashSet<string>(StringComparer.Ordinal);
-        var results = new List<InvitationRowResult>(rows.Count);
-        for (var index = 0; index < rows.Count; index++)
-        {
-            results.Add(await InviteRowAsync(index, rows[index], context.Roles, secretariatFaculties, institution, validation, db, invitedInThisRequest, now, ct));
-        }
-
-        await db.SaveChangesAsync(ct);
         await scope.CommitAsync(ct);
-        return IdentityResult<InvitationResultDto>.Success(new InvitationResultDto(SignInUrl(institution.DefaultLanguage), results));
-    }
-
-    private async Task<InvitationRowResult> InviteRowAsync(
-        int index,
-        InvitationRow? row,
-        IReadOnlyCollection<string> callerRoles,
-        IReadOnlyCollection<Guid> secretariatFaculties,
-        Institution institution,
-        GrantValidation validation,
-        IdentityDbContext db,
-        HashSet<string> invitedInThisRequest,
-        DateTimeOffset now,
-        CancellationToken ct)
-    {
-        var email = EmailDomains.Normalize(row?.Email ?? string.Empty);
-        var domain = EmailDomains.DomainOf(email);
-        if (row is null || email.Length > MaxEmailLength || !EmailDomains.IsWellFormed(email) || domain is null)
-        {
-            return Refused(index, email, ErrorCodes.ValidationFailed);
-        }
-
-        if (!EmailDomains.IsAllowed(domain, institution) || EmailDomains.IsStudent(domain, institution))
-        {
-            return Refused(index, email, ErrorCodes.IdentityInvitationDomainNotAllowed);
-        }
-
-        var grant = new RoleGrantDto(row.Role, row.FacultyId, row.ProgramId);
-        if (await validation.ValidateAsync(grant, ct) is not null)
-        {
-            return Refused(index, email, ErrorCodes.ValidationFailed);
-        }
-
-        if (RoleAssignability.Check(callerRoles, secretariatFaculties, grant) is not null)
-        {
-            return Refused(index, email, ErrorCodes.IdentityUserRoleNotAssignable);
-        }
-
-        // Only after the caller is known to be allowed to invite this role is the state of the address revealed, and to a
-        // faculty secretariat only as far as its own faculties and its own invitations go: an account elsewhere or another
-        // sender's invitation is reported as the neutral not_created.
-        var seesAll = SeesAll(callerRoles);
-        var account = await db.AppUsers.AsNoTracking().Where(u => u.Email == email).Select(u => (Guid?)u.Id).FirstOrDefaultAsync(ct);
-        if (account is { } existing)
-        {
-            var inScope = seesAll || await db.RoleAssignments.AsNoTracking()
-                .AnyAsync(r => r.UserId == existing && r.FacultyId != null && secretariatFaculties.Contains(r.FacultyId.Value), ct);
-            return new InvitationRowResult(index, email, inScope ? "already_user" : NotCreated, null, null);
-        }
-
-        if (invitedInThisRequest.Contains(email))
-        {
-            return new InvitationRowResult(index, email, "already_invited", null, null);
-        }
-
-        // An invitation that ran out must not block a new one, so it is closed inside this transaction first.
-        var lapsed = await db.UserInvitations.Where(i => i.Email == email && i.Status == "pending" && i.ExpiresAt <= now).ToListAsync(ct);
-        if (lapsed.Count > 0)
-        {
-            foreach (var invitation in lapsed)
-            {
-                invitation.Status = "expired";
-            }
-
-            await db.SaveChangesAsync(ct);
-        }
-
-        var pendingFrom = await db.UserInvitations.AsNoTracking()
-            .Where(i => i.Email == email && i.Status == "pending")
-            .Select(i => new { i.InvitedBy })
-            .FirstOrDefaultAsync(ct);
-        if (pendingFrom is not null)
-        {
-            var own = seesAll || pendingFrom.InvitedBy == caller.UserId;
-            return new InvitationRowResult(index, email, own ? "already_invited" : NotCreated, null, null);
-        }
-
-        var created = new UserInvitation(email, JsonSerializer.Serialize(new[] { grant }, GrantOptions), caller.UserId, now + Lifetime);
-        db.UserInvitations.Add(created);
-        invitedInThisRequest.Add(email);
-        return new InvitationRowResult(index, email, "created", created.Id, null);
+        return IdentityResult<InvitationResultDto>.Success(new InvitationResultDto(SignInUrl(outcome.DefaultLanguage), outcome.Rows));
     }
 
     private string SignInUrl(string locale)

@@ -20,6 +20,29 @@ public static class AuthorizationSetup
         // One policy per kind of privileged action, so the identity module changes a single place.
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.CalendarWrite, RolePolicy(AppRoles.GeneralSecretariat, AppRoles.Admin))
+            .AddPolicy(Policies.SpacesWrite, RolePolicy(AppRoles.GeneralSecretariat, AppRoles.Admin))
+            .AddPolicy(
+                Policies.RoomsRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice, AppRoles.Teacher))
+            .AddPolicy(Policies.RoomAvailabilityRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.AcademicAdmin, RolePolicy(AppRoles.Admin))
+            .AddPolicy(Policies.AcademicReference, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
+            .AddPolicy(Policies.AcademicStructureWrite, RolePolicy(AppRoles.FacultySecretariat))
+            .AddPolicy(
+                Policies.CoursesRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
+            .AddPolicy(
+                Policies.OfferingsRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
+            .AddPolicy(Policies.CouplingsRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.TeachersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(
+                Policies.TeacherSelfService,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.Teacher))
+            .AddPolicy(
+                Policies.RulesRead,
+                RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.Teacher))
+            .AddPolicy(Policies.RulesWrite, RolePolicy(AppRoles.FacultySecretariat))
             .AddPolicy(Policies.IdentityAdmin, RolePolicy(AppRoles.Admin))
             .AddPolicy(Policies.UsersManage, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
             .AddPolicy(Policies.UsersInvite, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
@@ -29,7 +52,9 @@ public static class AuthorizationSetup
                 RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat, AppRoles.DeanOffice))
             .AddPolicy(
                 Policies.GroupStudentsWrite,
-                RolePolicy(AppRoles.Admin, AppRoles.FacultySecretariat));
+                RolePolicy(AppRoles.Admin, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.ImportsUse, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.ChecklistRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat));
         services.Replace(ServiceDescriptor.Singleton<IAuthorizationMiddlewareResultHandler, MfaAwareResultHandler>());
         services.AddScoped<IAuthorizationHandler, RoleRequirementHandler>();
 

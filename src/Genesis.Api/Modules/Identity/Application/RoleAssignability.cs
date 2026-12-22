@@ -56,6 +56,13 @@ internal static class RoleAssignability
         return Refusal();
     }
 
+    /// <summary>Whether the roles see every account and invitation of the institution: the administrator and the general secretariat.</summary>
+    public static bool SeesAll(IReadOnlyCollection<string> roles)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+        return roles.Contains(AppRoles.Admin, StringComparer.Ordinal) || roles.Contains(AppRoles.GeneralSecretariat, StringComparer.Ordinal);
+    }
+
     /// <summary>Whether the account's role set includes a role only an administrator may change.</summary>
     public static bool IsElevated(IEnumerable<string> roles) =>
         roles.Any(role => AppRoles.ElevatedByMfa.Contains(role, StringComparer.Ordinal));

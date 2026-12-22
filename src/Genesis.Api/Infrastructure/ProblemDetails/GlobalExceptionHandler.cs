@@ -11,11 +11,16 @@ internal sealed partial class GlobalExceptionHandler(IProblemDetailsService prob
     {
         // Only the request pipeline's own parse failures are the caller's fault; a JsonException from server code
         // (stored data, a downstream response) is a defect and stays on the 500 path.
-        var malformed = exception is BadHttpRequestException;
-        var problem = malformed
-            ? new MvcProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "The request is malformed" }
-            : new MvcProblemDetails { Status = StatusCodes.Status500InternalServerError, Title = "An unexpected error occurred" };
-        problem.Extensions["code"] = malformed ? ErrorCodes.MalformedRequest : ErrorCodes.Unexpected;
+        var (status, title, code) = exception switch
+        {
+            BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } =>
+                (StatusCodes.Status413PayloadTooLarge, "The request body is too large", ErrorCodes.PayloadTooLarge),
+            BadHttpRequestException => (StatusCodes.Status400BadRequest, "The request is malformed", ErrorCodes.MalformedRequest),
+            _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred", ErrorCodes.Unexpected),
+        };
+        var malformed = status < StatusCodes.Status500InternalServerError;
+        var problem = new MvcProblemDetails { Status = status, Title = title };
+        problem.Extensions["code"] = code;
 
         if (malformed)
         {
@@ -26,7 +31,7 @@ internal sealed partial class GlobalExceptionHandler(IProblemDetailsService prob
             LogUnhandledException(logger, exception);
         }
 
-        httpContext.Response.StatusCode = malformed ? StatusCodes.Status400BadRequest : StatusCodes.Status500InternalServerError;
+        httpContext.Response.StatusCode = status;
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
