@@ -31,9 +31,8 @@ internal sealed record RoomAvailabilityQuery(
 
 /// <summary>
 /// The rooms free in an interval (SRS-SPA-05, D-10). The candidates come from the Spaces search; a room is busy when it has a
-/// commitment that is not cancelled and overlaps the interval. The commitments of a divisible room are written on the whole and
-/// on its parts, so the check on the room itself covers them. Before timetables are generated and published, "free" only reflects
-/// bookings, holds and what is already published.
+/// live commitment that overlaps the interval on the room, on one of its parts or on its whole (an expired hold is not live).
+/// Before timetables are generated and published, "free" only reflects bookings, holds and what is already published.
 /// </summary>
 internal sealed class RoomAvailability(
     IRoomService rooms,
@@ -45,14 +44,24 @@ internal sealed class RoomAvailability(
     private const int MaxDays = 31;
     private const int MinuteStep = 5;
 
+    // A candidate is busy when a live commitment overlaps the interval on the room itself, on one of its parts or on its whole:
+    // the ledger mirrors the use of a divisible room on the whole and on every part (P08 section 3.1), but the answer does not
+    // depend on that mirroring. A hold whose expiry has passed no longer counts, although the exclusion constraint keeps it until
+    // the cleanup job cancels it; the booking writer cancels expired holds of the room before it inserts.
     private const string BusySql =
         """
-        SELECT DISTINCT c.resource_id
-        FROM genesis.commitment c
-        WHERE c.resource_kind = 'room'
-          AND c.resource_id = ANY(@ids)
-          AND c.status <> 'cancelled'
-          AND c.during && tstzrange(@from, @to, '[)')
+        SELECT candidate.id
+        FROM unnest(@ids) AS candidate(id)
+        WHERE EXISTS (
+            SELECT 1
+            FROM genesis.commitment c
+            WHERE c.resource_kind = 'room'
+              AND c.status <> 'cancelled'
+              AND NOT (c.status = 'held' AND COALESCE(c.expires_at <= now(), false))
+              AND c.during && tstzrange(@from, @to, '[)')
+              AND (c.resource_id = candidate.id
+                   OR c.resource_id IN (SELECT rc.part_room_id FROM genesis.room_composition rc WHERE rc.whole_room_id = candidate.id)
+                   OR c.resource_id IN (SELECT rc.whole_room_id FROM genesis.room_composition rc WHERE rc.part_room_id = candidate.id)))
         """;
 
     /// <summary>The active rooms matching the filters that are free in the interval, in the order of the filters (smallest sufficient first with a minimum capacity).</summary>
@@ -74,20 +83,21 @@ internal sealed class RoomAvailability(
             return parsed.FailureAs<IReadOnlyList<RoomAvailabilityDto>>();
         }
 
-        // Only rooms that can be used are offered, and the answer is the whole list, not a page.
-        var criteria = parsed.Value with { Active = true, Cursor = null, Limit = null };
-        var candidates = await rooms.SearchAsync(criteria, ct);
-        if (!candidates.IsSuccess)
-        {
-            return candidates.FailureAs<IReadOnlyList<RoomAvailabilityDto>>();
-        }
-
         var context = await caller.GetRlsContextAsync(ct);
         await using var scope = await unitOfWork.BeginAsync(context, ct);
         var window = await ResolveAsync(scope, spec.Value, ct);
         if (!window.IsSuccess)
         {
             return window.FailureAs<IReadOnlyList<RoomAvailabilityDto>>();
+        }
+
+        // Only rooms that can be used are offered, and the answer is the whole list, not a page; the candidates and their
+        // commitments are read in the same transaction.
+        var criteria = parsed.Value with { Active = true, Cursor = null, Limit = null };
+        var candidates = await rooms.SearchAsync(scope, criteria, ct);
+        if (!candidates.IsSuccess)
+        {
+            return candidates.FailureAs<IReadOnlyList<RoomAvailabilityDto>>();
         }
 
         var infos = candidates.Value.Items;

@@ -94,6 +94,11 @@ internal sealed class Departments(AcademicWriter writer, ReferenceDataCache cach
                 var errors = new Dictionary<string, string[]>();
                 var name = patch.Name is null ? department.Name : AcademicValidation.Required(patch.Name, "name", AcademicValidation.MaxNameLength, errors);
                 var nameEn = patch.NameEn is null ? department.NameEn : AcademicValidation.Optional(patch.NameEn, "nameEn", AcademicValidation.MaxNameLength, errors);
+                if (patch.ClearHomeFaculty == true && patch.HomeFacultyId is not null)
+                {
+                    errors["clearHomeFaculty"] = ["Give a host faculty or ask to clear it, not both."];
+                }
+
                 if (errors.Count > 0)
                 {
                     return AcademicValidation.InvalidResult<DepartmentInfo>(errors, "The department is not valid.");
@@ -101,7 +106,7 @@ internal sealed class Departments(AcademicWriter writer, ReferenceDataCache cach
 
                 department.Name = name!;
                 department.NameEn = nameEn;
-                department.HomeFacultyId = patch.HomeFacultyId ?? department.HomeFacultyId;
+                department.HomeFacultyId = patch.ClearHomeFaculty == true ? null : patch.HomeFacultyId ?? department.HomeFacultyId;
                 department.IsActive = patch.IsActive ?? department.IsActive;
                 await db.SaveChangesAsync(ct);
                 cache.InvalidateAfterCommit(scope, ReferenceTags.AcademicStructure);

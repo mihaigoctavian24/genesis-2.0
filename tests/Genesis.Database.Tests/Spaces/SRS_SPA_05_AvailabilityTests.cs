@@ -9,7 +9,8 @@ namespace Genesis.Database.Tests.Spaces;
 /// <summary>
 /// SRS-SPA-05 through the API (D-10): <c>GET /rooms/availability</c>, hosted by Bookings, lists the active rooms that have no
 /// commitment overlapping the interval, smallest sufficient first. A cancelled commitment does not count, an adjacent one does
-/// not overlap, and the commitments of a divisible room sit on the whole and on its parts, so a whole in use takes its parts.
+/// not overlap, an expired hold no longer counts, and a divisible room is busy when the room, any of its parts or its whole is,
+/// whether or not the ledger mirrored the use (P08 section 3.1).
 /// </summary>
 public sealed class SRS_SPA_05_AvailabilityTests(PostgresFixture fixture) : IAsyncLifetime
 {
@@ -124,7 +125,7 @@ public sealed class SRS_SPA_05_AvailabilityTests(PostgresFixture fixture) : IAsy
     }
 
     [Fact]
-    public async Task SRS_SPA_05_a_commitment_on_the_whole_of_a_divisible_room_makes_its_parts_busy()
+    public async Task SRS_SPA_05_a_use_mirrored_on_the_whole_and_its_parts_as_the_P08_ledger_writes_it_makes_all_busy()
     {
         // The ledger writes a use of the whole on the whole and on each part (P08 section 3.1).
         foreach (var room in new[] { _whole.Id, _partOne.Id, _partTwo.Id })
@@ -136,6 +137,38 @@ public sealed class SRS_SPA_05_AvailabilityTests(PostgresFixture fixture) : IAsy
 
         Numbers(busy).Should().Equal("S1", "M1", "L1");
         Numbers(await FreeAsync(Window(Utc(4, 6, 11, 0), Utc(4, 6, 12, 0)))).Should().Contain(["W1", "P1", "P2"]);
+    }
+
+    [Fact]
+    public async Task SRS_SPA_05_a_commitment_only_on_a_part_makes_the_whole_busy_and_leaves_the_other_part_free()
+    {
+        await CommitAsync(_partOne.Id, Utc(4, 7, 10, 0), Utc(4, 7, 11, 0));
+
+        var free = Numbers(await FreeAsync(Window(Utc(4, 7, 10, 0), Utc(4, 7, 11, 0))));
+
+        free.Should().NotContain(["P1", "W1"]).And.Contain("P2");
+    }
+
+    [Fact]
+    public async Task SRS_SPA_05_a_commitment_only_on_the_whole_makes_every_part_busy()
+    {
+        await CommitAsync(_whole.Id, Utc(4, 8, 10, 0), Utc(4, 8, 11, 0));
+
+        Numbers(await FreeAsync(Window(Utc(4, 8, 10, 0), Utc(4, 8, 11, 0)))).Should().NotContain(["W1", "P1", "P2"]);
+    }
+
+    [Fact]
+    public async Task SRS_SPA_05_a_hold_that_expired_no_longer_occupies_the_room()
+    {
+        await using (var s = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator))
+        {
+            await s.LockAsync(_data.Scenario!.OpenSemester);
+            var hold = await _data.Scenario.InsertCommitmentAsync(s, "room", _big.Id, Utc(4, 9, 10, 0), Utc(4, 9, 11, 0), "held");
+            await s.ExecAsync("UPDATE commitment SET expires_at = now() - interval '1 minute' WHERE id = $1", hold);
+            await s.CommitAsync();
+        }
+
+        Numbers(await FreeAsync(Window(Utc(4, 9, 10, 0), Utc(4, 9, 11, 0)))).Should().Contain("L1");
     }
 
     [Fact]

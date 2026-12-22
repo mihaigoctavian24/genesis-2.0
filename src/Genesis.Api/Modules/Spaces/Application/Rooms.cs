@@ -10,17 +10,17 @@ namespace Genesis.Api.Modules.Spaces.Application;
 /// The rooms behind the endpoints (D-06): each write opens its own unit of work and hands the rules to
 /// <see cref="RoomService"/>, so the API and the import apply the same ones. A room is deactivated, never deleted.
 /// </summary>
-internal sealed class Rooms(IUnitOfWork unitOfWork, ICallerContext caller, RoomService roomService, SpacesRowsCache rows)
+internal sealed class Rooms(IUnitOfWork unitOfWork, ICallerContext caller, RoomService roomService)
 {
     /// <summary>One room with its entity tag, or 404.</summary>
     public async Task<SpacesResult<RoomInfo>> GetAsync(Guid id, CancellationToken ct)
     {
-        var room = await rows.RoomAsync(id, ct);
+        var room = await roomService.ReadAsync(id, ct);
         return room is null ? SpacesValidation.NotFound<RoomInfo>("room") : SpacesResult.Success(room);
     }
 
     /// <summary>
-    /// One page of the rooms matching the search, from the cached list (D-44), with an entity tag over the query and the rooms on
+    /// One page of the rooms matching the search, read in SQL (D-08), with an entity tag over the query and the rooms on
     /// the page. A parameter that is not valid, or a feature outside the catalog, is 400.
     /// </summary>
     /// <param name="query">The raw search parameters.</param>
@@ -51,7 +51,8 @@ internal sealed class Rooms(IUnitOfWork unitOfWork, ICallerContext caller, RoomS
 
     /// <summary>
     /// Changes the given members of a room. Needs the room's entity tag in <c>If-Match</c> (428 absent, 412 stale). Deactivating
-    /// the room, lowering its capacity or changing its type while a published timetable uses it is 409.
+    /// the room, lowering its capacity, changing its type or keeping it for events only while a published timetable or a future
+    /// event booking uses it is 409.
     /// </summary>
     public Task<SpacesResult<RoomInfo>> PatchAsync(Guid id, RoomPatch? patch, HttpRequest request, CancellationToken ct)
     {

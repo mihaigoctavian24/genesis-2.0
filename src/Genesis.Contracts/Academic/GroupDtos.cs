@@ -12,7 +12,21 @@ namespace Genesis.Contracts.Academic;
 /// <param name="Code">Code, unique within the programme and academic year.</param>
 /// <param name="Label">Display label.</param>
 /// <param name="Size">The stored size: entered on a leaf, an optional override on an inner node.</param>
-public sealed record GroupDto(Guid Id, Guid ProgramId, Guid AcademicYearId, Guid? ParentId, string Kind, int StudyYear, string Code, string Label, int? Size);
+/// <param name="Warnings">
+/// What a secretariat should check after <c>POST /groups</c>, such as a parent that kept its size as an override because the size
+/// does not equal the sum of its children; empty when there is none, and null on every other answer.
+/// </param>
+public sealed record GroupDto(
+    Guid Id,
+    Guid ProgramId,
+    Guid AcademicYearId,
+    Guid? ParentId,
+    string Kind,
+    int StudyYear,
+    string Code,
+    string Label,
+    int? Size,
+    IReadOnlyList<WarningDto>? Warnings = null);
 
 /// <summary>Body of <c>POST /groups</c>.</summary>
 /// <param name="Kind"><c>year</c>, <c>series</c>, <c>group</c> or <c>subgroup</c>; a child has the level immediately below its parent.</param>

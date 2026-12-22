@@ -52,7 +52,7 @@ internal static class RulesErrors
                 new Dictionary<string, string[]> { [postgres.ConstraintName?.Contains("faculty", StringComparison.Ordinal) == true ? "ownerFacultyId" : "semesterId"] = ["The row does not exist."] }),
             InvalidText => Invalid<T>("A value is outside what the rule can hold."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
-                RulesResult.Failed<T>(StatusCodes.Status409Conflict, ErrorCodes.PreconditionFailed, "The rules are being changed by another request; try again."),
+                RulesResult.Failed<T>(StatusCodes.Status409Conflict, ErrorCodes.RulesRuleBusy, "The rules are being changed by another request; try again."),
             _ => null,
         };
     }

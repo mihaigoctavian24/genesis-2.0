@@ -19,7 +19,6 @@ internal sealed class OfferingGenerator(
     ISemesterService semesters,
     ISemesterCalendar calendar,
     ITimeGridService grids,
-    ISeriesDerivationService derivation,
     AcademicAccess access)
 {
     /// <summary>Most programmes one generation covers.</summary>
@@ -38,6 +37,7 @@ internal sealed class OfferingGenerator(
         public const string SessionsOutOfRange = "sessions_out_of_range";
         public const string PeriodMissing = "period_missing";
         public const string NoGroups = "no_groups";
+        public const string JointAudience = "joint_audience";
     }
 
     /// <summary>What happened to one course.</summary>
@@ -281,7 +281,7 @@ internal sealed class OfferingGenerator(
         return new ProgramRun(program, grid?.SessionMinutes ?? DefaultSessionMinutes, code, periodId, weeks, nodes);
     }
 
-    private async Task<AcademicResult<CourseResult>> OfferCourseAsync(
+    private static async Task<AcademicResult<CourseResult>> OfferCourseAsync(
         IUnitOfWorkScope scope,
         AcademicDbContext db,
         Run run,
@@ -314,6 +314,10 @@ internal sealed class OfferingGenerator(
             return Done(new CourseResult(Outcome.Skipped, SkipReasons.PeriodMissing));
         }
 
+        // An offering being completed already has its audience, possibly with groups of other programmes and faculties that were
+        // accepted; the new activity's sections cover every accepted audience group, not only the owner programme's year.
+        (IReadOnlyList<TreeNode> Nodes, IReadOnlyList<TreeNode> Roots)? joint = existing is null ? null : await AcceptedAudienceTreeAsync(db, run, existing.Id, ct);
+
         var hours = NominalHours.FromJson(course.NominalWeeklyHoursJson);
         var planned = new List<Planned>();
         foreach (var activity in NominalHours.ActivityTypes)
@@ -334,10 +338,17 @@ internal sealed class OfferingGenerator(
                 return Done(new CourseResult(Outcome.Skipped, SkipReasons.SessionsOutOfRange));
             }
 
-            var layout = SectionLayout.Plan(program.Nodes, course.StudyYear, activity);
+            var layout = joint is { } tree
+                ? SectionLayout.PlanFrom(tree.Nodes, tree.Roots, activity)
+                : SectionLayout.Plan(program.Nodes, course.StudyYear, activity);
             if (layout.Sections.Count == 0)
             {
                 return Done(new CourseResult(Outcome.Skipped, SkipReasons.NoGroups));
+            }
+
+            if (layout.Sections.DistinctBy(s => s.Label, StringComparer.Ordinal).Count() != layout.Sections.Count)
+            {
+                return Done(new CourseResult(Outcome.Skipped, SkipReasons.JointAudience));
             }
 
             planned.Add(new Planned(activity, sessions, layout));
@@ -379,13 +390,12 @@ internal sealed class OfferingGenerator(
         }
 
         await db.SaveChangesAsync(ct);
-        foreach (var component in components)
+
+        // The calendar of the run gives the period's weeks; the components of the course are derived in one write (WR-A-05).
+        var derived = await SeriesDerivationService.DeriveAsync(scope, components, run.Calendar.PeriodMask(periodId), ct);
+        if (!derived.IsSuccess)
         {
-            var derived = await derivation.DeriveForComponentAsync(scope, component.Id, ct);
-            if (!derived.IsSuccess)
-            {
-                return derived.FailureAs<CourseResult>();
-            }
+            return derived.FailureAs<CourseResult>();
         }
 
         db.ChangeTracker.Clear();
@@ -394,12 +404,33 @@ internal sealed class OfferingGenerator(
 
     private static AcademicResult<CourseResult> Done(CourseResult result) => AcademicResult.Success(result);
 
+    // The accepted audience groups of an offering and the trees of their programmes in the semester's academic year.
+    private static async Task<(IReadOnlyList<TreeNode> Nodes, IReadOnlyList<TreeNode> Roots)> AcceptedAudienceTreeAsync(
+        AcademicDbContext db,
+        Run run,
+        Guid offeringId,
+        CancellationToken ct)
+    {
+        var audience = await db.Audiences.AsNoTracking()
+            .Where(a => a.OfferingId == offeringId && a.Status == "accepted")
+            .Select(a => a.StudentGroupId)
+            .ToListAsync(ct);
+        var programs = await db.Groups.AsNoTracking().Where(g => audience.Contains(g.Id)).Select(g => g.ProgramId).Distinct().ToListAsync(ct);
+        var nodes = await db.Groups.AsNoTracking()
+            .Where(g => programs.Contains(g.ProgramId) && g.AcademicYearId == run.Semester.AcademicYearId)
+            .Select(g => new TreeNode(g.Id, g.ParentId, g.Kind, g.StudyYear, g.Code, g.Size))
+            .ToListAsync(ct);
+        var roots = audience.ToHashSet();
+        return (nodes, [.. nodes.Where(n => roots.Contains(n.Id))]);
+    }
+
     private static string SkipMessage(string? reason) => reason switch
     {
         SkipReasons.NoHours => "The course has no weekly hours in its curriculum.",
         SkipReasons.SessionsOutOfRange => "An activity of the course would need fewer than 1 or more than 126 sessions.",
         SkipReasons.PeriodMissing => "The semester has no delivery period for the program's calendar.",
         SkipReasons.NoGroups => "The program has no student groups in this year of study.",
+        SkipReasons.JointAudience => "The audience groups of the joint offering would give two sections the same label; add the activity by hand.",
         _ => "The course cannot be offered.",
     };
 }

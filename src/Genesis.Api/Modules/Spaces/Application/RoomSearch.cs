@@ -13,9 +13,9 @@ using NpgsqlTypes;
 namespace Genesis.Api.Modules.Spaces.Application;
 
 /// <summary>
-/// The room search in SQL, for callers inside a transaction of their own (they must not read the cache). One statement, built
-/// from validated criteria: every value, the feature keys included, travels as a parameter, the sort is chosen from a fixed
-/// list, and paging is by keyset, never <c>OFFSET</c>. It has the same clauses, order and paging as <see cref="RoomFilter"/>.
+/// The room search (D-08), in SQL: one statement, built from validated criteria, that filters on the room indexes. Every value,
+/// the feature keys included, travels as a parameter, the sort is chosen from a fixed list, and paging is by keyset, never
+/// <c>OFFSET</c>. It runs in the caller's transaction or in a read-only one of its own.
 /// </summary>
 internal static class RoomSearch
 {

@@ -3102,7 +3102,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match.",
+        "summary": "Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: a timetable shows students where its rooms are.",
         "operationId": "listBuildings",
         "responses": {
           "200": {
@@ -3228,7 +3228,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building.",
+        "summary": "Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building, once none of its rooms is active (409 otherwise).",
         "operationId": "patchBuilding",
         "parameters": [
           {
@@ -3302,6 +3302,16 @@
               }
             }
           },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
           "412": {
             "description": "Precondition Failed",
             "content": {
@@ -3345,7 +3355,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Lists the room-feature catalog; answers 304 to a matching If-None-Match.",
+        "summary": "Lists the room-feature catalog; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: the catalog names the features a room shows.",
         "operationId": "listRoomFeatures",
         "responses": {
           "200": {
@@ -3822,7 +3832,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Changes a room; needs If-Match. Deactivating it, lowering its capacity or changing its type while a published timetable uses it is 409.",
+        "summary": "Changes a room; needs If-Match. Deactivating it, lowering its capacity, changing its type or keeping it for events only while a published timetable or a future event booking uses it is 409.",
         "operationId": "patchRoom",
         "parameters": [
           {
@@ -3949,7 +3959,7 @@
         "tags": [
           "Spaces"
         ],
-        "summary": "Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole.",
+        "summary": "Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual, no larger than the whole and not parts of another room.",
         "operationId": "putRoomComposition",
         "parameters": [
           {
@@ -4015,6 +4025,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9836,7 +9856,7 @@
           },
           "audienceLevel": {
             "type": "string",
-            "description": "The level of the student-group tree the sections are made of: `year`, `series`, `group` or `subgroup`."
+            "description": "The level of the student-group tree the component is meant to be split at: `year`, `series`, `group` or\n`subgroup`. The generation makes the sections at this level; afterwards it is a label of the component, and the sections\nchange only through `PUT /offerings/{id}/sections`."
           },
           "roomTypes": {
             "type": "array",
@@ -9903,7 +9923,7 @@
               "null",
               "string"
             ],
-            "description": "One of `year`, `series`, `group`, `subgroup`."
+            "description": "One of `year`, `series`, `group`, `subgroup`; it relabels the component and does not split its sections again (they change through `PUT /offerings/{id}/sections`)."
           },
           "roomTypes": {
             "type": [
@@ -10009,7 +10029,8 @@
           "daysOff",
           "fixedDays",
           "blockedWindows",
-          "allowedWindows"
+          "allowedWindows",
+          "fixedDayRuleIds"
         ],
         "type": "object",
         "properties": {
@@ -10069,7 +10090,7 @@
             "items": {
               "$ref": "#/components/schemas/CombinedDayDto"
             },
-            "description": "The days the target must be held on, by day."
+            "description": "The only days the target may be held on: the intersection of the fixed-day rules, by day; see FixedDayRuleIds."
           },
           "blockedWindows": {
             "type": "array",
@@ -10084,9 +10105,17 @@
               "$ref": "#/components/schemas/CombinedIntervalDto"
             },
             "description": "The intersection of the allowed windows of each constrained day; a day with no entry is not constrained."
+          },
+          "fixedDayRuleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The fixed-day rules, sorted; empty when none applies. Non-empty with an empty FixedDays means no day is left."
           }
         },
-        "description": "The combination of the rules of one strength (BR-24): limits take the minimum, days and blocked windows the union, allowed windows the intersection."
+        "description": "The combination of the rules of one strength (BR-24): limits take the minimum, days off and blocked windows the union, allowed windows and fixed days the intersection."
       },
       "CouplingComment": {
         "required": [
@@ -10673,6 +10702,13 @@
               "boolean"
             ],
             "description": "False deactivates the department, true reactivates it."
+          },
+          "clearHomeFaculty": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the host faculty; it cannot come with a new one."
           }
         },
         "additionalProperties": false,
@@ -10806,6 +10842,13 @@
               "boolean"
             ],
             "description": "False deactivates the faculty, true reactivates it."
+          },
+          "clearHomeBuilding": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the main building; it cannot come with a new one."
           }
         },
         "additionalProperties": false,
@@ -11000,6 +11043,16 @@
             ],
             "description": "The stored size: entered on a leaf, an optional override on an inner node.",
             "format": "int32"
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WarningDto"
+            },
+            "description": "What a secretariat should check after `POST /groups`, such as a parent that kept its size as an override because the size\ndoes not equal the sum of its children; empty when there is none, and null on every other answer."
           }
         },
         "description": "A node of the student-group tree of a programme in an academic year."
@@ -12256,7 +12309,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more\nthan 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the\nprogramme has no student groups in that year of study)."
+            "description": "One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more\nthan 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the\nprogramme has no student groups in that year of study), `joint_audience` (an existing joint offering whose audience groups\nof several programmes would give two sections the same label; its new activity is added by hand)."
           }
         },
         "description": "A course the generation did not offer, and why."
@@ -13214,7 +13267,7 @@
         "properties": {
           "kind": {
             "type": "string",
-            "description": "`fixed_day_vs_day_off`, `disjoint_allowed_windows` or `max_days_below_fixed_days`."
+            "description": "`disjoint_fixed_days` (the fixed-day sets, \"only on these days\", share no day), `fixed_day_vs_day_off` (every day they\n        share is a day off or a free day), `disjoint_allowed_windows` (the allowed windows of a day share no minute) or\n        `allowed_window_blocked` (blocked windows cover the allowed window of a day a time window names). The rules of a target are\n        checked with those of the targets above it (component, programme, faculty, parent groups)."
           },
           "others": {
             "type": "array",
@@ -14209,8 +14262,15 @@
               "null",
               "string"
             ],
-            "description": "New primary faculty, or null; the teacher stays affiliated with it.",
+            "description": "New primary faculty, or null; the teacher stays affiliated with it and with the faculty that was primary before.",
             "format": "uuid"
+          },
+          "clearDepartment": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the department; it cannot be combined with DepartmentId."
           }
         },
         "additionalProperties": false,

@@ -415,7 +415,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. */
+        /** Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: a timetable shows students where its rooms are. */
         get: operations["listBuildings"];
         put?: never;
         /** Creates a building; a code already used is 409. */
@@ -439,7 +439,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building. */
+        /** Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building, once none of its rooms is active (409 otherwise). */
         patch: operations["patchBuilding"];
         trace?: never;
     };
@@ -450,7 +450,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lists the room-feature catalog; answers 304 to a matching If-None-Match. */
+        /** Lists the room-feature catalog; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: the catalog names the features a room shows. */
         get: operations["listRoomFeatures"];
         put?: never;
         post?: never;
@@ -509,7 +509,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Changes a room; needs If-Match. Deactivating it, lowering its capacity or changing its type while a published timetable uses it is 409. */
+        /** Changes a room; needs If-Match. Deactivating it, lowering its capacity, changing its type or keeping it for events only while a published timetable or a future event booking uses it is 409. */
         patch: operations["patchRoom"];
         trace?: never;
     };
@@ -521,7 +521,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual and no larger than the whole. */
+        /** Replaces the parts of a divisible room; needs If-Match. The parts are in the same building, active, not virtual, no larger than the whole and not parts of another room. */
         put: operations["putRoomComposition"];
         post?: never;
         delete?: never;
@@ -1447,7 +1447,11 @@ export interface components {
              * @description Length of one session.
              */
             sessionMinutes: number;
-            /** @description The level of the student-group tree the sections are made of: `year`, `series`, `group` or `subgroup`. */
+            /**
+             * @description The level of the student-group tree the component is meant to be split at: `year`, `series`, `group` or
+             *     `subgroup`. The generation makes the sections at this level; afterwards it is a label of the component, and the sections
+             *     change only through `PUT /offerings/{id}/sections`.
+             */
             audienceLevel: string;
             /** @description The room types the sessions may use. */
             roomTypes: string[];
@@ -1479,7 +1483,7 @@ export interface components {
              * @description Length of one session, a multiple of 5 minutes that fits the widest day window of the program's time grid.
              */
             sessionMinutes?: null | number;
-            /** @description One of `year`, `series`, `group`, `subgroup`. */
+            /** @description One of `year`, `series`, `group`, `subgroup`; it relabels the component and does not split its sections again (they change through `PUT /offerings/{id}/sections`). */
             audienceLevel?: null | string;
             /** @description A non-empty set of room types. */
             roomTypes?: null | string[];
@@ -1519,7 +1523,7 @@ export interface components {
              */
             sessions: null | number;
         };
-        /** @description The combination of the rules of one strength (BR-24): limits take the minimum, days and blocked windows the union, allowed windows the intersection. */
+        /** @description The combination of the rules of one strength (BR-24): limits take the minimum, days off and blocked windows the union, allowed windows and fixed days the intersection. */
         ConstraintSetDto: {
             maxHoursPerDay: null | components["schemas"]["CombinedLimitDto"];
             maxDays: null | components["schemas"]["CombinedLimitDto"];
@@ -1527,12 +1531,14 @@ export interface components {
             notBefore: null | components["schemas"]["CombinedTimeDto"];
             /** @description The days kept free, by day. */
             daysOff: components["schemas"]["CombinedDayDto"][];
-            /** @description The days the target must be held on, by day. */
+            /** @description The only days the target may be held on: the intersection of the fixed-day rules, by day; see FixedDayRuleIds. */
             fixedDays: components["schemas"]["CombinedDayDto"][];
             /** @description The intervals in which nothing may happen, by day and start. */
             blockedWindows: components["schemas"]["CombinedIntervalDto"][];
             /** @description The intersection of the allowed windows of each constrained day; a day with no entry is not constrained. */
             allowedWindows: components["schemas"]["CombinedIntervalDto"][];
+            /** @description The fixed-day rules, sorted; empty when none applies. Non-empty with an empty FixedDays means no day is left. */
+            fixedDayRuleIds: string[];
         };
         /** @description Body of `POST /offerings/{id}/audience/{groupId}/comment`. */
         CouplingComment: {
@@ -1828,6 +1834,8 @@ export interface components {
             homeFacultyId?: null | string;
             /** @description False deactivates the department, true reactivates it. */
             isActive?: null | boolean;
+            /** @description True removes the host faculty; it cannot come with a new one. */
+            clearHomeFaculty?: null | boolean;
         };
         /** @description Body of `POST /faculties`. */
         FacultyCreate: {
@@ -1883,6 +1891,8 @@ export interface components {
             homeBuildingId?: null | string;
             /** @description False deactivates the faculty, true reactivates it. */
             isActive?: null | boolean;
+            /** @description True removes the main building; it cannot come with a new one. */
+            clearHomeBuilding?: null | boolean;
         };
         /**
          * @description The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's
@@ -1976,6 +1986,11 @@ export interface components {
              * @description The stored size: entered on a leaf, an optional override on an inner node.
              */
             size: null | number;
+            /**
+             * @description What a secretariat should check after `POST /groups`, such as a parent that kept its size as an override because the size
+             *     does not equal the sum of its children; empty when there is none, and null on every other answer.
+             */
+            warnings?: null | components["schemas"]["WarningDto"][];
         };
         /** @description A student account that belongs to a group; only what the secretariat needs to recognise the person. */
         GroupMemberDto: {
@@ -2556,7 +2571,8 @@ export interface components {
             /**
              * @description One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more
              *     than 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the
-             *     programme has no student groups in that year of study).
+             *     programme has no student groups in that year of study), `joint_audience` (an existing joint offering whose audience groups
+             *     of several programmes would give two sections the same label; its new activity is added by hand).
              */
             reason: string;
         };
@@ -3010,7 +3026,12 @@ export interface components {
         };
         /** @description A hard contradiction a rule is part of, computed when the rules are read, so every faculty involved sees it (D-33). */
         RuleContradictionDto: {
-            /** @description `fixed_day_vs_day_off`, `disjoint_allowed_windows` or `max_days_below_fixed_days`. */
+            /**
+             * @description `disjoint_fixed_days` (the fixed-day sets, "only on these days", share no day), `fixed_day_vs_day_off` (every day they
+             *             share is a day off or a free day), `disjoint_allowed_windows` (the allowed windows of a day share no minute) or
+             *             `allowed_window_blocked` (blocked windows cover the allowed window of a day a time window names). The rules of a target are
+             *             checked with those of the targets above it (component, programme, faculty, parent groups).
+             */
             kind: string;
             /** @description The other rules of the contradiction, with their owner faculties. */
             others: components["schemas"]["RuleContradictionPartyDto"][];
@@ -3489,9 +3510,11 @@ export interface components {
             isActive?: null | boolean;
             /**
              * Format: uuid
-             * @description New primary faculty, or null; the teacher stays affiliated with it.
+             * @description New primary faculty, or null; the teacher stays affiliated with it and with the faculty that was primary before.
              */
             primaryFacultyId?: null | string;
+            /** @description True removes the department; it cannot be combined with DepartmentId. */
+            clearDepartment?: null | boolean;
         };
         /** @description A teaching week of a semester. */
         TeachingWeekDto: {
@@ -6145,6 +6168,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["GenesisProblem"];
                 };
             };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
             /** @description Precondition Failed */
             412: {
                 headers: {
@@ -6651,6 +6683,15 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -37,7 +37,7 @@ internal sealed record OfferingQuery(Guid? Semester, Guid? Faculty, Guid? Progra
 /// The offerings behind the endpoints (D-18, D-19): the administrator and the general secretariat read every offering, a faculty
 /// secretariat or dean office those its faculty initiates or whose audience includes a program of its faculty; the secretariat of the
 /// initiating faculty writes them. Each write opens its own unit of work and hands the rules to <see cref="OfferingGenerator"/> and
-/// <see cref="ISeriesDerivationService"/>, so the API and the import apply the same ones. Offerings are operational data and are
+/// <see cref="SeriesDerivationService"/>, so the API and the import apply the same ones. Offerings are operational data and are
 /// not cached (D-44).
 /// </summary>
 internal sealed class Offerings(
@@ -47,7 +47,6 @@ internal sealed class Offerings(
     AcademicAccess access,
     OfferingGenerator generator,
     OfferingService service,
-    ISeriesDerivationService derivation,
     IIdempotencyStore idempotency,
     CapacityWarnings capacity)
 {
@@ -192,6 +191,15 @@ internal sealed class Offerings(
             AcademicValidation.OneOf(patch.Status, OfferingStatuses.All, "status", errors);
         }
 
+        if (patch.Status is { } status && errors.Count == 0 && !OfferingStatuses.CanMove(offering.Status, status))
+        {
+            return AcademicResult.Failed<OfferingInfo>(
+                StatusCodes.Status409Conflict,
+                ErrorCodes.AcademicOfferingInvalidTransition,
+                $"An offering that is {offering.Status} cannot become {status}: a draft becomes ready or cancelled, a ready one cancelled, and a cancelled one stays cancelled.",
+                new Dictionary<string, string[]> { ["status"] = [$"{offering.Status} cannot become {status}."] });
+        }
+
         var periodChanged = patch.DeliveryPeriodId is { } period && period != offering.DeliveryPeriodId;
         if (patch.DeliveryPeriodId is { } wanted && begun.Value.Calendar.PeriodMask(wanted).IsEmpty)
         {
@@ -211,18 +219,26 @@ internal sealed class Offerings(
 
             if (periodChanged)
             {
-                var components = await db.Components.AsNoTracking().Where(c => c.OfferingId == id).Select(c => c.Id).ToListAsync(ct);
-                foreach (var component in components)
+                // The calendar the request already read gives the new period's weeks; every component is derived in one write.
+                var components = await db.Components.AsNoTracking().Where(c => c.OfferingId == id).ToListAsync(ct);
+                var derived = await SeriesDerivationService.DeriveAsync(scope, components, begun.Value.Calendar.PeriodMask(offering.DeliveryPeriodId), ct);
+                if (!derived.IsSuccess)
                 {
-                    var derived = await derivation.DeriveForComponentAsync(scope, component, ct);
-                    if (!derived.IsSuccess)
-                    {
-                        return derived.FailureAs<OfferingInfo>();
-                    }
+                    return derived.FailureAs<OfferingInfo>();
                 }
             }
 
             return AcademicResult.Success(await ReadAsync(scope, id, ct));
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException
+            && PostgresErrors.Unwrap(exception) is { SqlState: "23514", ConstraintName: "placement_mask_in_period" })
+        {
+            // The database's period guard (CR-A-01): a placement of the offering's series has weeks outside the new period.
+            return AcademicResult.Failed<OfferingInfo>(
+                StatusCodes.Status409Conflict,
+                ErrorCodes.AcademicSeriesRegenerationConflict,
+                "mask_outside_period: a placement of the offering has weeks outside the new delivery period; move it first.",
+                new Dictionary<string, string[]> { ["deliveryPeriodId"] = ["A placement of the offering has weeks outside this delivery period."] });
         }
         catch (Exception exception) when (exception is not OperationCanceledException && AcademicErrors.Translate<OfferingInfo>(exception) is { } failure)
         {

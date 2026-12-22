@@ -54,7 +54,8 @@ public sealed record OfferingGenerationRequest(Guid SemesterId, IReadOnlyList<Gu
 /// <param name="Reason">
 /// One of <c>no_hours</c> (no activity has weekly hours), <c>sessions_out_of_range</c> (an activity would need fewer than 1 or more
 /// than 126 sessions), <c>period_missing</c> (the semester has no period for the programme's calendar), <c>no_groups</c> (the
-/// programme has no student groups in that year of study).
+/// programme has no student groups in that year of study), <c>joint_audience</c> (an existing joint offering whose audience groups
+/// of several programmes would give two sections the same label; its new activity is added by hand).
 /// </param>
 public sealed record OfferingSkippedDto(Guid CourseId, string CourseCode, string Reason);
 

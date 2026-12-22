@@ -22,67 +22,138 @@ internal sealed class SeriesDerivationService(ISemesterCalendar calendar) : ISer
     {
         ArgumentNullException.ThrowIfNull(scope);
 
-        await using var db = scope.CreateDbContext<AcademicDbContext>();
-        var removed = new List<string>();
-        try
+        OfferingComponent? component;
+        CourseOffering offering;
+        await using (var db = scope.CreateDbContext<AcademicDbContext>())
         {
-            var component = await db.Components.AsNoTracking().FirstOrDefaultAsync(c => c.Id == componentId, ct);
+            component = await db.Components.AsNoTracking().FirstOrDefaultAsync(c => c.Id == componentId, ct);
             if (component is null)
             {
                 return AcademicValidation.NotFound<IReadOnlyList<SeriesChange>>("component");
             }
 
-            var offering = await db.Offerings.AsNoTracking().FirstAsync(o => o.Id == component.OfferingId, ct);
-            var view = await calendar.GetAsync(scope, offering.SemesterId, ct);
-            if (view is null)
+            offering = await db.Offerings.AsNoTracking().FirstAsync(o => o.Id == component.OfferingId, ct);
+        }
+
+        var view = await calendar.GetAsync(scope, offering.SemesterId, ct);
+        return view is null
+            ? AcademicValidation.NotFound<IReadOnlyList<SeriesChange>>("semester")
+            : await DeriveAsync(scope, [component], view.PeriodMask(offering.DeliveryPeriodId), ct);
+    }
+
+    /// <summary>
+    /// Derives the series of <paramref name="components"/>, all of one offering whose delivery period has the weeks
+    /// <paramref name="period"/>, in one write. The callers that already hold the components and the calendar (the generation, a
+    /// change of the delivery period) use it, so nothing is read twice (code review WR-A-05).
+    /// </summary>
+    internal static async Task<AcademicResult<IReadOnlyList<SeriesChange>>> DeriveAsync(
+        IUnitOfWorkScope scope,
+        IReadOnlyList<OfferingComponent> components,
+        WeekMask period,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(components);
+
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        var removed = new List<string>();
+        try
+        {
+            var desiredOf = new Dictionary<Guid, List<PlannedSeries>>();
+            foreach (var component in components)
             {
-                return AcademicValidation.NotFound<IReadOnlyList<SeriesChange>>("semester");
+                var derivation = SeriesDerivation.Derive(new DerivationRequest(
+                    component.TotalSessions,
+                    period,
+                    PolicyOf(component.RecurrencePolicy),
+                    ParityOf(component.Parity),
+                    component.CustomWeekMask));
+                if (derivation.Error is { } error)
+                {
+                    return AcademicResult.Failed<IReadOnlyList<SeriesChange>>(
+                        StatusCodes.Status422UnprocessableEntity,
+                        ErrorCodes.ValidationFailed,
+                        $"{error.Code}: {error.Message}",
+                        new Dictionary<string, string[]> { ["series"] = [error.Message] });
+                }
+
+                desiredOf[component.Id] = [.. derivation.Series.Select(d => Planned(d, period, component.SessionMinutes))];
             }
 
-            var period = view.PeriodMask(offering.DeliveryPeriodId);
-            var derivation = SeriesDerivation.Derive(new DerivationRequest(
-                component.TotalSessions,
-                period,
-                PolicyOf(component.RecurrencePolicy),
-                ParityOf(component.Parity),
-                component.CustomWeekMask));
-            if (derivation.Error is { } error)
-            {
-                return AcademicResult.Failed<IReadOnlyList<SeriesChange>>(
-                    StatusCodes.Status422UnprocessableEntity,
-                    ErrorCodes.ValidationFailed,
-                    $"{error.Code}: {error.Message}",
-                    new Dictionary<string, string[]> { ["series"] = [error.Message] });
-            }
-
-            var sections = await db.Sections.Where(s => s.ComponentId == componentId).OrderBy(s => s.Label).ToListAsync(ct);
+            var componentIds = desiredOf.Keys.ToList();
+            var sections = await db.Sections.Where(s => componentIds.Contains(s.ComponentId)).OrderBy(s => s.Label).ToListAsync(ct);
             var sectionIds = sections.Select(s => s.Id).ToList();
             var existing = await db.Series.Where(s => sectionIds.Contains(s.SectionId)).ToListAsync(ct);
-            var desired = derivation.Series.Select(s => Planned(s, period, component.SessionMinutes)).ToList();
+            var inUse = await InUseAsync(db, [.. existing.Select(s => s.Id)], ct);
 
-            var changes = new List<SeriesChange>();
+            // Everything that blocks the regeneration is found before anything is written, so the answer names exactly the series
+            // that hold it (D-21, code review WR-A-06): an ordinal that would vanish while something refers to it, and a series in
+            // use whose new weeks or length its placements would no longer fit (WR-A-01).
+            var plans = new List<(ComponentSection Section, RegenerationPlan Plan, Dictionary<int, MeetingSeries> Rows)>();
+            var blocked = new List<string>();
             foreach (var section in sections)
             {
                 var rows = existing.Where(s => s.SectionId == section.Id).ToDictionary(s => (int)s.Ordinal);
-                var plan = SeriesRegeneration.Plan([.. rows.Values.Select(Stored)], desired, new HashSet<int>());
+                var placed = rows.Values.Where(r => inUse.Contains(r.Id)).Select(r => (int)r.Ordinal).ToHashSet();
+                var plan = SeriesRegeneration.Plan([.. rows.Values.Select(Stored)], desiredOf[section.ComponentId], placed);
+                blocked.AddRange(plan.Conflicts.Select(ordinal => $"{section.Label}#{ordinal} would be removed, but placements or scheduled sessions refer to it."));
+                foreach (var update in plan.Updated.Where(u => placed.Contains(u.New.Ordinal)))
+                {
+                    if (!await FitsAsync(db, rows[update.New.Ordinal].Id, update.New, ct))
+                    {
+                        blocked.Add($"{section.Label}#{update.New.Ordinal} would change its weeks or length, and its placements would no longer fit.");
+                    }
+                }
+
                 removed.AddRange(plan.Removed.Select(ordinal => $"{section.Label}#{ordinal}"));
+                plans.Add((section, plan, rows));
+            }
+
+            if (blocked.Count > 0)
+            {
+                return AcademicResult.Failed<IReadOnlyList<SeriesChange>>(
+                    StatusCodes.Status409Conflict,
+                    ErrorCodes.AcademicSeriesRegenerationConflict,
+                    "The series cannot be derived again while placements or scheduled sessions depend on what would change; move them first.",
+                    new Dictionary<string, string[]> { ["series"] = [.. blocked] });
+            }
+
+            var changes = new List<SeriesChange>();
+            foreach (var (section, plan, rows) in plans)
+            {
                 Apply(db, section.Id, plan, rows, changes);
             }
 
-            // A series something refers to cannot be deleted: the database refuses and the whole operation is refused with it.
+            // The checks above ran on this transaction's snapshot; the database refuses a placement written concurrently (the
+            // foreign key of a deleted series, the series guard of a changed one) and the whole operation is refused with it.
             await db.SaveChangesAsync(ct);
             return AcademicResult.Success<IReadOnlyList<SeriesChange>>(changes);
         }
         catch (Exception exception) when (exception is not OperationCanceledException
             && AcademicErrors.Translate<IReadOnlyList<SeriesChange>>(exception) is { } failure)
         {
-            return failure.IsSuccess || failure.Failure.Code != ErrorCodes.AcademicSeriesRegenerationConflict
+            return failure.IsSuccess || failure.Failure.Code != ErrorCodes.AcademicSeriesRegenerationConflict || removed.Count == 0
                 ? failure
                 : AcademicResult.Failed<IReadOnlyList<SeriesChange>>(failure.Failure with
                 {
-                    Errors = new Dictionary<string, string[]> { ["series"] = [.. removed.Select(r => $"{r} is used by placements or scheduled sessions.")] },
+                    Errors = new Dictionary<string, string[]> { ["series"] = [.. removed.Select(r => $"{r} may be used by a placement or a scheduled session written meanwhile.")] },
                 });
         }
+    }
+
+    // The series a live placement, an occurrence or a reconciliation item refers to. Those are other modules' tables, read through
+    // the database function that answers for them.
+    private static async Task<HashSet<Guid>> InUseAsync(AcademicDbContext db, Guid[] series, CancellationToken ct) =>
+        series.Length == 0
+            ? []
+            : (await db.Database.SqlQuery<Guid>($"SELECT u AS \"Value\" FROM genesis.meeting_series_in_use({series}) AS u").ToListAsync(ct)).ToHashSet();
+
+    private static Task<bool> FitsAsync(AcademicDbContext db, Guid series, PlannedSeries planned, CancellationToken ct)
+    {
+        var mask = planned.Mask?.ToInt64();
+        return db.Database.SqlQuery<bool>(
+                $"SELECT genesis.series_placements_fit({series}, {planned.Pattern}, {planned.Parity}, {mask}::bigint, {planned.DurationMinutes}) AS \"Value\"")
+            .SingleAsync(ct);
     }
 
     private static void Apply(

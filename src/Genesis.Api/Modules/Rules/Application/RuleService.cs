@@ -242,8 +242,8 @@ internal sealed class RuleService(
         var contradictions = new List<RuleContradictionDto>();
         if (!missing)
         {
-            var active = await RuleContradictions.ActiveOnAsync(db, rule.SemesterId, [pair], ct);
-            contradictions.AddRange(RuleContradictions.For(rule.Id, RuleContradictions.Detect(RuleContradictions.ToInputs(active)), active.ToDictionary(r => r.Id, r => r.FacultyId)));
+            var (active, found) = await ContradictionsOfAsync(scope, db, rule, ct);
+            contradictions.AddRange(RuleContradictions.For(rule.Id, found, active.ToDictionary(r => r.Id, r => r.FacultyId)));
         }
 
         return RulesResult.Success(new RuleInfo(RuleViews.ToDto(rule, missing, contradictions), RuleViews.Tag(rule)));
@@ -315,9 +315,20 @@ internal sealed class RuleService(
         var pairs = visible.Select(r => (r.TargetKind, r.TargetId)).Distinct().ToList();
         var existing = await targets.ExistingAsync(scope, pairs, ct);
         var present = pairs.Where(existing.Contains).ToList();
-        var active = await RuleContradictions.ActiveOnAsync(db, semesterId, present, ct);
+        IReadOnlyList<SchedulingRule> active;
+        IReadOnlyList<RuleContradiction> found;
+        if (present.TrueForAll(t => t.TargetKind == RuleTargetKinds.Teacher))
+        {
+            // A teacher has no place in the hierarchy: its own rules are all that meet.
+            active = await RuleContradictions.ActiveOnAsync(db, semesterId, present, ct);
+            found = RuleContradictions.Detect(RuleContradictions.ToInputs(active));
+        }
+        else
+        {
+            (active, found) = await RuleContradictions.InSemesterAsync(scope, db, targets, semesterId, ct);
+        }
+
         var inputs = RuleContradictions.ToInputs(active);
-        var found = RuleContradictions.Detect(inputs);
         var owners = active.ToDictionary(r => r.Id, r => r.FacultyId);
 
         var items = visible
@@ -351,12 +362,8 @@ internal sealed class RuleService(
         ArgumentNullException.ThrowIfNull(scope);
 
         await using var db = scope.CreateDbContext<RulesDbContext>();
-        var rows = await db.Rules.AsNoTracking()
-            .Where(r => r.SemesterId == semesterId && r.IsActive && r.Strength == RuleStrengths.Hard)
-            .ToListAsync(ct);
-        var existing = await targets.ExistingAsync(scope, rows.Select(r => (r.TargetKind, r.TargetId)), ct);
-        var inputs = RuleContradictions.ToInputs(rows.Where(r => existing.Contains((r.TargetKind, r.TargetId))));
-        return [.. RuleContradictions.Detect(inputs).Where(c => c.OwnerFacultyIds.Contains(facultyId))];
+        var (_, found) = await RuleContradictions.InSemesterAsync(scope, db, targets, semesterId, ct);
+        return [.. found.Where(c => c.OwnerFacultyIds.Contains(facultyId))];
     }
 
     /// <inheritdoc />
@@ -488,14 +495,13 @@ internal sealed class RuleService(
     // The answer to a write: the rule with the contradictions it is part of, the warnings and the impact of a temporal rule.
     private async Task<RuleWriteInfo> WrittenAsync(IUnitOfWorkScope scope, RulesDbContext db, SchedulingRule rule, RuleTypeDefinition type, ResolvedTarget? target, CancellationToken ct)
     {
-        var active = await RuleContradictions.ActiveOnAsync(db, rule.SemesterId, [(rule.TargetKind, rule.TargetId)], ct);
-        var found = RuleContradictions.Detect(RuleContradictions.ToInputs(active));
+        var (active, found) = await ContradictionsOfAsync(scope, db, rule, ct);
         var owners = active.ToDictionary(r => r.Id, r => r.FacultyId);
         var warnings = found
             .Where(c => c.RuleIds.Contains(rule.Id))
             .Select(c => new RuleWarningDto(
                 ErrorCodes.RulesContradiction,
-                "The rule contradicts another hard rule of the same target.",
+                "The rule contradicts another hard rule of the same target or of a target above or below it.",
                 JsonSerializer.SerializeToElement(new { kind = c.Kind, ruleIds = c.RuleIds, ownerFacultyIds = c.OwnerFacultyIds }, WarningJson)))
             .ToList();
 
@@ -510,6 +516,20 @@ internal sealed class RuleService(
         var impact = await ImpactAsync(scope, rule, type, target, ct);
         var dto = RuleViews.ToDto(rule, targetMissing: false, RuleContradictions.For(rule.Id, found, owners));
         return new RuleWriteInfo(new RuleWriteResultDto(dto, impact, warnings), RuleViews.Tag(rule));
+    }
+
+    // The rules a rule may contradict: those of its teacher, or, on any other target, the rules of the semester checked through
+    // the hierarchy, so a rule on a faculty meets the rule of a section below it (SA-C-03).
+    private async Task<(IReadOnlyList<SchedulingRule> Active, IReadOnlyList<RuleContradiction> Found)> ContradictionsOfAsync(
+        IUnitOfWorkScope scope, RulesDbContext db, SchedulingRule rule, CancellationToken ct)
+    {
+        if (rule.TargetKind == RuleTargetKinds.Teacher)
+        {
+            var active = await RuleContradictions.ActiveOnAsync(db, rule.SemesterId, [(rule.TargetKind, rule.TargetId)], ct);
+            return (active, RuleContradictions.Detect(RuleContradictions.ToInputs(active)));
+        }
+
+        return await RuleContradictions.InSemesterAsync(scope, db, targets, rule.SemesterId, ct);
     }
 
     // D-34: the fraction of the starts of the target programme's grid a temporal rule removes; null without a single programme.

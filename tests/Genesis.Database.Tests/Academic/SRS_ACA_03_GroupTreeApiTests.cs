@@ -328,4 +328,26 @@ public sealed class SRS_ACA_03_GroupTreeApiTests(PostgresFixture fixture) : IAsy
         (await hierarchy.FindAsync(scope, program, _academic.AcademicYear, "missing", Ct)).Should().BeNull();
         (await hierarchy.GetTreeAsync(scope, program, _academic.AcademicYear, Ct)).Roots.Single().Children.Single().EffectiveSize.Should().Be(55);
     }
+
+    [Fact]
+    public async Task SRS_ACA_03_a_leaf_that_gets_children_keeps_its_size_as_an_override_with_a_warning_until_the_children_add_up_to_it()
+    {
+        var (program, _) = await _academic.CreateProgramAsync();
+        var (year, _) = await _academic.CreateGroupAsync(program.Id, "year", size: 28);
+
+        // 15 of 28: the stored 28 now overrides the children, and the answer says so.
+        var (first, _) = await _academic.CreateGroupAsync(program.Id, "series", parent: year.Id, size: 15);
+        var warning = first.Warnings.Should().ContainSingle().Subject;
+        warning.Code.Should().Be("academic.group.size_override_kept");
+        warning.Data.GetProperty("groupId").GetGuid().Should().Be(year.Id);
+        (warning.Data.GetProperty("size").GetInt32(), warning.Data.GetProperty("childrenSum").GetInt32()).Should().Be((28, 15));
+        _academic.AdvanceClock();
+        (await TreeAsync(program.Id)).Roots.Single().Should().Match<GroupTreeNodeDto>(r => r.Size == 28 && r.EffectiveSize == 28);
+
+        // 15 + 13 = 28: the override says nothing the children do not, so it is cleared and the size follows them.
+        var (second, _) = await _academic.CreateGroupAsync(program.Id, "series", parent: year.Id, size: 13);
+        second.Warnings.Should().BeEmpty();
+        _academic.AdvanceClock();
+        (await TreeAsync(program.Id)).Roots.Single().Should().Match<GroupTreeNodeDto>(r => r.Size == null && r.EffectiveSize == 28);
+    }
 }

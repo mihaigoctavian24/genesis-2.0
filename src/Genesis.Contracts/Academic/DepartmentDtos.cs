@@ -24,5 +24,6 @@ public sealed record DepartmentCreate(string Code, string Name, string? NameEn =
 /// <param name="NameEn">New English name, or null; an empty string clears it.</param>
 /// <param name="HomeFacultyId">New host faculty, or null.</param>
 /// <param name="IsActive">False deactivates the department, true reactivates it.</param>
+/// <param name="ClearHomeFaculty">True removes the host faculty; it cannot come with a new one.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record DepartmentPatch(string? Name = null, string? NameEn = null, Guid? HomeFacultyId = null, bool? IsActive = null);
+public sealed record DepartmentPatch(string? Name = null, string? NameEn = null, Guid? HomeFacultyId = null, bool? IsActive = null, bool? ClearHomeFaculty = null);

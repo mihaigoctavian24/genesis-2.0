@@ -64,7 +64,10 @@ public sealed record TeacherCreate(
 /// <param name="Employment">New employment, or null.</param>
 /// <param name="Preferences">New preferences (a JSON object), or null.</param>
 /// <param name="IsActive">False deactivates the teacher, true reactivates them.</param>
-/// <param name="PrimaryFacultyId">New primary faculty, or null; the teacher stays affiliated with it.</param>
+/// <param name="PrimaryFacultyId">
+/// New primary faculty, or null; the teacher stays affiliated with it and with the faculty that was primary before.
+/// </param>
+/// <param name="ClearDepartment">True removes the department; it cannot be combined with <paramref name="DepartmentId"/>.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record TeacherPatch(
     string? FullName = null,
@@ -73,4 +76,5 @@ public sealed record TeacherPatch(
     string? Employment = null,
     JsonElement? Preferences = null,
     bool? IsActive = null,
-    Guid? PrimaryFacultyId = null);
+    Guid? PrimaryFacultyId = null,
+    bool? ClearDepartment = null);

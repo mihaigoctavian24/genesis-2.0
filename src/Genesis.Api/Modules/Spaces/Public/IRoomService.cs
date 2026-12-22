@@ -63,7 +63,7 @@ public interface IRoomService
     /// </summary>
     Task<SpacesResult<string>> ValidateRequiredFeaturesAsync(IUnitOfWorkScope scope, JsonElement features, CancellationToken ct);
 
-    /// <summary>Every active room, from the reference cache, in its own read-only unit of work.</summary>
+    /// <summary>Every active room, read in SQL in its own read-only unit of work.</summary>
     Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct);
 
     /// <summary>
@@ -73,12 +73,12 @@ public interface IRoomService
     Task<SpacesResult<RoomSearchCriteria>> ParseSearchAsync(RoomSearchQuery query, CancellationToken ct);
 
     /// <summary>
-    /// Searches the rooms on the cached, unfiltered list, filtered in memory (D-44), for callers that hold no transaction of their own.
+    /// Searches the rooms in SQL (D-08) in a read-only unit of work of its own, for callers that hold no transaction of their own.
     /// </summary>
     Task<SpacesResult<RoomSearchPage>> SearchAsync(RoomSearchCriteria criteria, CancellationToken ct);
 
     /// <summary>
-    /// Searches the rooms in SQL inside the caller's transaction, never reading the cache; same clauses, order and paging as the cached search.
+    /// Searches the rooms in SQL inside the caller's transaction; the same statement as the search without a transaction.
     /// </summary>
     Task<SpacesResult<RoomSearchPage>> SearchAsync(IUnitOfWorkScope scope, RoomSearchCriteria criteria, CancellationToken ct);
 }

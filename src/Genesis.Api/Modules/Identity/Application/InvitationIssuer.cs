@@ -30,6 +30,14 @@ internal sealed class InvitationIssuer(ICallerContext caller, TimeProvider clock
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Rows);
 
+        // The whole check is made for one actor, the one the scope was opened for: the roles and the user come from the scope, and
+        // the faculty-secretariat grants (which the scope's faculty list mixes with the dean-office ones) are read for the same
+        // user, so a scope opened under another identity cannot be combined with the HTTP caller's grants.
+        if (scope.Context.UserId is not { } actor || actor != caller.UserId)
+        {
+            throw new InvalidOperationException("An invitation is issued in a unit of work opened for the calling user.");
+        }
+
         var now = clock.GetUtcNow();
         var secretariatFaculties = await caller.FacultyIdsForAsync(AppRoles.FacultySecretariat, ct);
         await using var db = scope.CreateDbContext<IdentityDbContext>();
@@ -45,7 +53,7 @@ internal sealed class InvitationIssuer(ICallerContext caller, TimeProvider clock
         var results = new List<InvitationRowResult>(request.Rows.Count);
         for (var index = 0; index < request.Rows.Count; index++)
         {
-            results.Add(await InviteRowAsync(index, request.Rows[index], scope.Context.Roles, secretariatFaculties, institution, validation, db, invitedInThisRequest, now, ct));
+            results.Add(await InviteRowAsync(index, request.Rows[index], actor, scope.Context.Roles, secretariatFaculties, institution, validation, db, invitedInThisRequest, now, ct));
         }
 
         await db.SaveChangesAsync(ct);
@@ -92,9 +100,10 @@ internal sealed class InvitationIssuer(ICallerContext caller, TimeProvider clock
 
     private static InvitationRowResult Refused(int index, string email, string code) => new(index, email, "refused", null, code);
 
-    private async Task<InvitationRowResult> InviteRowAsync(
+    private static async Task<InvitationRowResult> InviteRowAsync(
         int index,
         InvitationRow? row,
+        Guid actor,
         IReadOnlyCollection<string> callerRoles,
         IReadOnlyCollection<Guid> secretariatFaculties,
         Institution institution,
@@ -162,11 +171,11 @@ internal sealed class InvitationIssuer(ICallerContext caller, TimeProvider clock
             .FirstOrDefaultAsync(ct);
         if (pendingFrom is not null)
         {
-            var own = seesAll || pendingFrom.InvitedBy == caller.UserId;
+            var own = seesAll || pendingFrom.InvitedBy == actor;
             return new InvitationRowResult(index, email, own ? "already_invited" : NotCreated, null, null);
         }
 
-        var created = new UserInvitation(email, JsonSerializer.Serialize(new[] { grant }, GrantOptions), caller.UserId, now + Lifetime);
+        var created = new UserInvitation(email, JsonSerializer.Serialize(new[] { grant }, GrantOptions), actor, now + Lifetime);
         db.UserInvitations.Add(created);
         invitedInThisRequest.Add(email);
         return new InvitationRowResult(index, email, "created", created.Id, null);

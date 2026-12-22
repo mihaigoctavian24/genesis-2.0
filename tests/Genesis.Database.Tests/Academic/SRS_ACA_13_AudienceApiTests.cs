@@ -317,4 +317,65 @@ public sealed class SRS_ACA_13_AudienceApiTests(PostgresFixture fixture) : IAsyn
         warning.Data.GetProperty("largestRoom").GetInt32().Should().Be(100);
         warning.Data.GetProperty("suggestions").EnumerateArray().Select(e => e.GetString()).Should().Equal("split_section", "virtual_room");
     }
+
+    [Fact]
+    public async Task SRS_ACA_13_a_group_in_a_section_cannot_leave_the_audience_until_it_leaves_the_section()
+    {
+        var offered = await _offerings.OfferLectureAsync("AUD13", 2);
+        var groupOfB = await _sections.AddAudienceOfFacultyAsync(offered.Offering, _academic.F2);
+        var (sections, sectionsTag) = await SectionTestData.ReadAsync(FacultyA, offered.Offering);
+        var section = sections.Single();
+        var (inSection, _) = await SectionTestData.ReplaceAsync(
+            FacultyA, offered.Offering, [SectionTestData.Input(section) with { GroupIds = [.. section.GroupIds, groupOfB] }], sectionsTag);
+
+        var (current, tag) = await CouplingTestData.ReadAsync(FacultyA, offered.Offering);
+        var withoutB = current.Where(a => a.GroupId != groupOfB).Select(a => a.GroupId).ToList();
+        var problem = await Genesis.Database.Tests.Calendar.Infrastructure.CalendarApiCalls.ExpectProblemAsync(
+            await CouplingTestData.PutAsync(FacultyA, offered.Offering, withoutB, tag), HttpStatusCode.Conflict, "academic.audience.group_in_section", Ct);
+        problem.Errors!["audience"].Should().ContainSingle().Which.Should().Contain(section.Label);
+        (await CouplingTestData.ReadAsync(FacultyA, offered.Offering)).ETag.Should().Be(tag);
+
+        var (_, outTag) = await SectionTestData.ReadAsync(FacultyA, offered.Offering);
+        await SectionTestData.ReplaceAsync(FacultyA, offered.Offering, [SectionTestData.Input(inSection.Single()) with { GroupIds = section.GroupIds }], outTag);
+        using var removed = await CouplingTestData.PutAsync(FacultyA, offered.Offering, withoutB, (await CouplingTestData.ReadAsync(FacultyA, offered.Offering)).ETag);
+        removed.StatusCode.Should().Be(HttpStatusCode.OK, because: await removed.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task SRS_ACA_17_adding_a_group_warns_at_once_when_the_section_it_joins_no_longer_fits_a_room()
+    {
+        var offered = await _offerings.OfferLectureAsync("AUD14", 2);
+        var program = (await _academic.CreateProgramAsync(_academic.F2)).Program;
+        var big = (await _academic.CreateGroupAsync(program.Id, "year", size: 60)).Group;
+
+        // The lecture is one section of 54; with the 60 students of the new group it would seat 114, and the largest lecture room holds 100.
+        var (audience, _) = await CouplingTestData.AddAsync(FacultyA, offered.Offering, big.Id);
+
+        var warning = audience.Single(a => a.GroupId == big.Id).Warnings.Should().ContainSingle().Subject;
+        warning.Code.Should().Be("academic.section.capacity_exceeded");
+        warning.Data.GetProperty("expectedSize").GetInt32().Should().Be(114);
+        warning.Data.GetProperty("largestRoom").GetInt32().Should().Be(100);
+        audience.Where(a => a.IsPrimary).Should().OnlyContain(a => a.Warnings.Count == 1, "the groups already in the section share it");
+    }
+
+    [Fact]
+    public async Task SRS_ACA_13_two_replacements_of_the_audience_with_the_same_tag_do_not_both_write()
+    {
+        var offered = await _offerings.OfferLectureAsync("AUD15", 2);
+        var first = await _couplings.NewGroupOfAsync(_academic.F1);
+        var second = await _couplings.NewGroupOfAsync(_academic.F1);
+        var (current, tag) = await CouplingTestData.ReadAsync(FacultyA, offered.Offering);
+        var groups = current.Select(a => a.GroupId).ToList();
+
+        var responses = await Task.WhenAll(
+            CouplingTestData.PutAsync(FacultyA, offered.Offering, groups.Append(first.Id), tag),
+            CouplingTestData.PutAsync(FacultyA, offered.Offering, groups.Append(second.Id), tag));
+
+        responses.Select(r => r.StatusCode).Should().BeEquivalentTo([HttpStatusCode.OK, HttpStatusCode.PreconditionFailed]);
+        (await CouplingTestData.ReadAsync(FacultyA, offered.Offering)).Audience.Should().HaveCount(groups.Count + 1);
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+    }
 }

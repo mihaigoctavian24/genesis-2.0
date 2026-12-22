@@ -35,7 +35,7 @@ internal static class DepartmentEndpoints
                     (await departments.CreateAsync(body, ct)).ToHttpResult(info =>
                     {
                         ConcurrencyHeaders.SetETag(response, info.ETag);
-                        return TypedResults.Created("/api/v1/departments", info.Department);
+                        return TypedResults.Created($"/api/v1/departments/{info.Department.Id}", info.Department);
                     }))
             .WithName("createDepartment")
             .WithTags(AcademicEndpoints.Tag)

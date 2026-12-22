@@ -10,7 +10,7 @@ namespace Genesis.Api.Modules.Spaces.Application;
 
 /// <summary>
 /// The buildings (D-06): everyone signed in reads them, the general secretariat and administrators create and change them.
-/// A building is deactivated, never deleted; its code never changes.
+/// A building is deactivated, never deleted, and only once none of its rooms is active; its code never changes.
 /// </summary>
 internal sealed class Buildings(
     IUnitOfWork unitOfWork,
@@ -55,6 +55,14 @@ internal sealed class Buildings(
         await using var db = scope.CreateDbContext<SpacesDbContext>();
         try
         {
+            // A deactivation locks the building first: a room created or reactivated in it at the same time takes a share lock
+            // on the building, so one of the two waits and sees the other.
+            if (patch?.IsActive == false)
+            {
+                await db.Database.ExecuteSqlAsync(
+                    $"SELECT 1 FROM (SELECT id FROM genesis.building WHERE id = {id} FOR NO KEY UPDATE) AS locked", ct);
+            }
+
             var building = await db.Buildings.FirstOrDefaultAsync(b => b.Id == id, ct);
             if (building is null)
             {
@@ -84,6 +92,16 @@ internal sealed class Buildings(
             if (errors.Count > 0)
             {
                 return SpacesValidation.InvalidResult<BuildingInfo>(errors, "The building is not valid.");
+            }
+
+            // Retiring a building does not retire its rooms behind their own published-use guard (D-11): they are deactivated
+            // first, one by one, and the building after them.
+            if (patch.IsActive == false && building.IsActive && await db.Rooms.AsNoTracking().AnyAsync(r => r.BuildingId == id && r.IsActive, ct))
+            {
+                return SpacesResult.Failed<BuildingInfo>(
+                    StatusCodes.Status409Conflict,
+                    Infrastructure.ProblemDetails.ErrorCodes.SpacesBuildingHasActiveRooms,
+                    "The building still has active rooms; deactivate them first.");
             }
 
             building.Name = name!;

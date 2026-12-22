@@ -82,7 +82,7 @@ public sealed record RoomSearchQuery(
     string? Cursor = null,
     int? Limit = null);
 
-/// <summary>A room search whose every value has been checked: it can be run on the cached list or in SQL.</summary>
+/// <summary>A room search whose every value has been checked: it is run in SQL (D-08).</summary>
 public sealed record RoomSearchCriteria
 {
     /// <summary>Buildings by identifier; with <see cref="BuildingCodes"/>, a room in any of them matches.</summary>

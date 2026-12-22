@@ -18,8 +18,8 @@ public sealed record CombinedInterval(int Day, int FromMinute, int ToMinute, Imm
 }
 
 /// <summary>
-/// The combination of the rules of one strength (BR-24): limits take the minimum, day sets and blocked windows the union,
-/// allowed windows the intersection, not_before the latest hour. Collections are sorted, so the value is canonical.
+/// The combination of the rules of one strength (BR-24): limits take the minimum, days off and blocked windows the union,
+/// allowed windows and fixed (allowed) days the intersection, not_before the latest hour. Collections are sorted, so the value is canonical.
 /// </summary>
 /// <remarks>Equality compares the content, not the array references.</remarks>
 public sealed record ConstraintSet
@@ -42,8 +42,14 @@ public sealed record ConstraintSet
     /// <summary>Union of day_off and free_day, sorted by day.</summary>
     public ImmutableArray<CombinedDay> DaysOff { get; init; } = [];
 
-    /// <summary>Union of fixed days, sorted by day.</summary>
+    /// <summary>
+    /// The days the fixed-day rules allow: the intersection of their day sets ("only on these days"), sorted by day; each day
+    /// carries every fixed-day rule. Empty with a non-empty <see cref="FixedDayRuleIds"/> means no day is left.
+    /// </summary>
     public ImmutableArray<CombinedDay> FixedDays { get; init; } = [];
+
+    /// <summary>The fixed-day rules that constrain the days, sorted; empty when no fixed-day rule applies.</summary>
+    public ImmutableArray<Guid> FixedDayRuleIds { get; init; } = [];
 
     /// <summary>Union of blocked windows per day, overlapping or touching ones merged, sorted by day then start.</summary>
     public ImmutableArray<CombinedInterval> BlockedWindows { get; init; } = [];
@@ -72,6 +78,11 @@ public sealed record ConstraintSet
         foreach (var day in FixedDays)
         {
             text.Append(CultureInfo.InvariantCulture, $"f{day.Day}[{Ids(day.RuleIds)}];");
+        }
+
+        if (!FixedDayRuleIds.IsEmpty)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"F[{Ids(FixedDayRuleIds)}];");
         }
 
         foreach (var window in BlockedWindows)

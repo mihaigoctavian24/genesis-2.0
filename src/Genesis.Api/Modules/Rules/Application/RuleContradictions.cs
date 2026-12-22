@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Rules.Domain;
 using Genesis.Api.Modules.Rules.Persistence;
 using Genesis.Contracts.Rules;
@@ -30,6 +31,32 @@ internal static class RuleContradictions
         return [.. rows.Where(r => wanted.Contains((r.TargetKind, r.TargetId)))];
     }
 
+    /// <summary>
+    /// The active rules of the semester whose target still exists and the hard contradictions among them, each target checked with
+    /// the rules of its ancestors in the hierarchy (<see cref="RuleTargets.AncestorsAsync"/>). The answer for a rule that is not on a
+    /// teacher: a rule on a faculty, a programme, a component or a group meets the rules of the targets below it.
+    /// </summary>
+    public static async Task<(IReadOnlyList<SchedulingRule> Active, IReadOnlyList<RuleContradiction> Found)> InSemesterAsync(
+        IUnitOfWorkScope scope, RulesDbContext db, RuleTargets targets, Guid semesterId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(targets);
+
+        var rows = await db.Rules.AsNoTracking().Where(r => r.SemesterId == semesterId && r.IsActive).ToListAsync(ct);
+        var existing = await targets.ExistingAsync(scope, rows.Select(r => (r.TargetKind, r.TargetId)), ct);
+        var active = rows.Where(r => existing.Contains((r.TargetKind, r.TargetId))).ToList();
+        var hardTargets = active
+            .Where(r => r.Strength == RuleStrengths.Hard && r.TargetKind != RuleTargetKinds.Teacher)
+            .Select(r => (r.TargetKind, r.TargetId))
+            .Distinct()
+            .ToList();
+        var ancestors = hardTargets.Count > 1
+            ? await targets.AncestorsAsync(scope, hardTargets, ct)
+            : new Dictionary<RuleTarget, IReadOnlyList<RuleTarget>>();
+        return (active, RuleContradictionDetector.Detect(ToInputs(active), ancestors));
+    }
+
     /// <summary>The rules in the form the combination logic reads.</summary>
     public static IReadOnlyList<RuleInput> ToInputs(IEnumerable<SchedulingRule> rules) =>
         [.. rules.Select(r => new RuleInput(
@@ -40,7 +67,7 @@ internal static class RuleContradictions
             r.Strength == RuleStrengths.Soft ? RuleStrength.Soft : RuleStrength.Hard,
             RuleTypeCatalog.Find(r.RuleType) is { } type ? RuleTypeCatalog.ToScheduling(type, r.ParamsJson) : new RuleParameters.Other(r.RuleType)))];
 
-    /// <summary>The hard contradictions among the rules, per target (the detector groups by target).</summary>
+    /// <summary>The hard contradictions among the rules, per target and without the hierarchy: enough for the rules of teachers, which have none.</summary>
     public static IReadOnlyList<RuleContradiction> Detect(IReadOnlyList<RuleInput> inputs) => RuleContradictionDetector.Detect(inputs);
 
     /// <summary>The combination of the rules of one effective target; the list must hold one target's rules.</summary>

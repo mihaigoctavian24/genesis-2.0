@@ -92,4 +92,30 @@ public sealed class SectionLayoutTests
         SectionLayout.TargetLevel("lecture").Should().Be("series");
         SectionLayout.TargetLevel("lab").Should().Be("subgroup");
     }
+
+    [Fact]
+    public void TheAudienceOfAJointOfferingCoversTheGroupsOfEveryProgramme()
+    {
+        // WR-A-07: the owner's year and a year group of another faculty's programme, both accepted in the audience.
+        var other = Guid.CreateVersion7();
+        var tree = Tree();
+        tree.Add(new TreeNode(other, null, "year", 2, "B1", 30));
+
+        var lecture = SectionLayout.PlanFrom(tree, [tree[0], tree[^1]], "lecture");
+        var seminar = SectionLayout.PlanFrom(tree, [tree[0], tree[^1]], "seminar");
+
+        lecture.Sections.Select(s => (s.Label, s.ExpectedSize)).Should().Equal(("B1", 30), ("SA", 54));
+        seminar.Sections.Select(s => (s.Label, s.ExpectedSize)).Should().Equal(("B1", 30), ("GA1", 30), ("GA2", 24));
+    }
+
+    [Fact]
+    public void AnAudienceGroupBelowAnotherIsCoveredByItAndOneBelowTheLevelIsASectionAsItIs()
+    {
+        var tree = Tree();
+
+        // GA1 sits below Y1, so it is not covered twice; a lecture given to GA1 alone is GA1 itself, not its subgroups.
+        SectionLayout.PlanFrom(tree, [tree[0], tree[2]], "lecture").Sections.Select(s => s.Label).Should().Equal("SA");
+        SectionLayout.PlanFrom(tree, [tree[2]], "lecture").Sections.Should().ContainSingle().Which.Should().Be(new SectionSpec(GroupA1, "group", "GA1", 30));
+        SectionLayout.PlanFrom(tree, [tree[2]], "lab").Sections.Select(s => s.Label).Should().Equal("S11", "S12");
+    }
 }

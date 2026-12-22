@@ -115,7 +115,10 @@ public static class ErrorCodes
     /// <summary>A room feature's type or an enum option is still used by rooms; used with 409.</summary>
     public const string SpacesRoomFeatureInUse = "spaces.room_feature.in_use";
 
-    /// <summary>The room has published, current or future occurrences, so it cannot be deactivated, shrunk or retyped; used with 409.</summary>
+    /// <summary>
+    /// The room has published, current or future occurrences, or future event bookings, so it cannot be deactivated, shrunk,
+    /// retyped or kept for events only; used with 409.
+    /// </summary>
     public const string SpacesRoomHasPublishedOccurrences = "spaces.room.has_published_occurrences";
 
     /// <summary>The parts given for a divisible room break a composition rule; used with 422.</summary>
@@ -126,6 +129,12 @@ public static class ErrorCodes
 
     /// <summary>A building with this code already exists; used with 409.</summary>
     public const string SpacesBuildingDuplicate = "spaces.building.duplicate";
+
+    /// <summary>The building still has active rooms, so it cannot be deactivated before they are; used with 409.</summary>
+    public const string SpacesBuildingHasActiveRooms = "spaces.building.has_active_rooms";
+
+    /// <summary>The room data is locked by another request (lock timeout or deadlock); used with 409, the request may be retried.</summary>
+    public const string SpacesRoomBusy = "spaces.room.busy";
 
     /// <summary>A faculty with this short code already exists; used with 409.</summary>
     public const string AcademicFacultyDuplicate = "academic.faculty.duplicate";
@@ -178,6 +187,9 @@ public static class ErrorCodes
     /// </summary>
     public const string AvailabilityTeacherNotAffiliated = "availability.teacher.not_affiliated";
 
+    /// <summary>The teacher data is locked by another request (lock timeout or deadlock); used with 409, the request may be retried.</summary>
+    public const string AvailabilityTeacherBusy = "availability.teacher.busy";
+
     /// <summary>A section that a placement or a scheduled session refers to cannot be removed; used with 409.</summary>
     public const string AcademicSectionHasPlacements = "academic.section.has_placements";
 
@@ -195,6 +207,30 @@ public static class ErrorCodes
 
     /// <summary>The refusal of a coupling has no reason; used with 422.</summary>
     public const string AcademicCouplingReasonRequired = "academic.coupling.reason_required";
+
+    /// <summary>
+    /// The status of an offering cannot move to the one asked: an offering is marked ready from draft and cancelled from draft or
+    /// ready, and a cancelled offering stays cancelled (P07); used with 409.
+    /// </summary>
+    public const string AcademicOfferingInvalidTransition = "academic.offering.invalid_transition";
+
+    /// <summary>The offering is being changed by another request, which holds its rows; used with 409, and the request can be retried.</summary>
+    public const string AcademicOfferingBusy = "academic.offering.busy";
+
+    /// <summary>
+    /// A section names a student group that is not in the accepted audience of the offering, neither as an audience group nor
+    /// below one (INV-06); used with 422.
+    /// </summary>
+    public const string AcademicSectionGroupNotInAudience = "academic.section.group_not_in_audience";
+
+    /// <summary>A group leaves the audience while a section of the offering still holds it or a group below it (INV-06); used with 409.</summary>
+    public const string AcademicAudienceGroupInSection = "academic.audience.group_in_section";
+
+    /// <summary>
+    /// A warning, not an error: a group that got its first children keeps the size it had as an override, because the size does
+    /// not equal the sum of its children. It is reported in the <c>warnings</c> of the child that was created.
+    /// </summary>
+    public const string AcademicGroupSizeOverrideKept = "academic.group.size_override_kept";
 
     /// <summary>The target of a rule does not exist, or is not in the rule's semester; used with 422.</summary>
     public const string RulesTargetNotFound = "rules.target.not_found";
@@ -228,6 +264,9 @@ public static class ErrorCodes
     /// with see it and the engine applies it there too (SRS-RUL-04).
     /// </summary>
     public const string RulesTeacherShared = "rules.teacher.shared";
+
+    /// <summary>Another request holds the lock the rule write needs (lock timeout or deadlock); used with 409, the request may be retried.</summary>
+    public const string RulesRuleBusy = "rules.rule.busy";
 
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch

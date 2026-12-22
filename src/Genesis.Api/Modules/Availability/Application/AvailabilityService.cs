@@ -38,7 +38,7 @@ internal sealed class AvailabilityService(IAuditWriter audit, ISemesterCalendar 
         }
 
         var rows = await ReadAsync(db, teacherId, semesterId, ct);
-        return AvailabilityResult.Success(ToInfo(teacherId, semesterId, rows, editedOnBehalf: false));
+        return AvailabilityResult.Success(ToInfo(teacherId, semesterId, rows, await LastEditedOnBehalfAsync(db, teacherId, semesterId, ct)));
     }
 
     public async Task<AvailabilityResult<AvailabilityInfo>> ReplaceAsync(
@@ -72,6 +72,11 @@ internal sealed class AvailabilityService(IAuditWriter audit, ISemesterCalendar 
             return AvailabilityValidation.NotFound<AvailabilityInfo>("semester");
         }
 
+        // Replacements of a teacher's availability run one at a time, behind a lock on the teacher's row: the interval rows have no
+        // constraint that would stop two writers that both passed the tag from leaving the union of their intervals, so the second
+        // waits here and then sees a stale tag.
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM (SELECT id FROM genesis.teacher WHERE id = {teacherId} FOR NO KEY UPDATE) AS locked", ct);
         var current = await ReadAsync(db, teacherId, semesterId, ct);
         if (precondition is not null && precondition(Tag(teacherId, semesterId, current)) is { } refused)
         {
@@ -120,6 +125,18 @@ internal sealed class AvailabilityService(IAuditWriter audit, ISemesterCalendar 
             .Where(t => t.IsActive && (t.FacultyId == facultyId || db.Assignments.Any(a => a.TeacherId == t.Id && a.FacultyId == facultyId)))
             .CountAsync(t => db.Intervals.Any(i => i.TeacherId == t.Id && i.SemesterId == semesterId), ct);
     }
+
+    // Whether the last replacement of the availability, as the audit trail records it, was made on behalf of the teacher.
+    private static async Task<bool> LastEditedOnBehalfAsync(AvailabilityDbContext db, Guid teacherId, Guid semesterId, CancellationToken ct) =>
+        await db.Database.SqlQuery<bool>(
+            $"""
+            SELECT COALESCE((
+                SELECT (e.diff ->> 'edited_on_behalf')::boolean
+                  FROM genesis.audit_event e
+                 WHERE e.entity = 'teacher_availability' AND e.entity_id = {teacherId} AND e.semester_id = {semesterId}
+                 ORDER BY e.at DESC, e.id DESC
+                 LIMIT 1), false) AS "Value"
+            """).SingleAsync(ct);
 
     private static async Task<List<TeacherAvailabilityInterval>> ReadAsync(AvailabilityDbContext db, Guid teacherId, Guid semesterId, CancellationToken ct) =>
         await db.Intervals.AsNoTracking()

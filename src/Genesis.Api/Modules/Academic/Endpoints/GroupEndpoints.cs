@@ -55,7 +55,7 @@ internal static class GroupEndpoints
                     (await groups.CreateAsync(body, ct)).ToHttpResult(info =>
                     {
                         ConcurrencyHeaders.SetETag(response, info.ETag);
-                        return TypedResults.Created("/api/v1/groups", info.Group);
+                        return TypedResults.Created($"/api/v1/groups/{info.Group.Id}", info.Group);
                     }))
             .WithName("createGroup")
             .WithTags(AcademicEndpoints.Tag)

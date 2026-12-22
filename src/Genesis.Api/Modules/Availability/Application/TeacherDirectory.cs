@@ -101,7 +101,7 @@ internal sealed class TeacherDirectory(IAuditWriter audit, TeacherAccess access)
             found = await LoadByEmailAsync(again, email, ct);
             if (found is null)
             {
-                return AvailabilityResult.Failed<TeacherUpsert>(StatusCodes.Status409Conflict, ErrorCodes.PreconditionFailed, "The teacher is being changed by another request; try again.");
+                return AvailabilityResult.Failed<TeacherUpsert>(StatusCodes.Status409Conflict, ErrorCodes.AvailabilityTeacherBusy, "The teacher is being changed by another request; try again.");
             }
 
             return await AffiliateExistingAsync(scope, again, found, affiliateFacultyId, role, ct);
@@ -208,7 +208,7 @@ internal sealed class TeacherDirectory(IAuditWriter audit, TeacherAccess access)
         }
 
         if (!standing.CanManage
-            && (patch.FullName is not null || patch.DepartmentId is not null || patch.Employment is not null || patch.IsActive is not null || patch.PrimaryFacultyId is not null))
+            && (patch.FullName is not null || patch.DepartmentId is not null || patch.ClearDepartment is not null || patch.Employment is not null || patch.IsActive is not null || patch.PrimaryFacultyId is not null))
         {
             return AvailabilityResult.Failed<TeacherInfo>(AvailabilityValidation.Forbidden("A teacher changes only their own academic title and preferences."));
         }
@@ -225,6 +225,11 @@ internal sealed class TeacherDirectory(IAuditWriter audit, TeacherAccess access)
         if (patch.Employment is not null)
         {
             AvailabilityValidation.OneOf(patch.Employment, Teacher.Employments, "employment", errors);
+        }
+
+        if (patch.ClearDepartment == true && patch.DepartmentId is not null)
+        {
+            errors["clearDepartment"] = ["Give a department or clear it, not both."];
         }
 
         var preferences = teacher.PreferencesJson;
@@ -245,28 +250,37 @@ internal sealed class TeacherDirectory(IAuditWriter audit, TeacherAccess access)
             return AvailabilityValidation.InvalidResult<TeacherInfo>(errors, "The teacher is not valid.");
         }
 
+        // The old primary faculty may have no assignment row of its own (an import, the seed data): its implicit affiliation,
+        // with the role it was shown with, becomes a row before the primary moves, so the faculty does not silently lose the teacher.
+        var shownRoleOfOldPrimary = TeacherViews.DefaultRole(teacher.Employment);
         teacher.FullName = name!;
         teacher.AcademicTitle = title;
         teacher.Employment = employment;
         teacher.PreferencesJson = preferences;
-        teacher.DepartmentId = patch.DepartmentId ?? teacher.DepartmentId;
+        teacher.DepartmentId = patch.ClearDepartment == true ? null : patch.DepartmentId ?? teacher.DepartmentId;
         teacher.IsActive = patch.IsActive ?? teacher.IsActive;
-        TeacherFacultyAssignment? added = null;
+        var added = new List<TeacherFacultyAssignment>();
         if (patch.PrimaryFacultyId is { } primary && primary != teacher.FacultyId)
         {
+            if (assignments.TrueForAll(a => a.FacultyId != teacher.FacultyId))
+            {
+                added.Add(new TeacherFacultyAssignment(id, teacher.FacultyId, shownRoleOfOldPrimary) { CreatedBy = scope.Context.UserId });
+            }
+
             teacher.FacultyId = primary;
             if (assignments.TrueForAll(a => a.FacultyId != primary))
             {
-                added = new TeacherFacultyAssignment(id, primary, TeacherViews.DefaultRole(employment)) { CreatedBy = scope.Context.UserId };
-                db.Assignments.Add(added);
-                assignments.Add(added);
+                added.Add(new TeacherFacultyAssignment(id, primary, TeacherViews.DefaultRole(employment)) { CreatedBy = scope.Context.UserId });
             }
+
+            db.Assignments.AddRange(added);
+            assignments.AddRange(added);
         }
 
         await db.SaveChangesAsync(ct);
-        if (added is not null)
+        foreach (var row in added)
         {
-            await AuditAssignmentAsync(scope, "create", added, null, ct);
+            await AuditAssignmentAsync(scope, "create", row, null, ct);
         }
 
         return AvailabilityResult.Success(TeacherViews.ToInfo(teacher, assignments));

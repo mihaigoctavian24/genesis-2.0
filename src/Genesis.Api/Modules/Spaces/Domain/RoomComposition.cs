@@ -36,8 +36,9 @@ internal sealed class RoomComposition
 /// <param name="IsVirtual">Whether it is virtual.</param>
 /// <param name="Capacity">Its seats; null for a virtual room.</param>
 /// <param name="IsWhole">Whether it already has parts.</param>
-/// <param name="IsPart">Whether it already is a part of another room.</param>
-internal sealed record RoomShape(Guid Id, Guid BuildingId, bool IsActive, bool IsVirtual, int? Capacity, bool IsWhole, bool IsPart);
+/// <param name="IsPart">Whether it already is a part of any room.</param>
+/// <param name="IsPartElsewhere">Whether it is a part of a room other than the whole being composed.</param>
+internal sealed record RoomShape(Guid Id, Guid BuildingId, bool IsActive, bool IsVirtual, int? Capacity, bool IsWhole, bool IsPart, bool IsPartElsewhere = false);
 
 /// <summary>
 /// The rules of a divisible room (SRS-SPA-09): the parts are in the same building as the whole, active, not virtual, different
@@ -108,6 +109,11 @@ internal static class CompositionRules
             if (part.IsWhole)
             {
                 return "A part cannot itself be divided.";
+            }
+
+            if (part.IsPartElsewhere)
+            {
+                return "A part already belongs to another divisible room.";
             }
 
             if (part.Capacity > whole.Capacity)

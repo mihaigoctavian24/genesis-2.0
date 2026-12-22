@@ -42,6 +42,10 @@ internal static class SpacesErrors
             {
                 "room_number_uk" => Conflict<T>(ErrorCodes.SpacesRoomDuplicate, "The building already has a room with this number."),
                 "building_code_uk" => Conflict<T>(ErrorCodes.SpacesBuildingDuplicate, "A building with this code already exists."),
+                "room_composition_part_uk" => SpacesResult.Failed<T>(
+                    StatusCodes.Status422UnprocessableEntity, ErrorCodes.SpacesRoomCompositionInvalid, "A part already belongs to another divisible room."),
+                "room_composition_pkey" => SpacesResult.Failed<T>(
+                    StatusCodes.Status412PreconditionFailed, ErrorCodes.PreconditionFailed, "The resource changed since it was read; fetch it again and retry."),
                 _ => null,
             },
             CheckViolation when postgres.ConstraintName is "room_capacity_ck" =>
@@ -54,7 +58,7 @@ internal static class SpacesErrors
                 Invalid<T>("The request refers to a row that does not exist."),
             InvalidText or NumericOutOfRange => Invalid<T>("A value is outside what the room data can hold."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
-                Conflict<T>(ErrorCodes.PreconditionFailed, "The room data is being changed by another request; try again."),
+                Conflict<T>(ErrorCodes.SpacesRoomBusy, "The room data is being changed by another request; try again."),
             _ => null,
         };
     }

@@ -75,6 +75,8 @@ internal sealed class CouplingService(
             return AcademicResult.Failed<AudienceInfo>(forbidden);
         }
 
+        // The tag is computed under the offering's lock, so a concurrent replace waits and then sees the tag this one leaves.
+        await OfferingLock.LockAsync(db, offeringId, ct);
         if (precondition is not null)
         {
             await using var current = scope.CreateDbContext<AcademicDbContext>();
@@ -143,6 +145,11 @@ internal sealed class CouplingService(
         if (await SchedulingFacultyLostAsync(db, offering, existing, removed, ct) is { } lost)
         {
             return AcademicResult.Failed<AudienceInfo>(lost);
+        }
+
+        if (await GroupsLeftInSectionsAsync(db, offering, existing, removed, wanted.Value, ct) is { } held)
+        {
+            return AcademicResult.Failed<AudienceInfo>(held);
         }
 
         foreach (var gone in removed)
@@ -457,6 +464,63 @@ internal sealed class CouplingService(
                 new Dictionary<string, string[]> { ["audience"] = [.. lost.Select(l => $"Section {l} is scheduled by a faculty of a group that would leave the audience.")] });
     }
 
+    // INV-06: a group that leaves the audience cannot stay in a section of the offering, nor can a group below it, unless another
+    // audience group that stays accepted still covers it. The secretariat takes it out of the section first.
+    private static async Task<AcademicFailure?> GroupsLeftInSectionsAsync(
+        AcademicDbContext db,
+        CourseOffering offering,
+        List<OfferingAudience> existing,
+        List<OfferingAudience> removed,
+        IReadOnlyList<Wanted> wanted,
+        CancellationToken ct)
+    {
+        if (removed.Count == 0)
+        {
+            return null;
+        }
+
+        var used = await (
+            from sg in db.SectionGroups.AsNoTracking()
+            join s in db.Sections.AsNoTracking() on sg.SectionId equals s.Id
+            join c in db.Components.AsNoTracking() on s.ComponentId equals c.Id
+            where c.OfferingId == offering.Id
+            select new { s.Label, sg.StudentGroupId })
+            .ToListAsync(ct);
+        if (used.Count == 0)
+        {
+            return null;
+        }
+
+        var removedIds = removed.Select(a => a.StudentGroupId).ToHashSet();
+        var staying = existing.Where(a => a.Status == Accepted && !removedIds.Contains(a.StudentGroupId)).Select(a => a.StudentGroupId)
+            .Concat(wanted.Where(w => w.JointType != CrossFaculty).Select(w => w.GroupId))
+            .ToHashSet();
+        var usedIds = used.Select(u => u.StudentGroupId).Distinct().ToList();
+        var programs = await db.Groups.AsNoTracking().Where(g => usedIds.Contains(g.Id)).Select(g => g.ProgramId).Distinct().ToListAsync(ct);
+        var parents = await db.Groups.AsNoTracking()
+            .Where(g => programs.Contains(g.ProgramId))
+            .Select(g => new { g.Id, g.ParentId })
+            .ToDictionaryAsync(g => g.Id, g => g.ParentId, ct);
+
+        var held = used
+            .Where(u =>
+            {
+                var chain = GroupTree.Ancestry(u.StudentGroupId, parents).ToList();
+                return chain.Any(removedIds.Contains) && !chain.Any(staying.Contains);
+            })
+            .Select(u => u.Label)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        return held.Count == 0
+            ? null
+            : new AcademicFailure(
+                StatusCodes.Status409Conflict,
+                ErrorCodes.AcademicAudienceGroupInSection,
+                "A group that would leave the audience is still in a section of the offering; take it out of the section first.",
+                new Dictionary<string, string[]> { ["audience"] = [.. held.Select(l => $"Section {l} holds a group that would leave the audience, or a group below it.")] });
+    }
+
     private async Task<AudienceInfo> LoadAsync(IUnitOfWorkScope scope, AcademicDbContext db, Guid offeringId, CancellationToken ct)
     {
         var rows = await (
@@ -476,18 +540,27 @@ internal sealed class CouplingService(
 
         // A section is made of nodes of the group tree, usually below the year the audience names, so each node is walked up to the audience group that covers it.
         var programIds = rows.Select(r => r.ProgramId).Distinct().ToList();
-        var parents = await db.Groups.AsNoTracking().Where(g => programIds.Contains(g.ProgramId)).Select(g => new { g.Id, g.ParentId }).ToDictionaryAsync(g => g.Id, g => g.ParentId, ct);
+        var tree = await db.Groups.AsNoTracking()
+            .Where(g => programIds.Contains(g.ProgramId))
+            .Select(g => new GroupNode(g.Id, g.ParentId, g.Kind, g.Size))
+            .ToListAsync(ct);
+        var parents = tree.ToDictionary(g => g.Id, g => g.ParentId);
+        var sizes = GroupTreeRules.EffectiveSizes(tree).Effective;
         var audienceGroups = rows.Select(r => r.Audience.StudentGroupId).ToHashSet();
         var sectionsOfGroup = sectionGroups
             .SelectMany(sg => CoveringAudienceGroups(sg.StudentGroupId, parents, audienceGroups).Select(covering => (Covering: covering, sg.SectionId)))
             .ToLookup(x => x.Covering, x => x.SectionId);
         var bySection = new Dictionary<Guid, IReadOnlyList<WarningDto>>();
+        var byUncoveredGroup = new Dictionary<Guid, List<WarningDto>>();
         foreach (var component in components)
         {
-            foreach (var (sectionId, warnings) in await capacity.ForSectionsAsync(scope, component, [.. sections.Where(s => s.ComponentId == component.Id)], ct))
+            var componentSections = sections.Where(s => s.ComponentId == component.Id).ToList();
+            foreach (var (sectionId, warnings) in await capacity.ForSectionsAsync(scope, component, componentSections, ct))
             {
                 bySection[sectionId] = warnings;
             }
+
+            await ProjectUncoveredAsync(scope, component, componentSections, sectionGroups, rows, sectionsOfGroup, sizes, bySection, byUncoveredGroup, ct);
         }
 
         var order = sections.Select((s, i) => (s.Id, i)).ToDictionary(x => x.Id, x => x.i);
@@ -497,7 +570,11 @@ internal sealed class CouplingService(
         {
             IReadOnlyList<WarningDto> warnings = row.Audience.Status == Rejected
                 ? []
-                : [.. sectionsOfGroup[row.Audience.StudentGroupId].Where(bySection.ContainsKey).OrderBy(s => order[s]).SelectMany(s => bySection[s])];
+                :
+                [
+                    .. sectionsOfGroup[row.Audience.StudentGroupId].Distinct().Where(bySection.ContainsKey).OrderBy(s => order[s]).SelectMany(s => bySection[s]),
+                    .. byUncoveredGroup.GetValueOrDefault(row.Audience.StudentGroupId) ?? [],
+                ];
             var a = row.Audience;
             dtos.Add(new AudienceDto(a.StudentGroupId, row.GroupCode, row.ProgramId, row.FacultyId, a.IsPrimary, a.JointType, a.Status, a.RequestedBy, a.AcceptedBy, a.DecidedAt, a.Comment, warnings));
             tags.Add(string.Create(
@@ -506,6 +583,68 @@ internal sealed class CouplingService(
         }
 
         return new AudienceInfo(dtos, AcademicViews.CollectionTag($"audience:{offeringId:N}", tags));
+    }
+
+    // D-26 on the audience itself: a group that is in the audience (proposed or accepted) but in no section of a component yet still
+    // takes seats in it. When the component has one section, the group joins that section, so the section's size with every such
+    // group added is compared with the largest room, and the warning is shown on the section's groups and on the new ones; when the
+    // component has several sections (or none), where the group goes is the secretariat's choice, so only a group that no room can
+    // hold alone is reported. A rejected group takes no seats.
+    private async Task ProjectUncoveredAsync(
+        IUnitOfWorkScope scope,
+        OfferingComponent component,
+        List<ComponentSection> componentSections,
+        List<SectionGroup> sectionGroups,
+        List<AudienceRow> rows,
+        ILookup<Guid, Guid> sectionsOfGroup,
+        IReadOnlyDictionary<Guid, int> sizes,
+        Dictionary<Guid, IReadOnlyList<WarningDto>> bySection,
+        Dictionary<Guid, List<WarningDto>> byUncoveredGroup,
+        CancellationToken ct)
+    {
+        var ids = componentSections.Select(s => s.Id).ToHashSet();
+        var uncovered = rows
+            .Where(r => r.Audience.Status != Rejected && !sectionsOfGroup[r.Audience.StudentGroupId].Any(ids.Contains))
+            .OrderBy(r => r.GroupCode, StringComparer.Ordinal)
+            .ToList();
+        if (uncovered.Count == 0)
+        {
+            return;
+        }
+
+        var largest = await capacity.LargestAsync(scope, component, ct);
+        void Add(Guid group, WarningDto warning)
+        {
+            if (!byUncoveredGroup.TryGetValue(group, out var list))
+            {
+                byUncoveredGroup[group] = list = [];
+            }
+
+            list.Add(warning);
+        }
+
+        if (componentSections is [var only])
+        {
+            var projected = only.ExpectedSize + uncovered.Sum(r => sizes.GetValueOrDefault(r.Audience.StudentGroupId));
+            if (CapacityWarnings.Evaluate(only.Label, projected, largest) is { } warning)
+            {
+                bySection[only.Id] = [warning];
+                foreach (var row in uncovered)
+                {
+                    Add(row.Audience.StudentGroupId, warning);
+                }
+            }
+
+            return;
+        }
+
+        foreach (var row in uncovered)
+        {
+            if (CapacityWarnings.Evaluate(row.GroupCode, sizes.GetValueOrDefault(row.Audience.StudentGroupId), largest) is { } warning)
+            {
+                Add(row.Audience.StudentGroupId, warning);
+            }
+        }
     }
 
     // The key of an audience row is two identifiers, which the entity audit cannot identify; the change is recorded here, on the offering.
@@ -521,7 +660,7 @@ internal sealed class CouplingService(
         string? reason,
         CancellationToken ct)
     {
-        var diff = JsonSerializer.SerializeToDocument(
+        using var diff = JsonSerializer.SerializeToDocument(
             new
             {
                 groupId = row.StudentGroupId,

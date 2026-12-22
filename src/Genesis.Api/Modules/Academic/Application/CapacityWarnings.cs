@@ -14,8 +14,28 @@ namespace Genesis.Api.Modules.Academic.Application;
 /// </summary>
 internal sealed class CapacityWarnings(IRoomService rooms)
 {
+    // The largest room per set of room types, read once per request: an offering's components share few sets, and an Academic
+    // request does not change rooms (code review WR-A-05).
+    private readonly Dictionary<string, int?> _largest = new(StringComparer.Ordinal);
+
     /// <summary>The ways out the warning suggests.</summary>
     public static IReadOnlyList<string> Suggestions { get; } = ["split_section", "virtual_room"];
+
+    /// <summary>The capacity of the largest active, physical, not events-only room of the component's types; null when there is none.</summary>
+    public async Task<int?> LargestAsync(IUnitOfWorkScope scope, OfferingComponent component, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(component);
+
+        var key = string.Join(',', component.RoomTypes.Order(StringComparer.Ordinal));
+        if (!_largest.TryGetValue(key, out var largest))
+        {
+            largest = await rooms.LargestEligibleCapacityAsync(scope, component.RoomTypes, ct);
+            _largest[key] = largest;
+        }
+
+        return largest;
+    }
 
     /// <summary>The warnings of <paramref name="sections"/> of <paramref name="component"/>, by section id; a section without a warning has no entry.</summary>
     public async Task<Dictionary<Guid, IReadOnlyList<WarningDto>>> ForSectionsAsync(
@@ -34,7 +54,7 @@ internal sealed class CapacityWarnings(IRoomService rooms)
             return warnings;
         }
 
-        var largest = await rooms.LargestEligibleCapacityAsync(scope, component.RoomTypes, ct);
+        var largest = await LargestAsync(scope, component, ct);
         foreach (var section in sections)
         {
             if (Evaluate(section.Label, section.ExpectedSize, largest) is { } warning)

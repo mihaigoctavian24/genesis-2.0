@@ -18,7 +18,8 @@ internal static class RoomFeatureEndpoints
                     (await features.ListAsync(ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Features)))
             .WithName("listRoomFeatures")
             .WithTags(SpacesEndpoints.Tag)
-            .WithSummary("Lists the room-feature catalog; answers 304 to a matching If-None-Match.")
+            .WithSummary("Lists the room-feature catalog; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: the catalog names the features a room shows.")
+            .RequireAuthorization()
             .Produces<RoomFeatureDto[]>(StatusCodes.Status200OK)
             .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json");

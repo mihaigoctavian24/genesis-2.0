@@ -18,7 +18,8 @@ internal static class BuildingEndpoints
                     (await buildings.ListAsync(ct)).ToHttpResult(view => ConditionalGet.Respond(request, response, view.ETag, view.Buildings)))
             .WithName("listBuildings")
             .WithTags(SpacesEndpoints.Tag)
-            .WithSummary("Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match.")
+            .WithSummary("Lists the buildings by code, inactive ones included; answers 304 to a matching If-None-Match. Open to every signed-in account on purpose: a timetable shows students where its rooms are.")
+            .RequireAuthorization()
             .Produces<BuildingDto[]>(StatusCodes.Status200OK)
             .ProducesNotModified()
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json");
@@ -55,7 +56,7 @@ internal static class BuildingEndpoints
                         response))
             .WithName("patchBuilding")
             .WithTags(SpacesEndpoints.Tag)
-            .WithSummary("Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building.")
+            .WithSummary("Changes the name, address, location or active flag of a building; needs If-Match. Deactivating is the way to retire a building, once none of its rooms is active (409 otherwise).")
             .RequireAuthorization(Policies.SpacesWrite)
             .WithMetadata(new RequestSizeLimitAttribute(SpacesEndpoints.MaxBodyBytes))
             .Produces<BuildingDto>(StatusCodes.Status200OK)
@@ -63,6 +64,7 @@ internal static class BuildingEndpoints
             .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status404NotFound, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status409Conflict, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status412PreconditionFailed, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
             .Produces<GenesisProblem>(StatusCodes.Status428PreconditionRequired, "application/problem+json");
