@@ -153,7 +153,7 @@ export function RecoveryForm({
           className={limeButtonClass}
         >
           {t("action.retry")}
-          <LimeArrow />
+          <LimeArrow busy={busy} />
         </button>
       </div>
     );
@@ -179,7 +179,7 @@ export function RecoveryForm({
         />
         <button type="submit" disabled={busy} className={limeButtonClass}>
           {t("action.savePassword")}
-          <LimeArrow />
+          <LimeArrow busy={busy} />
         </button>
       </form>
     );
@@ -205,7 +205,7 @@ export function RecoveryForm({
       />
       <button type="submit" disabled={busy} className={limeButtonClass}>
         {t("action.sendCode")}
-        <LimeArrow />
+        <LimeArrow busy={busy} />
       </button>
       <div className="flex w-full justify-center">
         <button type="button" onClick={onBack} className={linkButtonClass}>

@@ -117,7 +117,7 @@ export function EmailCodeForm({
       />
       <button type="submit" disabled={busy} className={limeButtonClass}>
         {submitLabel}
-        <LimeArrow />
+        <LimeArrow busy={busy} />
       </button>
       <div className="flex w-full items-center justify-between gap-3">
         <button

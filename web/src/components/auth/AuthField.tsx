@@ -17,7 +17,7 @@ export function ErrorBanner({ id, children }: { id?: string; children: ReactNode
     <p
       id={id}
       role="alert"
-      className="flex w-full items-start gap-2 rounded-12 bg-c-err-soft px-3 py-2.5 font-ui text-12 font-medium text-c-ink"
+      className="enter-drop flex w-full items-start gap-2 rounded-12 bg-c-err-soft px-3 py-2.5 font-ui text-12 font-medium text-c-ink"
     >
       <AlertIcon className="mt-px size-3.5 shrink-0 text-c-err" />
       <span className="flex-1">{children}</span>
@@ -25,14 +25,23 @@ export function ErrorBanner({ id, children }: { id?: string; children: ReactNode
   );
 }
 
-/** The dark circle with the lime arrow at the end of a lime button. */
-export function LimeArrow() {
+/**
+ * The dark circle with the lime arrow at the end of a lime button. While the button's request is pending the arrow
+ * gives way to a small spinner in the same circle, so the button keeps its size and its label.
+ */
+export function LimeArrow({ busy = false }: { busy?: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className="flex size-7.5 shrink-0 items-center justify-center rounded-full bg-c-on-lime text-c-lime"
+      data-lime-arrow=""
+      className="relative flex size-7.5 shrink-0 items-center justify-center rounded-full bg-c-on-lime text-c-lime"
     >
-      <ArrowRightIcon className="size-3.75" />
+      <ArrowRightIcon
+        className={`size-3.75 transition-opacity duration-(--motion-exit) ${busy ? "opacity-0" : ""}`}
+      />
+      {busy ? (
+        <span className="absolute inset-2 rounded-full border-[1.5px] border-current border-t-transparent spin" />
+      ) : null}
     </span>
   );
 }
@@ -86,7 +95,7 @@ export function TextField({
     .join(" ");
   return (
     <>
-      <div className="flex w-full flex-col gap-1.5">
+      <div data-field="" className="flex w-full flex-col gap-1.5">
         <label htmlFor={id} className={fieldLabelClass}>
           {label}
         </label>
@@ -138,7 +147,7 @@ export function PasswordField({ showLabel, ...props }: PasswordFieldProps) {
           aria-pressed={shown}
           aria-controls={props.id}
           onClick={() => setShown((value) => !value)}
-          className="-mr-2 flex size-8 shrink-0 items-center justify-center rounded-full text-c-text-2 hover:text-c-ink focus-visible:outline-2 focus-visible:outline-c-ink"
+          className="-mr-2 flex size-8 shrink-0 items-center justify-center rounded-full text-c-text-2 transition-colors duration-(--motion-enter) hover:text-c-ink focus-visible:outline-2 focus-visible:outline-c-ink"
         >
           {shown ? <EyeOffIcon className="size-4" /> : <EyeIcon className="size-4" />}
         </button>
@@ -177,7 +186,7 @@ export function CodeField({
   const active = Math.min(value.length, length - 1);
   return (
     <>
-      <div className="flex w-full flex-col gap-1.5">
+      <div data-field="" className="flex w-full flex-col gap-1.5">
         <label htmlFor={id} className={fieldLabelClass}>
           {label}
         </label>
@@ -192,12 +201,15 @@ export function CodeField({
                   error ? "contour-err" : current ? "contour-ink" : "contour"
                 }`}
               >
-                {value[index] ??
-                  (current && value.length < length ? (
-                    <span className="h-4.5 w-[1.5px] bg-c-ink" />
-                  ) : (
-                    ""
-                  ))}
+                {value[index] !== undefined ? (
+                  <span key={value[index]} className="enter-digit">
+                    {value[index]}
+                  </span>
+                ) : current && value.length < length ? (
+                  <span className="caret-blink h-4.5 w-[1.5px] bg-c-ink" />
+                ) : (
+                  ""
+                )}
               </div>
             );
           })}
@@ -214,7 +226,7 @@ export function CodeField({
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, length))}
-            className="absolute inset-0 h-full w-full cursor-text opacity-0"
+            className="absolute inset-0 h-full w-full cursor-text text-[16px] opacity-0"
           />
         </div>
       </div>

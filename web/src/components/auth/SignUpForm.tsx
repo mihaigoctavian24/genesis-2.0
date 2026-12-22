@@ -127,7 +127,7 @@ export function SignUpForm({
       />
       <button type="submit" disabled={busy} className={limeButtonClass}>
         {t("action.createAccount")}
-        <LimeArrow />
+        <LimeArrow busy={busy} />
       </button>
       <div className="flex w-full justify-center">
         <button type="button" onClick={onBack} className={linkButtonClass}>

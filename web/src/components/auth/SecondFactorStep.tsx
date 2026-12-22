@@ -197,7 +197,7 @@ export function SecondFactorStep({ onDone, onCancel, cancelLabel }: SecondFactor
       />
       <button type="submit" disabled={busy || mode.kind === "loading"} className={limeButtonClass}>
         {t("action.verify")}
-        <LimeArrow />
+        <LimeArrow busy={busy} />
       </button>
       {cancel}
     </form>

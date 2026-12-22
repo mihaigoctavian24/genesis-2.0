@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon, LogInIcon } from "./icons";
+import { afterAnimations, canMorph } from "./motion";
+import { followVisualViewport } from "./visual-viewport";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -18,10 +28,15 @@ interface AuthDialogProps {
    * enrolled, a new password being chosen), so a stray click does not throw away what the user has done.
    */
   dismissOnVeil?: boolean;
+  /**
+   * Whether the caller grows the window out of its opener and shrinks it back through a view transition (on a wide
+   * screen with motion allowed, `canMorph`); the window then carries the shared name and skips its own exit.
+   */
+  morph?: boolean;
   children: ReactNode;
 }
 
-/** Makes every other child of `body` inert while the dialog is open; returns the undo. */
+/** Makes every other child of `body` inert while the dialog is open; returns the undo, which runs once. */
 function isolate(host: HTMLElement): () => void {
   const changed: Element[] = [];
   for (const element of document.body.children) {
@@ -31,7 +46,7 @@ function isolate(host: HTMLElement): () => void {
     }
   }
   return () => {
-    for (const element of changed) {
+    for (const element of changed.splice(0)) {
       element.removeAttribute("inert");
     }
   };
@@ -41,7 +56,15 @@ function isolate(host: HTMLElement): () => void {
  * The sign-in window (T1 frames „fereastra deschisă”): a 400 px window centred over the blurred veil of the scene;
  * on a phone, a sheet 8 px from the edges with a handle. It is rendered in a layer of its own, makes the rest of the
  * page inert, keeps Tab and Escape working even when focus has fallen out of it (a button that became disabled),
- * and returns focus to whatever opened it.
+ * and returns focus to whatever opened it. While the software keyboard is open, the layer sits on the visible part of
+ * the screen (iOS lays the keyboard over the page instead of resizing it) and the window scrolls inside itself to
+ * keep the focused field, with its form's button when both fit, in view (`followVisualViewport`).
+ *
+ * Motion (P11 · Mișcare): the veil fades in while the window enters (scale 0.98 -> 1, 8 px rise; the sheet slides up
+ * on a phone); a close plays the reverse in 160 ms before `onClose`, with the page already live again and focus back
+ * on the opener, so the animation never holds focus. When the window grows out of its button through a view
+ * transition (`morph`), the caller animates the close and `onClose` runs at once. The body follows the height of
+ * its content, so switching between steps never jumps.
  */
 export function AuthDialog({
   title,
@@ -49,11 +72,17 @@ export function AuthDialog({
   onClose,
   icon,
   dismissOnVeil = true,
+  morph = false,
   children,
 }: AuthDialogProps) {
   const titleId = useId();
+  const layer = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
+  const restoreRef = useRef<() => void>(undefined);
+  const closing = useRef(false);
   // Read during the first render, before the forms inside move focus to their first field.
   const [opener] = useState(() =>
     typeof document !== "undefined" && document.activeElement instanceof HTMLElement
@@ -80,6 +109,7 @@ export function AuthDialog({
     }
     document.body.append(host);
     const restore = isolate(host);
+    restoreRef.current = restore;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -90,6 +120,52 @@ export function AuthDialog({
     };
   }, [host, opener]);
 
+  // The body keeps its height while the content changes, then moves to the new one (CSS transition, 240 ms). At rest
+  // the height is automatic and nothing is clipped, so the shadows and focus rings of the forms stay whole.
+  useLayoutEffect(() => {
+    const outer = body.current;
+    const inner = content.current;
+    if (!outer || !inner || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    let last = inner.offsetHeight;
+    let timer: number | undefined;
+    const release = () => {
+      outer.style.height = "";
+      outer.style.overflow = "";
+    };
+    const observer = new ResizeObserver(() => {
+      const next = inner.offsetHeight;
+      const from = outer.style.height ? outer.getBoundingClientRect().height : last;
+      last = next;
+      if (Math.abs(next - from) < 1 || getComputedStyle(outer).transitionDuration === "0s") {
+        release();
+        return;
+      }
+      outer.style.overflow = "hidden";
+      outer.style.height = `${from}px`;
+      void outer.offsetHeight;
+      outer.style.height = `${next}px`;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(release, 320);
+    });
+    observer.observe(inner);
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  // iOS lays the keyboard over the page instead of resizing it: the layer follows the visible part of the screen.
+  useLayoutEffect(() => {
+    if (!layer.current || !panel.current) {
+      return;
+    }
+    return followVisualViewport(layer.current, panel.current);
+  }, []);
+
+  const onEscape = useEffectEvent(() => requestClose());
+
   useEffect(() => {
     const node = panel.current;
     if (node && !node.contains(document.activeElement)) {
@@ -97,9 +173,12 @@ export function AuthDialog({
     }
 
     function onKeyDown(event: KeyboardEvent) {
+      if (closing.current) {
+        return;
+      }
       if (event.key === "Escape") {
         event.stopPropagation();
-        onCloseRef.current();
+        onEscape();
         return;
       }
       if (event.key !== "Tab" || !panel.current) {
@@ -129,18 +208,37 @@ export function AuthDialog({
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, []);
 
+  /** Plays the exit (unless the caller morphs the window back into its button), then closes. */
+  function requestClose() {
+    if (closing.current) {
+      return;
+    }
+    if (morph && canMorph()) {
+      onCloseRef.current();
+      return;
+    }
+    closing.current = true;
+    restoreRef.current?.();
+    opener?.focus();
+    layer.current?.setAttribute("data-closing", "");
+    afterAnimations(layer.current, () => onCloseRef.current());
+  }
+
   if (!host) {
     return null;
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-end justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:items-center md:p-0">
+    <div
+      ref={layer}
+      className="fixed inset-0 z-40 flex items-end justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-fit:bottom-auto data-fit:top-(--vv-top) data-fit:h-(--vv-height) data-keyboard:pb-2 md:items-center md:p-0"
+    >
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-c-scrim backdrop-blur-[2px] md:inset-4 md:rounded-28"
+        className="auth-veil absolute inset-0 bg-c-scrim backdrop-blur-[2px] md:inset-4 md:rounded-28"
         onClick={() => {
           if (dismissOnVeil) {
-            onClose();
+            requestClose();
           }
         }}
       />
@@ -149,7 +247,7 @@ export function AuthDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[calc(100dvh-1rem)] w-full flex-col gap-3.5 overflow-y-auto rounded-28 bg-c-raised px-5 pb-6 shadow-dialog md:max-h-[calc(100dvh-2rem)] md:w-100 md:p-6"
+        className={`auth-panel relative flex max-h-[calc(var(--vv-height,100dvh)-1rem)] w-full flex-col gap-3.5 overflow-y-auto overscroll-contain rounded-28 bg-c-raised px-5 pb-6 shadow-dialog md:max-h-[calc(100dvh-2rem)] md:w-100 md:p-6 ${morph ? "md:[view-transition-name:auth-window]" : ""}`}
       >
         <div aria-hidden="true" className="flex h-2.5 shrink-0 items-end justify-center md:hidden">
           <span className="h-1 w-9 rounded-2 bg-c-text-3" />
@@ -161,19 +259,25 @@ export function AuthDialog({
           >
             {icon ?? <LogInIcon className="size-4" />}
           </span>
-          <h2 id={titleId} className="flex-1 font-display text-20 font-medium text-c-ink">
+          <h2
+            key={title}
+            id={titleId}
+            className="enter-fade flex-1 font-display text-20 font-medium text-c-ink"
+          >
             {title}
           </h2>
           <button
             type="button"
             aria-label={closeLabel}
-            onClick={() => onClose()}
+            onClick={requestClose}
             className="glass-button rim size-11 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c-ink"
           >
             <CloseIcon className="size-4" />
           </button>
         </div>
-        {children}
+        <div ref={body} className="auth-body shrink-0">
+          <div ref={content}>{children}</div>
+        </div>
       </div>
     </div>,
     host,

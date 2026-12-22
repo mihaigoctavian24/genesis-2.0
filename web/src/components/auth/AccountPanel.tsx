@@ -21,7 +21,7 @@ function capitalise(text: string, locale: string): string {
 
 /**
  * The home screen of the signed-in person, from `GET /me` (T1 frame „student fără grupă”: the greeting, the role
- * line and the state card). It only displays and navigates: every rule is enforced by the API, never by this screen.
+ * line and the state card, which rises in gently). It only displays and navigates: every rule is enforced by the API, never by this screen.
  */
 export function AccountPanel({ invitation = false }: { invitation?: boolean }) {
   const t = useTranslations("Auth");
@@ -124,7 +124,7 @@ export function AccountPanel({ invitation = false }: { invitation?: boolean }) {
     body = (
       <>
         {invitation && institution.data ? (
-          <p className="w-full text-center font-ui text-13 text-c-ink md:w-120">
+          <p className="enter-rise w-full text-center font-ui text-13 text-c-ink md:w-120">
             {t("identity.welcome", { institution: institution.data.name })}
             {roleNames.length > 0 ? ` ${t("identity.welcomeRoles", { roles })}` : ""}
           </p>

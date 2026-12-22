@@ -6,7 +6,21 @@
  */
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+/*
+ * The dark theme (P11 · Modul luminos și modul întunecat): a saved choice puts `dark` or `light` on the root
+ * (src/lib/theme); without one the system decides through `prefers-color-scheme`, with no script, so the first
+ * paint is right and an operating-system switch applies live.
+ */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+}
 
 :root {
   --c-canvas: #e7e6e2;
@@ -139,75 +153,79 @@
   --c-on-badge: #ffffff;
 }
 
-.dark {
-  color-scheme: dark;
-  --c-canvas: #0f0f11;
-  --c-surface: #17171a;
-  --c-raised: #202024;
-  --c-inset: #2a2a2f;
-  --c-line: #ffffff14;
-  --c-ink: #f1f0ec;
-  --c-text-2: #a6a5ab;
-  --c-text-3: #6c6b71;
-  --c-ok: #3fc48e;
-  --c-ok-soft: #183327;
-  --c-warn: #e3a640;
-  --c-warn-soft: #362a14;
-  --c-err: #f06a62;
-  --c-err-soft: #3a1f1d;
-  --c-contrast: #2c2c32;
-  --c-on-contrast: #f1f0ec;
-  --c-on-contrast-2: #ffffff73;
-  --c-highlight: #ffffff0f;
-  --c-shadow: #00000066;
-  --c-active-stroke: #ffffff1f;
-  --c-rail: #09090b;
-  --c-rail-sink: #000000cc;
-  --c-rail-lip: #ffffff14;
-  --c-rail-drop: #00000000;
-  --c-grain: 0.13;
-  --c-rail-drop-1: #00000000;
-  --c-grain-on: 1;
-  --c-well: #0000004d;
-  --c-well-sink: #000000d9;
-  --c-well-lip: #ffffff12;
-  --c-float: #2c2c33;
-  --c-float-top: #3a3a42;
-  --c-float-hi: #ffffff2e;
-  --c-float-shadow: #000000f2;
-  --c-float-ambient: #00000080;
-  --c-glass-tint: #ffffff0a;
-  --c-glass-glow: #ffffff12;
-  --c-glass-rim-hi: #ffffff66;
-  --c-glass-rim-mid: #ffffff0a;
-  --c-glass-rim-mid2: #ffffff05;
-  --c-glass-rim-lo: #ffffff33;
-  --c-glass-inner: #ffffff14;
-  --c-glass-shadow: #00000040;
-  --c-raised-a: #26262bf2;
-  --c-raised-b: #26262be6;
-  --c-sheen: #ffffff08;
-  --c-ledge: #00000066;
-  --c-ledge-pin: #00000066;
-  --c-inner-hi: #ffffff0d;
-  --c-scrim: #17171ab8;
-  --c-inset-0: #2a2a2f00;
-  --c-dot-lip: #ffffff1a;
-  --c-sink: #00000080;
-  --c-ok-ink: #2e9e72;
-  --c-warn-ink: #c98a1e;
-  --c-err-ink: #dd6761;
-  --c-text-3-hc: #a6a5ab;
-  --c-overlap-tint: #f06a6214;
-  --c-overlap-glow: #ffffff33;
-  --c-overlap-rim-hi: #ffb3ade6;
-  --c-overlap-rim-mid: #f06a6299;
-  --c-overlap-rim-mid2: #f06a6280;
-  --c-overlap-rim-lo: #f06a62cc;
-  --c-overlap-inner: #ffffff26;
-  --c-track: #00000040;
-  --c-track-sink: #000000a6;
-  --c-track-lip: #ffffff14;
+:root {
+  color-scheme: light;
+
+  @variant dark {
+    color-scheme: dark;
+    --c-canvas: #0f0f11;
+    --c-surface: #17171a;
+    --c-raised: #202024;
+    --c-inset: #2a2a2f;
+    --c-line: #ffffff14;
+    --c-ink: #f1f0ec;
+    --c-text-2: #a6a5ab;
+    --c-text-3: #6c6b71;
+    --c-ok: #3fc48e;
+    --c-ok-soft: #183327;
+    --c-warn: #e3a640;
+    --c-warn-soft: #362a14;
+    --c-err: #f06a62;
+    --c-err-soft: #3a1f1d;
+    --c-contrast: #2c2c32;
+    --c-on-contrast: #f1f0ec;
+    --c-on-contrast-2: #ffffff73;
+    --c-highlight: #ffffff0f;
+    --c-shadow: #00000066;
+    --c-active-stroke: #ffffff1f;
+    --c-rail: #09090b;
+    --c-rail-sink: #000000cc;
+    --c-rail-lip: #ffffff14;
+    --c-rail-drop: #00000000;
+    --c-grain: 0.13;
+    --c-rail-drop-1: #00000000;
+    --c-grain-on: 1;
+    --c-well: #0000004d;
+    --c-well-sink: #000000d9;
+    --c-well-lip: #ffffff12;
+    --c-float: #2c2c33;
+    --c-float-top: #3a3a42;
+    --c-float-hi: #ffffff2e;
+    --c-float-shadow: #000000f2;
+    --c-float-ambient: #00000080;
+    --c-glass-tint: #ffffff0a;
+    --c-glass-glow: #ffffff12;
+    --c-glass-rim-hi: #ffffff66;
+    --c-glass-rim-mid: #ffffff0a;
+    --c-glass-rim-mid2: #ffffff05;
+    --c-glass-rim-lo: #ffffff33;
+    --c-glass-inner: #ffffff14;
+    --c-glass-shadow: #00000040;
+    --c-raised-a: #26262bf2;
+    --c-raised-b: #26262be6;
+    --c-sheen: #ffffff08;
+    --c-ledge: #00000066;
+    --c-ledge-pin: #00000066;
+    --c-inner-hi: #ffffff0d;
+    --c-scrim: #17171ab8;
+    --c-inset-0: #2a2a2f00;
+    --c-dot-lip: #ffffff1a;
+    --c-sink: #00000080;
+    --c-ok-ink: #2e9e72;
+    --c-warn-ink: #c98a1e;
+    --c-err-ink: #dd6761;
+    --c-text-3-hc: #a6a5ab;
+    --c-overlap-tint: #f06a6214;
+    --c-overlap-glow: #ffffff33;
+    --c-overlap-rim-hi: #ffb3ade6;
+    --c-overlap-rim-mid: #f06a6299;
+    --c-overlap-rim-mid2: #f06a6280;
+    --c-overlap-rim-lo: #f06a62cc;
+    --c-overlap-inner: #ffffff26;
+    --c-track: #00000040;
+    --c-track-sink: #000000a6;
+    --c-track-lip: #ffffff14;
+  }
 }
 
 :root {
@@ -223,6 +241,45 @@
   --c-lime-glow: #d2f56b33;
   --c-lime-inner: #ffffff59;
   --c-on-rail: #ffffff;
+}
+
+/*
+ * Motion tokens (P11 · Mișcare): entrances scale 0.98 -> 1 with opacity in 240 ms ease-out, exits in 160 ms, the
+ * phone sheet in 280 ms. Under `prefers-reduced-motion: reduce` every transition becomes opacity only, in 120 ms,
+ * and continuous animations stop (WCAG 2.3.3): the distances and scales below collapse to none.
+ */
+:root {
+  --motion-enter: 240ms;
+  --motion-exit: 160ms;
+  --motion-sheet: 280ms;
+  --motion-settle: 640ms;
+  --motion-stagger: 60ms;
+  --motion-ease-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --motion-rise: 8px;
+  --motion-scale: 0.98;
+  --motion-lift: -1px;
+  --motion-press: 0.98;
+  --motion-nudge: 3px;
+  --motion-sheet-from: 100%;
+  --motion-settle-scale: 1.02;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-enter: 120ms;
+    --motion-exit: 120ms;
+    --motion-sheet: 120ms;
+    --motion-settle: 0ms;
+    --motion-stagger: 0ms;
+    --motion-rise: 0px;
+    --motion-scale: 1;
+    --motion-lift: 0px;
+    --motion-press: 1;
+    --motion-nudge: 0px;
+    --motion-sheet-from: 0%;
+    --motion-settle-scale: 1;
+  }
 }
 
 @theme inline {
@@ -359,6 +416,9 @@
   --shadow-dialog:
     0 1px 2px var(--c-shadow), 0 24px 48px var(--c-shadow), inset 0 2px 1px var(--c-inner-hi);
   --shadow-lime: 0 4px 14px var(--c-lime-glow), inset 0 1px 1px var(--c-lime-inner);
+  --shadow-lime-hover:
+    0 8px 22px color-mix(in srgb, var(--c-lime) 45%, transparent), 0 2px 6px var(--c-lime-rim-lo),
+    inset 0 1px 1px var(--c-lime-inner);
   --shadow-glass: 0 4px 12px var(--c-glass-shadow), inset 0 0 6px var(--c-glass-inner);
   /* The soft shadow is listed first so it darkens the ledge, as Pencil composites the two. */
   --shadow-card:
@@ -436,6 +496,29 @@
     var(--c-lime-rim-lo) 64.142%,
     var(--c-lime-rim-lo2) 85.355%
   );
+  transition-property: translate, scale, box-shadow, background-color, outline-offset;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
+
+  & > [data-lime-arrow] {
+    transition: translate var(--motion-enter) var(--motion-ease-out);
+  }
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      translate: 0 var(--motion-lift);
+      background-color: color-mix(in srgb, var(--c-lime), #fff 14%);
+      box-shadow: var(--shadow-lime-hover);
+    }
+    &:hover:not(:disabled) > [data-lime-arrow] {
+      translate: var(--motion-nudge) 0;
+    }
+  }
+  &:active:not(:disabled) {
+    translate: 0;
+    scale: var(--motion-press);
+    box-shadow: var(--shadow-lime);
+    transition-duration: var(--motion-exit);
+  }
 }
 
 /* The round glass button (close, search, notifications). */
@@ -461,6 +544,22 @@
     var(--c-glass-rim-mid2) 64.142%,
     var(--c-glass-rim-lo) 85.355%
   );
+  transition-property: background-color, box-shadow, scale, outline-offset;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: color-mix(in srgb, var(--c-glass-tint), var(--c-glass-glow) 60%);
+      box-shadow:
+        0 6px 16px var(--c-glass-shadow),
+        inset 0 0 6px var(--c-glass-inner);
+    }
+  }
+  &:active {
+    scale: var(--motion-press);
+    transition-duration: var(--motion-exit);
+  }
 }
 
 /* The large panel of a screen: rounded, with the light rim and the panel shadow. */
@@ -475,6 +574,9 @@
 @utility contour {
   outline: 1px solid var(--c-line);
   outline-offset: -0.5px;
+  transition-property: outline-color, outline-width, outline-offset, background-color;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
 }
 @utility contour-hi {
   outline: 1px solid var(--c-highlight);
@@ -487,6 +589,9 @@
 @utility contour-err {
   outline: 1.5px solid var(--c-err);
   outline-offset: -0.75px;
+  transition-property: outline-color, outline-width, outline-offset, background-color;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
 }
 
 /* The cover of the sign-in scene in the dark theme: the veils of the approved frames over the illustration. */
@@ -539,6 +644,272 @@
       color-mix(in srgb, var(--c-canvas) 30%, transparent),
       color-mix(in srgb, var(--c-canvas) 30%, transparent)
     );
+}
+
+/* A text action whose underline grows from the left on hover instead of appearing at once. */
+@utility link-grow {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0% 1px;
+  transition-property: background-size, color, outline-offset;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background-size: 100% 1px;
+  }
+  &:disabled {
+    background-size: 0% 1px;
+  }
+}
+
+/*
+ * Entrances. The keyframes animate `transform` while hover and press use `translate` and `scale`, so the two compose;
+ * `backwards` fill keeps the start frame only during a stagger delay and never pins the end state.
+ */
+@keyframes motion-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+@keyframes motion-rise-soft {
+  /* For the largest text of a page (the LCP element), which must never be painted at opacity 0. */
+  from {
+    opacity: 0.35;
+    transform: translateY(var(--motion-rise));
+  }
+}
+@keyframes motion-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise)) scale(var(--motion-scale));
+  }
+}
+@keyframes motion-exit {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-rise) / 2)) scale(var(--motion-scale));
+  }
+}
+@keyframes motion-sheet-in {
+  from {
+    transform: translateY(var(--motion-sheet-from));
+  }
+}
+@keyframes motion-sheet-out {
+  to {
+    transform: translateY(var(--motion-sheet-from));
+  }
+}
+@keyframes motion-settle {
+  from {
+    transform: scale(var(--motion-settle-scale));
+  }
+}
+@keyframes motion-drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-rise) / -2));
+  }
+}
+@keyframes motion-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+@keyframes motion-blink {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes motion-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* A staggered entrance: `--motion-order` is the position of the element in its group. */
+@utility enter-rise {
+  animation: motion-rise var(--motion-enter) var(--motion-ease-out) backwards;
+  animation-delay: calc(var(--motion-order, 0) * var(--motion-stagger));
+}
+@utility enter-rise-soft {
+  animation: motion-rise-soft var(--motion-enter) var(--motion-ease-out) backwards;
+  animation-delay: calc(var(--motion-order, 0) * var(--motion-stagger));
+}
+@utility enter-fade {
+  animation: motion-fade var(--motion-enter) var(--motion-ease-out) backwards;
+  animation-delay: calc(var(--motion-order, 0) * var(--motion-stagger));
+}
+/* A card or panel that appears: scale 0.98 -> 1, opacity, 8 px rise. */
+@utility enter-pop {
+  animation: motion-enter var(--motion-enter) var(--motion-ease-out) backwards;
+  animation-delay: calc(var(--motion-order, 0) * var(--motion-stagger));
+}
+/* The cover settles from a 2% zoom; it is never hidden, so it cannot hold back the first paint. */
+@utility enter-settle {
+  animation: motion-settle var(--motion-settle) var(--motion-ease-out) backwards;
+}
+/* A message that appears under a field: a short drop with a fade, never a shake. */
+@utility enter-drop {
+  animation: motion-drop var(--motion-enter) var(--motion-ease-out) backwards;
+}
+/* A digit typed into a code box. */
+@utility enter-digit {
+  animation: motion-pop var(--motion-exit) var(--motion-ease-out) backwards;
+}
+@utility caret-blink {
+  animation: motion-blink 1.1s steps(1) infinite;
+}
+@utility spin {
+  animation: motion-spin 0.8s linear infinite;
+}
+
+/*
+ * The sign-in window. It enters as a centred window (or, on a phone, a sheet that slides up) over a veil that fades
+ * in; `data-closing` plays the reverse before it is removed. When the window grows out of the button through a
+ * view transition (`data-auth-morph` on the root), the browser animates it instead and these entrances are off.
+ */
+@utility auth-veil {
+  animation: motion-fade var(--motion-enter) var(--motion-ease-out) backwards;
+  [data-closing] > & {
+    animation: motion-fade-out var(--motion-exit) var(--motion-ease-in) forwards;
+  }
+}
+@utility auth-panel {
+  animation: motion-sheet-in var(--motion-sheet) var(--motion-ease-out) backwards;
+  [data-closing] > & {
+    animation: motion-sheet-out var(--motion-exit) var(--motion-ease-in) forwards;
+  }
+  @media (width >= 48rem) {
+    animation: motion-enter var(--motion-enter) var(--motion-ease-out) backwards;
+    [data-closing] > & {
+      animation: motion-exit var(--motion-exit) var(--motion-ease-in) forwards;
+    }
+  }
+  [data-closing] > & {
+    pointer-events: none;
+  }
+}
+/* The body of the window follows the height of its content, so switching steps never jumps. */
+@utility auth-body {
+  transition: height var(--motion-enter) var(--motion-ease-out);
+}
+
+/*
+ * While the window morphs, the veil stays in the page (its backdrop blur only works there) and keeps its own fade;
+ * only the panel hands its motion to the view transition.
+ */
+:root[data-auth-morph] [data-auth-dialog] .auth-panel,
+:root[data-auth-morphed] [data-auth-dialog] .auth-panel {
+  animation: none;
+}
+/*
+ * While the window grows out of the button (or shrinks back into it), the shared box is a card of the window's
+ * surface: the button's picture stays at its own size and fades out, the window's picture is laid over the box
+ * from the top and fades in.
+ */
+::view-transition-group(auth-window) {
+  border-radius: 28px;
+  overflow: clip;
+  background-color: var(--c-raised);
+  box-shadow:
+    0 1px 2px var(--c-shadow),
+    0 24px 48px var(--c-shadow);
+  animation-duration: var(--motion-enter);
+  animation-timing-function: var(--motion-ease-out);
+}
+::view-transition-old(auth-window),
+::view-transition-new(auth-window) {
+  height: 100%;
+}
+::view-transition-old(auth-window) {
+  object-fit: none;
+  animation: motion-fade-out var(--motion-exit) var(--motion-ease-out) both;
+}
+::view-transition-new(auth-window) {
+  object-fit: cover;
+  object-position: top;
+  animation: motion-fade var(--motion-enter) var(--motion-ease-out) both;
+}
+/* Closing swaps the roles: the window's picture is the old one, the button's the new one. */
+:root[data-auth-morph="close"]::view-transition-old(auth-window) {
+  object-fit: cover;
+  object-position: top;
+}
+:root[data-auth-morph="close"]::view-transition-new(auth-window) {
+  object-fit: none;
+  object-position: center;
+}
+:root[data-auth-morph="close"]::view-transition-group(auth-window) {
+  /* No card behind the button at the end: the window's picture fades out, the button's fades in. */
+  background-color: transparent;
+  box-shadow: none;
+  animation-duration: var(--motion-exit);
+  animation-timing-function: var(--motion-ease-in);
+}
+:root[data-auth-morph="close"]::view-transition-old(auth-window) {
+  animation-duration: var(--motion-exit);
+}
+:root[data-auth-morph="close"]::view-transition-new(auth-window) {
+  animation-duration: var(--motion-exit);
+}
+/*
+ * The rest of the page must not cross-fade: a plus-lighter blend of the picture without the veil and the picture
+ * with it flashes. Opening shows the live new page at once (its veil fades in by itself); closing lays the old
+ * picture, veil included, over the new page and fades it out.
+ */
+:root[data-auth-morph]::view-transition-old(root),
+:root[data-auth-morph]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-auth-morph="close"]::view-transition-old(root) {
+  z-index: 1;
+  animation: motion-fade-out var(--motion-exit) var(--motion-ease-in) both;
+}
+
+/*
+ * A saved theme change cross-fades the whole page once, in the entrance time (opacity only, so it holds under
+ * reduced motion too). The first load never animates: the theme is already right at the first paint.
+ */
+:root[data-theme-switch]::view-transition-old(root),
+:root[data-theme-switch]::view-transition-new(root) {
+  animation-duration: var(--motion-enter);
+  animation-timing-function: var(--motion-ease-out);
+}
+
+/* Continuous animations stop under reduced motion (WCAG 2.3.3). */
+@media (prefers-reduced-motion: reduce) {
+  .caret-blink,
+  .spin,
+  .enter-settle {
+    animation: none;
+  }
+  .auth-body {
+    transition: none;
+  }
+  /* The sheet and the window only fade. */
+  .auth-panel {
+    animation-name: motion-fade;
+  }
+  [data-closing] > .auth-panel {
+    animation-name: motion-fade-out;
+  }
 }
 
 @layer base {
