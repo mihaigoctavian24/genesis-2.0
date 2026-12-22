@@ -119,6 +119,31 @@ public sealed class TemplateRoundTripTests
         row["number"].Should().Be("@SUM(A1)");
     }
 
+    [Theory]
+    [InlineData("=1+1")]
+    [InlineData("+cmd")]
+    [InlineData("-5")]
+    [InlineData("@SUM(A1)")]
+    [InlineData("\tcmd")]
+    [InlineData("\rcmd")]
+    public void EveryTextThatASpreadsheetCouldTakeForAFormulaCarriesTheQuotePrefix(string value)
+    {
+        var definition = TemplateDefinitions.Get(ImportKinds.Rooms);
+        var bytes = TemplateWriter.Write(definition, [[value, "1", null, "lab", value]]);
+
+        using var workbook = new XLWorkbook(new MemoryStream(bytes));
+        var sheet = workbook.Worksheet("rooms");
+        sheet.Cell(2, 1).Style.IncludeQuotePrefix.Should().BeTrue();
+        sheet.Cell(2, 2).Style.IncludeQuotePrefix.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("=HYPERLINK(\"x\")", "'=HYPERLINK(\"x\")")]
+    [InlineData("\t1", "'\t1")]
+    [InlineData("Sala 1", "Sala 1")]
+    public void ATextExportPrefixesAValueThatLooksLikeAFormula(string value, string expected) =>
+        SpreadsheetText.ForCsv(value).Should().Be(expected);
+
     public static TheoryData<string> Fillings => [.. ImportKinds.All];
 
     [Theory]

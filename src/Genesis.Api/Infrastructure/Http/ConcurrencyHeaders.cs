@@ -88,14 +88,32 @@ internal static class ConcurrencyHeaders
                                || string.Equals(tag.Tag.Value, currentTag, StringComparison.Ordinal));
     }
 
-    /// <summary>The <c>304</c> answer to a matching <c>If-None-Match</c>: no body, the tag and <c>Cache-Control: private, no-cache</c> so the client revalidates.</summary>
+    /// <summary>The caching of a read that carries an entity tag (P09 §2, ADR-0015): only the caller's own cache, revalidated every time.</summary>
+    public const string RevalidateCacheControl = "private, no-cache";
+
+    /// <summary>The <c>304</c> answer to a matching <c>If-None-Match</c>: no body, and the same tag and caching headers as the <c>200</c>.</summary>
     public static IResult NotModifiedResult(HttpResponse response, string tag)
     {
         ArgumentNullException.ThrowIfNull(response);
-        SetETag(response, tag);
-        response.Headers.CacheControl = "private, no-cache";
+        response.Headers.ETag = tag;
+        response.Headers.CacheControl = RevalidateCacheControl;
+        response.Headers.Vary = HeaderNames.Authorization;
         return TypedResults.StatusCode(StatusCodes.Status304NotModified);
     }
 
-    public static void SetETag(HttpResponse response, string tag) => response.Headers.ETag = tag;
+    /// <summary>
+    /// Sets the <c>ETag</c>. On a read (<c>GET</c>/<c>HEAD</c>) it also sets <c>Cache-Control: private, no-cache</c> and
+    /// <c>Vary: Authorization</c>, so the <c>200</c> and the <c>304</c> carry the same caching headers (RFC 9110 §15.4.5); a
+    /// write keeps the <c>no-store</c> every other API response carries.
+    /// </summary>
+    public static void SetETag(HttpResponse response, string tag)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        response.Headers.ETag = tag;
+        if (HttpMethods.IsGet(response.HttpContext.Request.Method) || HttpMethods.IsHead(response.HttpContext.Request.Method))
+        {
+            response.Headers.CacheControl = RevalidateCacheControl;
+            response.Headers.Vary = HeaderNames.Authorization;
+        }
+    }
 }

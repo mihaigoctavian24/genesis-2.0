@@ -3,7 +3,6 @@ using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Idempotency;
 using Genesis.Api.Infrastructure.ProblemDetails;
-using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Modules.Exchange.Application;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Exchange;
@@ -67,9 +66,8 @@ public static class ImportEndpoints
                 })
             .WithName("uploadImport")
             .WithTags(Tag)
-            .WithSummary("Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit.")
+            .WithSummary("Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit. Each preview spends one of the caller's hourly import permits; a replay of an Idempotency-Key does not.")
             .RequireAuthorization(Policies.ImportsUse)
-            .RequireRateLimiting(RateLimitSetup.Imports)
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaxUploadBytes))
             .WithMetadata(new RequestFormLimitsAttribute { MultipartBodyLengthLimit = MaxUploadBytes })
@@ -83,7 +81,8 @@ public static class ImportEndpoints
                 StatusCodes.Status404NotFound,
                 StatusCodes.Status413PayloadTooLarge,
                 StatusCodes.Status422UnprocessableEntity,
-                StatusCodes.Status429TooManyRequests);
+                StatusCodes.Status429TooManyRequests,
+                StatusCodes.Status503ServiceUnavailable);
 
         v1.MapGet(
                 "/imports/{id:guid}",
@@ -111,7 +110,6 @@ public static class ImportEndpoints
             .WithTags(Tag)
             .WithSummary("Applies a previewed import in one transaction: valid rows are applied, rows with errors are skipped and reported, and a change of the data since the preview stops it with 409.")
             .RequireAuthorization(Policies.ImportsUse)
-            .RequireRateLimiting(RateLimitSetup.Imports)
             .DisableAntiforgery()
             .WithMetadata(new RequestSizeLimitAttribute(MaxCommitBytes))
             .WithIdempotency()
@@ -124,7 +122,8 @@ public static class ImportEndpoints
                 StatusCodes.Status409Conflict,
                 StatusCodes.Status410Gone,
                 StatusCodes.Status422UnprocessableEntity,
-                StatusCodes.Status429TooManyRequests);
+                StatusCodes.Status429TooManyRequests,
+                StatusCodes.Status503ServiceUnavailable);
 
         return v1;
     }
@@ -140,6 +139,7 @@ public static class ImportEndpoints
     }
 
     // Reads the multipart form itself: the framework's form binding turns an oversized body into a 400, and the limit must be a 413.
+    // An oversized body is recognised by its length (declared, or counted while reading), never by the text of an exception.
     private static async Task<(ImportUpload? Upload, IResult? Refusal)> ReadUploadAsync(HttpRequest request, CancellationToken ct)
     {
         if (!request.HasFormContentType)
@@ -147,14 +147,25 @@ public static class ImportEndpoints
             return (null, Malformed("The request must be multipart/form-data."));
         }
 
+        if (request.ContentLength > MaxUploadBytes)
+        {
+            return (null, TooLarge());
+        }
+
+        var counted = new CountingReadStream(request.Body);
+        request.Body = counted;
         IFormCollection form;
         try
         {
             form = await request.ReadFormAsync(ct);
         }
-        catch (InvalidDataException exception) when (exception.Message.Contains("length limit", StringComparison.OrdinalIgnoreCase))
+        catch (BadHttpRequestException exception) when (exception.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
-            return (null, ProblemResults.Problem(StatusCodes.Status413PayloadTooLarge, ErrorCodes.PayloadTooLarge, "The request body is too large."));
+            return (null, TooLarge());
+        }
+        catch (InvalidDataException) when (counted.BytesRead > MaxUploadBytes)
+        {
+            return (null, TooLarge());
         }
         catch (InvalidDataException)
         {
@@ -212,4 +223,52 @@ public static class ImportEndpoints
     }
 
     private static ProblemHttpResult Malformed(string detail) => ProblemResults.Problem(StatusCodes.Status400BadRequest, ErrorCodes.MalformedRequest, detail);
+
+    private static ProblemHttpResult TooLarge() => ProblemResults.Problem(StatusCodes.Status413PayloadTooLarge, ErrorCodes.PayloadTooLarge, "The request body is too large.");
+
+    /// <summary>Counts the bytes read from the request body, so a multipart limit can be told from a malformed body.</summary>
+    private sealed class CountingReadStream(Stream inner) : Stream
+    {
+        public long BytesRead { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Count(inner.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer) => Count(inner.Read(buffer));
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Count(await inner.ReadAsync(buffer.AsMemory(offset, count), cancellationToken));
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            Count(await inner.ReadAsync(buffer, cancellationToken));
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        private int Count(int read)
+        {
+            BytesRead += read;
+            return read;
+        }
+    }
 }

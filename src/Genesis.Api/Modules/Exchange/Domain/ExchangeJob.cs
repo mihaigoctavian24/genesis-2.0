@@ -22,7 +22,8 @@ internal static class JobStatus
 
 /// <summary>
 /// An import job: the uploaded file, its parameters and the report of the preview or the commit. The row is an operational
-/// record, not registry data, so it is not written to the audit trail; the file is personal data and is discarded with the job.
+/// record, not registry data, so it is not written to the audit trail. The file is personal data: it is kept only while the job can
+/// still be committed, and discarded when the job is committed, fails or expires.
 /// </summary>
 internal sealed class ExchangeJob
 {
@@ -60,6 +61,9 @@ internal sealed class ExchangeJob
     public string? InputFilename { get; private set; }
 
     public byte[]? InputFile { get; private set; }
+
+    /// <summary>Drops the uploaded file, for a job that can no longer be committed.</summary>
+    public void DiscardFile() => InputFile = null;
 
     /// <summary>The report as JSON (<c>ImportReportDto</c>).</summary>
     public string? ReportJson { get; set; }

@@ -59,7 +59,11 @@ internal static class ExchangeFiles
     }
 
     /// <summary>Copies a workbook package, replacing or adding the given entries.</summary>
-    public static MemoryStream WithEntries(Stream workbook, params (string Name, byte[] Content)[] replacements)
+    public static MemoryStream WithEntries(Stream workbook, params (string Name, byte[] Content)[] replacements) =>
+        WithEntries(workbook, CompressionLevel.Optimal, replacements);
+
+    /// <summary>Copies a workbook package with the given compression, replacing or adding the given entries.</summary>
+    public static MemoryStream WithEntries(Stream workbook, CompressionLevel level, params (string Name, byte[] Content)[] replacements)
     {
         var entries = new List<(string Name, byte[] Content)>();
         using (var archive = new ZipArchive(workbook, ZipArchiveMode.Read, leaveOpen: true))
@@ -79,10 +83,24 @@ internal static class ExchangeFiles
         }
 
         entries.AddRange(replacements);
-        return Zip(entries);
+        return Zip(entries, level);
     }
 
     public static byte[] Utf8(string text) => Encoding.UTF8.GetBytes(text);
+
+    /// <summary>The <c>[Content_Types].xml</c> of <paramref name="workbook"/> with <paramref name="declarations"/> added before its end.</summary>
+    public static byte[] ContentTypesWith(Stream workbook, string declarations)
+    {
+        string text;
+        using (var archive = new ZipArchive(workbook, ZipArchiveMode.Read, leaveOpen: true))
+        using (var reader = new StreamReader(archive.GetEntry("[Content_Types].xml")!.Open()))
+        {
+            text = reader.ReadToEnd();
+        }
+
+        workbook.Position = 0;
+        return Utf8(text.Replace("</Types>", declarations + "</Types>", StringComparison.Ordinal));
+    }
 
     public static MemoryStream Csv(string text, bool bom = false)
     {

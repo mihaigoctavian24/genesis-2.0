@@ -171,6 +171,22 @@ public sealed class CsvReaderTests
     }
 
     [Fact]
+    public void AValueUnderABlankHeaderFieldIsAnIssue()
+    {
+        var table = Read("building_code;number;;floor;room_type\nA;1;stray;1;lab");
+
+        table.Issues.Should().ContainSingle().Which.Should().Match<ImportIssue>(i => i.Row == 2 && i.Column == null && i.Severity == ImportSeverity.Error);
+    }
+
+    [Fact]
+    public void AValueUnderAnUnknownHeaderIsIgnoredAfterTheHeaderWarning()
+    {
+        var table = Read(Header + ";colour\nA;1;1;lab;x;red");
+
+        table.Issues.Should().ContainSingle().Which.Severity.Should().Be(ImportSeverity.Warning);
+    }
+
+    [Fact]
     public void AMissingRequiredColumnFailsTheFile() =>
         Read("building_code;number\nA;1").FileError!.Code.Should().Be(ErrorCodes.ExchangeImportMissingColumn);
 

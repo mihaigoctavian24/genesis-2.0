@@ -14,7 +14,7 @@ public static partial class RedisSetup
     /// connection keeps retrying in the background (<c>AbortOnConnectFail = false</c>), so a Redis outage at startup or later
     /// degrades to database reads instead of failing the API. Without the setting the API runs with no cache and says so.
     /// </summary>
-    public static WebApplicationBuilder AddGenesisRedis(this WebApplicationBuilder builder)
+    public static IHostApplicationBuilder AddGenesisRedis(this IHostApplicationBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
         var connectionString = builder.Configuration.GetConnectionString(ConnectionStringName);

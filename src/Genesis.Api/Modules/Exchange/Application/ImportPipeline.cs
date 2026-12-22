@@ -14,6 +14,14 @@ internal sealed record ImportRun(ImportReportDto Report, IUnitOfWorkScope Scope)
     public ValueTask DisposeAsync() => Scope.DisposeAsync();
 }
 
+/// <summary>An unexpected failure while a row was applied, with the row; the inner exception is the failure itself.</summary>
+internal sealed class ImportRowException(int row, Exception inner)
+    : Exception($"Applying row {row} of the import failed.", inner)
+{
+    /// <summary>The file row that was being applied.</summary>
+    public int Row { get; } = row;
+}
+
 /// <summary>
 /// The one path that applies an import. A preview and a commit both run <see cref="RunAsync"/>: every row goes through the handler of
 /// the kind (the owner module's port) behind its own savepoint, so a refused row leaves nothing behind. The preview disposes the
@@ -47,8 +55,17 @@ internal sealed class ImportPipeline(IUnitOfWork unitOfWork)
         }
     }
 
-    private static async Task<ImportReportDto> ApplyAsync(IUnitOfWorkScope scope, IRowHandler handler, ImportTable table, ImportContext context, CancellationToken ct)
+    /// <summary>
+    /// Applies every row of <paramref name="table"/> in <paramref name="scope"/>, which the caller opened and owns. An unexpected
+    /// failure of a row surfaces as <see cref="ImportRowException"/> naming the row; the scope must then be rolled back.
+    /// </summary>
+    public static async Task<ImportReportDto> ApplyAsync(IUnitOfWorkScope scope, IRowHandler handler, ImportTable table, ImportContext context, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(handler);
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(context);
+
         var readerErrors = table.Issues
             .Where(i => i.Severity == ImportSeverity.Error)
             .GroupBy(i => i.Row)
@@ -192,17 +209,24 @@ internal sealed class ImportPipeline(IUnitOfWork unitOfWork)
     private static async Task<RowOutcome> ApplyRowAsync(IUnitOfWorkScope scope, IRowHandler handler, ImportRow row, ImportContext context, CancellationToken ct)
     {
         var savepoint = $"r{row.RowNumber}";
-        await scope.Transaction.SaveAsync(savepoint, ct);
 
-        // An exception leaves the scope to the caller, which disposes it and so rolls everything back.
-        var outcome = await handler.ApplyAsync(scope, row, context, ct);
-        if (outcome.Class == RowClass.Error)
+        // An exception leaves the scope to the caller, which disposes it and so rolls everything back; it names the row.
+        try
         {
-            await scope.Transaction.RollbackAsync(savepoint, ct);
-        }
+            await scope.Transaction.SaveAsync(savepoint, ct);
+            var outcome = await handler.ApplyAsync(scope, row, context, ct);
+            if (outcome.Class == RowClass.Error)
+            {
+                await scope.Transaction.RollbackAsync(savepoint, ct);
+            }
 
-        await scope.Transaction.ReleaseAsync(savepoint, ct);
-        return outcome;
+            await scope.Transaction.ReleaseAsync(savepoint, ct);
+            return outcome;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            throw new ImportRowException(row.RowNumber, exception);
+        }
     }
 
     private static ImportReportDto Report(ImportTable table, List<(ImportRow Row, string Key, RowOutcome Outcome)> outcomes)

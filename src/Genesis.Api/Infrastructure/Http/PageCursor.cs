@@ -47,7 +47,7 @@ internal static class PageCursor
     /// <summary>The largest page a request may ask for.</summary>
     public const int MaxLimit = 200;
 
-    /// <summary>The longest cursor string a compound cursor decodes; a longer one was not issued by this API.</summary>
+    /// <summary>The longest cursor string either kind of cursor decodes; a longer one was not issued by this API.</summary>
     public const int MaxKeysCursorLength = 1024;
 
     private const int KeysVersion = 2;
@@ -56,6 +56,13 @@ internal static class PageCursor
 
     private sealed record Payload(long K, Guid Id);
 
+    // A timestamp cursor carries exactly K and Id; a missing or an extra member means another shape (or a forgery), not a restart.
+    private static readonly JsonSerializerOptions StrictPayload = new()
+    {
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+        RespectRequiredConstructorParameters = true,
+    };
+
     private sealed record KeysPayload(int V, List<KeyPart>? Keys);
 
     private sealed record KeyPart(string T, string? S = null, long? N = null, Guid? G = null);
@@ -63,15 +70,23 @@ internal static class PageCursor
     public static string Encode(DateTimeOffset key, Guid id) =>
         Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(new Payload(key.UtcTicks, id)));
 
-    /// <summary>Reads a cursor; false when it is not one this API issued.</summary>
+    /// <summary>Reads a cursor; false when it is not one this API issued (another shape, a missing or extra member, an empty key, too long).</summary>
     public static bool TryDecode(string cursor, out DateTimeOffset key, out Guid id)
     {
         key = default;
         id = default;
+        if (cursor is null || cursor.Length is 0 or > MaxKeysCursorLength)
+        {
+            return false;
+        }
+
         try
         {
-            var payload = JsonSerializer.Deserialize<Payload>(Base64Url.DecodeFromChars(cursor));
-            if (payload is null || payload.K < DateTime.MinValue.Ticks || payload.K > DateTime.MaxValue.Ticks)
+            var payload = JsonSerializer.Deserialize<Payload>(Base64Url.DecodeFromChars(cursor), StrictPayload);
+            if (payload is null
+                || payload.K < DateTime.MinValue.Ticks
+                || payload.K > DateTime.MaxValue.Ticks
+                || (payload.K == 0 && payload.Id == Guid.Empty))
             {
                 return false;
             }

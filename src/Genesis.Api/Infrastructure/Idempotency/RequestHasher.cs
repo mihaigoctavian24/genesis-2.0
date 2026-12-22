@@ -5,7 +5,8 @@ namespace Genesis.Api.Infrastructure.Idempotency;
 
 /// <summary>
 /// The fingerprint of a request for <c>Idempotency-Key</c>: the same key with the same fingerprint is a retry, with another
-/// one a different request. The method and the path are part of it, so one key used on two operations is a reuse.
+/// one a different request. The method and the path with its query string are part of it, so one key used on two operations is a
+/// reuse.
 /// </summary>
 internal static class RequestHasher
 {

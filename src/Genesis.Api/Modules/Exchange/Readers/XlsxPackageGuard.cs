@@ -8,20 +8,33 @@ namespace Genesis.Api.Modules.Exchange.Readers;
 /// <param name="MaxUncompressedBytes">The most bytes all entries may hold together once unpacked.</param>
 /// <param name="MaxCompressionRatio">The highest unpacked-to-packed size ratio of an entry.</param>
 /// <param name="RatioCheckThresholdBytes">Entries smaller than this are exempt from the ratio check, because they cannot be a bomb on their own.</param>
+/// <param name="MaxCellsPerPart">
+/// The most cells (<c>c</c> elements) and the most shared strings (<c>si</c> elements) one part may hold: the row limit and the column
+/// limit of an import, header included. The workbook library loads every cell of a sheet before the row limit can apply, so this
+/// keeps a small, compressible file from filling the memory.
+/// </param>
 internal sealed record XlsxGuardLimits(
     int MaxEntries = 100,
     long MaxUncompressedBytes = 50L * 1024 * 1024,
     int MaxCompressionRatio = 100,
-    long RatioCheckThresholdBytes = 64 * 1024);
+    long RatioCheckThresholdBytes = 64 * 1024,
+    int MaxCellsPerPart = (ImportLimits.MaxDataRows + 1) * ImportLimits.MaxColumns);
 
 /// <summary>
 /// Checks an uploaded .xlsx package before any workbook library opens it: the ZIP magic bytes, the entry count, the unpacked size, the
-/// compression ratio, entry names that escape the package, external-link parts and every XML part for DTDs and external entities.
-/// Every entry is read once through a counter, so the sizes stored in the package cannot understate what the libraries would unpack.
+/// compression ratio, entry names that escape the package, external-link parts, the number of cells and shared strings of a part, and
+/// every XML part for DTDs and external entities. A part is XML when its name ends in <c>.xml</c> or <c>.rels</c>, when
+/// <c>[Content_Types].xml</c> gives it an XML content type, or when it has no content type at all; only parts declared with another
+/// content type (images, printer settings) are skipped. Every entry is read once through a counter, so the sizes stored in the package
+/// cannot understate what the libraries would unpack.
 /// </summary>
 internal static class XlsxPackageGuard
 {
     private static readonly byte[] ZipMagic = [0x50, 0x4B, 0x03, 0x04];
+
+    private const string ContentTypesPart = "[Content_Types].xml";
+    private const string SpreadsheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    private const string ContentTypesNamespace = "http://schemas.openxmlformats.org/package/2006/content-types";
 
     /// <summary>Returns null when the package is acceptable, otherwise the reason it is refused. The stream is rewound afterwards.</summary>
     public static ImportFileError? Check(Stream stream, XlsxGuardLimits? limits = null)
@@ -82,20 +95,21 @@ internal static class XlsxPackageGuard
             }
         }
 
-        if (archive.GetEntry("[Content_Types].xml") is null || archive.GetEntry("xl/workbook.xml") is null)
+        if (archive.GetEntry(ContentTypesPart) is not { } contentTypesEntry || archive.GetEntry("xl/workbook.xml") is null)
         {
             return ImportTable.InvalidFormat("The file is a ZIP archive but not an .xlsx workbook.");
         }
 
+        var contentTypes = new ContentTypes();
         long actualTotal = 0;
-        foreach (var entry in archive.Entries)
+        foreach (var entry in archive.Entries.OrderBy(e => e == contentTypesEntry ? 0 : 1))
         {
             using var raw = entry.Open();
             using var counted = new CountingLimitStream(raw, entry.Length, limits.MaxUncompressedBytes - actualTotal);
 
-            if (IsXmlPart(entry.FullName))
+            if (entry == contentTypesEntry || IsXmlPart(entry.FullName, contentTypes))
             {
-                var error = ReadXml(counted);
+                var error = ReadXml(counted, limits, entry == contentTypesEntry ? contentTypes : null);
                 if (error is not null)
                 {
                     return error;
@@ -126,11 +140,30 @@ internal static class XlsxPackageGuard
         return null;
     }
 
-    private static bool IsXmlPart(string name) =>
-        name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase);
+    // The content type decides, not the extension: a worksheet may be stored as sheet1.dat with an XML content type. A part without
+    // any content type is read as XML too, so only parts declared as something else are skipped.
+    private static bool IsXmlPart(string name, ContentTypes types)
+    {
+        if (name.EndsWith('/'))
+        {
+            return false; // a directory entry has no content
+        }
 
-    /// <summary>Reads the part to its end with DTD processing prohibited and no resolver, so a DOCTYPE or an external entity is refused.</summary>
-    private static ImportFileError? ReadXml(Stream part)
+        if (name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".rels", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var type = types.Of(name);
+        return type is null || type.EndsWith("xml", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Reads the part to its end with DTD processing prohibited and no resolver, so a DOCTYPE or an external entity is refused, and
+    /// counts its cells and shared strings. When <paramref name="contentTypes"/> is given the part is <c>[Content_Types].xml</c> and
+    /// its declarations are collected.
+    /// </summary>
+    private static ImportFileError? ReadXml(Stream part, XlsxGuardLimits limits, ContentTypes? contentTypes)
     {
         var settings = new XmlReaderSettings
         {
@@ -145,9 +178,32 @@ internal static class XlsxPackageGuard
         try
         {
             using var reader = XmlReader.Create(part, settings);
+            long cells = 0;
+            long strings = 0;
             while (reader.Read())
             {
                 // Reading to the end is the check: a DOCTYPE, a malformed document or an oversized part throws.
+                if (reader.NodeType != XmlNodeType.Element)
+                {
+                    continue;
+                }
+
+                if (reader.NamespaceURI == SpreadsheetNamespace)
+                {
+                    if (reader.LocalName == "c" && ++cells > limits.MaxCellsPerPart)
+                    {
+                        return ImportTable.InvalidFormat($"A sheet holds more than {limits.MaxCellsPerPart} cells, more than an import accepts.");
+                    }
+
+                    if (reader.LocalName == "si" && ++strings > limits.MaxCellsPerPart)
+                    {
+                        return ImportTable.InvalidFormat($"The workbook holds more than {limits.MaxCellsPerPart} shared texts, more than an import accepts.");
+                    }
+                }
+                else if (contentTypes is not null && reader.NamespaceURI == ContentTypesNamespace)
+                {
+                    contentTypes.Add(reader.LocalName, reader.GetAttribute("Extension"), reader.GetAttribute("PartName"), reader.GetAttribute("ContentType"));
+                }
             }
         }
         catch (XmlException)
@@ -156,6 +212,42 @@ internal static class XlsxPackageGuard
         }
 
         return null;
+    }
+
+    /// <summary>The content types <c>[Content_Types].xml</c> declares, by extension and by part name.</summary>
+    private sealed class ContentTypes
+    {
+        private readonly Dictionary<string, string> _defaults = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _overrides = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Add(string element, string? extension, string? partName, string? contentType)
+        {
+            if (contentType is null)
+            {
+                return;
+            }
+
+            if (element == "Default" && extension is not null)
+            {
+                _defaults[extension] = contentType;
+            }
+            else if (element == "Override" && partName is not null)
+            {
+                _overrides[partName.TrimStart('/')] = contentType;
+            }
+        }
+
+        public string? Of(string name)
+        {
+            if (_overrides.TryGetValue(name, out var type))
+            {
+                return type;
+            }
+
+            var dot = name.LastIndexOf('.');
+            var slash = name.LastIndexOf('/');
+            return dot > slash && _defaults.TryGetValue(name[(dot + 1)..], out type) ? type : null;
+        }
     }
 
     /// <summary>Passes reads through and throws when more bytes come out than the entry declared or than the package budget allows.</summary>

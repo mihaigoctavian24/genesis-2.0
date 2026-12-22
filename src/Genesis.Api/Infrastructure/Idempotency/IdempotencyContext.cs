@@ -8,7 +8,7 @@ namespace Genesis.Api.Infrastructure.Idempotency;
 /// <param name="UserId">The caller; keys are private to a user.</param>
 /// <param name="Key">The value of the <c>Idempotency-Key</c> header.</param>
 /// <param name="Method">The request method.</param>
-/// <param name="Path">The request path.</param>
+/// <param name="Path">The request path with its query string.</param>
 /// <param name="RequestHash">The fingerprint of the request; null while a multipart request has not been hashed yet.</param>
 public sealed record IdempotencyContext(Guid UserId, string Key, string Method, string Path, byte[]? RequestHash)
 {

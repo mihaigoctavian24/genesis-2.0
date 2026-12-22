@@ -8743,7 +8743,7 @@
         "tags": [
           "Exchange"
         ],
-        "summary": "Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit.",
+        "summary": "Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit. Each preview spends one of the caller's hourly import permits; a replay of an Idempotency-Key does not.",
         "operationId": "uploadImport",
         "parameters": [
           {
@@ -8856,6 +8856,16 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9084,6 +9094,16 @@
           },
           "429": {
             "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11366,6 +11386,14 @@
           "message": {
             "type": "string",
             "description": "An English description."
+          },
+          "row": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The file row being applied when the import failed, when the failure happened on a row.",
+            "format": "int32"
           }
         },
         "description": "Why an import job failed."

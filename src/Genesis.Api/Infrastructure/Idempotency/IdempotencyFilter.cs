@@ -48,7 +48,9 @@ internal sealed class IdempotencyFilter : IEndpointFilter
         }
 
         var caller = http.RequestServices.GetRequiredService<ICallerContext>();
-        var pending = new IdempotencyContext(caller.UserId, key, http.Request.Method, http.Request.Path.Value ?? string.Empty, null);
+        // The query string is part of the operation: the same key on the same path with another query is another request.
+        var target = (http.Request.Path.Value ?? string.Empty) + http.Request.QueryString.Value;
+        var pending = new IdempotencyContext(caller.UserId, key, http.Request.Method, target, null);
         if (IsMultipart(http.Request))
         {
             http.Items[IdempotencyContext.ItemKey] = pending;
@@ -100,6 +102,17 @@ internal sealed class IdempotencyFilter : IEndpointFilter
         var hashed = pending.ForMultipart(fileSha256.Span, fields);
         http.Items[IdempotencyContext.ItemKey] = hashed;
         return await ResolveAsync(http, hashed, ct);
+    }
+
+    /// <summary>
+    /// The stored response of the current request's key, when a request with the same key completed in the meantime; null when the
+    /// caller sent no key, the request is not fingerprinted yet, or nothing is stored. An operation that finds its work already
+    /// claimed by a concurrent request with the same key answers with this instead of a conflict.
+    /// </summary>
+    public static async Task<IResult?> TryReplayAsync(HttpContext http, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        return IdempotencyContext.From(http) is { RequestHash: not null } current ? await ResolveAsync(http, current, ct) : null;
     }
 
     internal static bool IsMultipart(HttpRequest request) =>
