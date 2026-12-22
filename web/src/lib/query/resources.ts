@@ -10,6 +10,20 @@ export const staleTime = {
   default: 60_000,
   me: 5 * 60_000,
   institution: 10 * 60_000,
+  /** Catalogues that change a few times a semester: faculties, programmes, rooms, features. */
+  reference: 15 * 60_000,
+  calendar: 5 * 60_000,
+  /** Screens that aggregate live numbers. */
+  dashboard: 30_000,
+  occupancy: 30_000,
+  /** A booking's hold runs out in minutes, so its lists stay fresh only briefly. */
+  bookings: 15_000,
+  checklist: 30_000,
+  users: 60_000,
+  offerings: 60_000,
+  /** An import job moves from step to step while its page is open. */
+  imports: 5_000,
+  rules: 60_000,
 } as const satisfies Record<string, number>;
 
 /** 401 and 403 answers are decisions, not glitches: the screen reacts to them at once. Anything else is retried twice. */

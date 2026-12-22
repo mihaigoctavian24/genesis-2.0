@@ -1,0 +1,436 @@
+{
+  "auth_unauthenticated": {
+    "message": "Sesiunea ta s-a încheiat.",
+    "action": "Intră din nou"
+  },
+  "auth_forbidden": {
+    "message": "Nu ai dreptul să faci această acțiune.",
+    "action": "Cere accesul de la administrator"
+  },
+  "request_malformed": {
+    "message": "Cererea nu a putut fi înțeleasă de server.",
+    "action": "Reîncarcă pagina și încearcă din nou"
+  },
+  "request_payload_too_large": {
+    "message": "Fișierul sau datele trimise sunt prea mari.",
+    "action": "Alege un fișier mai mic"
+  },
+  "idempotency_key_reused": {
+    "message": "Aceeași acțiune a fost trimisă deja cu alte date.",
+    "action": "Reîncarcă pagina și reia acțiunea"
+  },
+  "resource_not_found": {
+    "message": "Înregistrarea căutată nu mai există.",
+    "action": "Întoarce-te la listă"
+  },
+  "rate_limit_exceeded": {
+    "message": "Ai făcut prea multe cereri într-un timp scurt.",
+    "action": "Așteaptă un minut și încearcă din nou"
+  },
+  "auth_mfa_required": {
+    "message": "Pentru această acțiune e nevoie de a doua verificare.",
+    "action": "Introdu codul din aplicația de autentificare"
+  },
+  "identity_not_provisioned": {
+    "message": "Contul tău nu are încă acces în aplicație.",
+    "action": "Cere o invitație de la secretariat"
+  },
+  "identity_invitation_domain_not_allowed": {
+    "message": "Adresa de email nu aparține unui domeniu al universității.",
+    "action": "Folosește adresa instituțională"
+  },
+  "identity_user_role_not_assignable": {
+    "message": "Nu poți acorda sau retrage acest rol.",
+    "action": "Cere unui administrator să facă schimbarea"
+  },
+  "identity_user_last_admin": {
+    "message": "Schimbarea ar lăsa aplicația fără administrator activ.",
+    "action": "Numește mai întâi un alt administrator"
+  },
+  "identity_user_invalid_transition": {
+    "message": "Starea contului nu permite această schimbare.",
+    "action": "Reîncarcă lista și verifică starea contului"
+  },
+  "identity_concurrent_change": {
+    "message": "Altcineva modifică aceleași conturi chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "identity_invitation_not_pending": {
+    "message": "Invitația nu mai este în așteptare.",
+    "action": "Reîncarcă lista de invitații"
+  },
+  "platform_unexpected": {
+    "message": "A apărut o problemă neașteptată pe server.",
+    "action": "Încearcă din nou; dacă se repetă, trimite codul de referință"
+  },
+  "commitment_overlap": {
+    "message": "Resursa este deja ocupată în acest interval.",
+    "action": "Alege alt interval sau altă resursă"
+  },
+  "commitment_override_coverage": {
+    "message": "Excepția nu acoperă toate săptămânile activității.",
+    "action": "Extinde excepția sau împart-o pe săptămâni"
+  },
+  "commitment_semester_lock_missing": {
+    "message": "Semestrul nu a fost blocat pentru această scriere.",
+    "action": "Încearcă din nou; dacă se repetă, trimite codul de referință"
+  },
+  "commitment_deadlock": {
+    "message": "Două operații s-au blocat reciproc.",
+    "action": "Încearcă din nou"
+  },
+  "commitment_forbidden": {
+    "message": "Nu ai dreptul să schimbi ocuparea acestei resurse.",
+    "action": "Cere accesul de la secretariatul facultății"
+  },
+  "commitment_invalid": {
+    "message": "Ocuparea cerută nu este validă.",
+    "action": "Verifică intervalul și resursa, apoi încearcă din nou"
+  },
+  "commitment_semester_busy": {
+    "message": "Semestrul este în lucru la altcineva chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "validation_failed": {
+    "message": "Unele câmpuri nu sunt completate corect.",
+    "action": "Corectează câmpurile marcate"
+  },
+  "concurrency_precondition_required": {
+    "message": "Modificarea nu spune ce versiune a înregistrării schimbă.",
+    "action": "Reîncarcă pagina și reia modificarea"
+  },
+  "concurrency_precondition_failed": {
+    "message": "Înregistrarea s-a schimbat între timp.",
+    "action": "Reîncarcă și reia modificarea"
+  },
+  "calendar_semester_archived": {
+    "message": "Semestrul este arhivat și nu mai primește modificări.",
+    "action": "Deschide un semestru activ"
+  },
+  "calendar_week_outside_semester": {
+    "message": "Săptămâna cerută e în afara săptămânilor de predare ale semestrului.",
+    "action": "Alege o săptămână din semestru"
+  },
+  "calendar_semester_has_published_timetables": {
+    "message": "Semestrul are orare publicate, deci schimbarea l-ar afecta.",
+    "action": "Retrage orarele publicate sau alege alt semestru"
+  },
+  "calendar_semester_too_many_weeks": {
+    "message": "Semestrul ar avea mai multe săptămâni decât se poate.",
+    "action": "Scurtează intervalul semestrului"
+  },
+  "calendar_delivery_period_in_use": {
+    "message": "Perioada de predare e folosită de alte înregistrări.",
+    "action": "Mută mai întâi activitățile din ea"
+  },
+  "calendar_still_referenced": {
+    "message": "Înregistrarea din calendar e folosită de alte module.",
+    "action": "Elimină mai întâi legăturile către ea"
+  },
+  "calendar_academic_year_label_taken": {
+    "message": "Există deja un an universitar cu această denumire.",
+    "action": "Alege altă denumire"
+  },
+  "calendar_semester_invalid_transition": {
+    "message": "Semestrul nu poate trece în starea cerută.",
+    "action": "Reîncarcă pagina și verifică starea semestrului"
+  },
+  "calendar_time_grid_name_taken": {
+    "message": "Există deja o grilă orară cu acest nume.",
+    "action": "Alege alt nume"
+  },
+  "calendar_exception_already_exists": {
+    "message": "Pentru această dată există deja o excepție de calendar.",
+    "action": "Modifică excepția existentă"
+  },
+  "calendar_semester_already_exists": {
+    "message": "Semestrul există deja pentru acest an universitar.",
+    "action": "Deschide semestrul existent"
+  },
+  "calendar_semester_overlaps": {
+    "message": "Datele semestrului se suprapun cu alt semestru din același an.",
+    "action": "Alege date care nu se suprapun"
+  },
+  "calendar_semester_busy": {
+    "message": "Semestrul este în lucru la altcineva chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "spaces_room_unknown_feature": {
+    "message": "Sala are o dotare care nu e în catalogul de dotări.",
+    "action": "Alege dotările din catalog"
+  },
+  "spaces_room_feature_in_use": {
+    "message": "Dotarea este folosită de săli.",
+    "action": "Scoate-o mai întâi din sălile care o au"
+  },
+  "spaces_room_has_published_occurrences": {
+    "message": "Sala are ore publicate sau rezervări viitoare.",
+    "action": "Mută sau anulează orele din sală, apoi repetă"
+  },
+  "spaces_room_composition_invalid": {
+    "message": "Părțile sălii divizibile încalcă o regulă de compunere.",
+    "action": "Verifică părțile sălii"
+  },
+  "spaces_room_duplicate": {
+    "message": "Clădirea are deja o sală cu acest număr.",
+    "action": "Alege alt număr"
+  },
+  "spaces_building_duplicate": {
+    "message": "Există deja o clădire cu acest cod.",
+    "action": "Alege alt cod"
+  },
+  "spaces_building_has_active_rooms": {
+    "message": "Clădirea mai are săli active.",
+    "action": "Dezactivează mai întâi sălile"
+  },
+  "spaces_room_busy": {
+    "message": "Datele sălii sunt în lucru la altcineva chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "academic_faculty_duplicate": {
+    "message": "Există deja o facultate cu acest cod scurt.",
+    "action": "Alege alt cod"
+  },
+  "academic_department_duplicate": {
+    "message": "Există deja un departament cu acest cod.",
+    "action": "Alege alt cod"
+  },
+  "academic_program_duplicate": {
+    "message": "Facultatea are deja un program cu acest cod.",
+    "action": "Alege alt cod"
+  },
+  "academic_group_duplicate": {
+    "message": "Programul are deja în acest an o grupă cu acest cod.",
+    "action": "Alege alt cod"
+  },
+  "academic_course_duplicate": {
+    "message": "Programul are deja o disciplină cu acest cod.",
+    "action": "Alege alt cod"
+  },
+  "academic_group_invalid_level": {
+    "message": "Grupa nu poate sta sub părintele ales.",
+    "action": "Alege un părinte cu un nivel mai sus"
+  },
+  "academic_group_size_required": {
+    "message": "O grupă fără subgrupe are nevoie de un număr de studenți.",
+    "action": "Completează numărul de studenți"
+  },
+  "academic_group_has_commitments": {
+    "message": "Grupa e folosită de rezervări, secții, audiențe sau studenți.",
+    "action": "Scoate mai întâi legăturile către grupă"
+  },
+  "academic_group_has_children": {
+    "message": "Grupa are subgrupe.",
+    "action": "Șterge mai întâi subgrupele"
+  },
+  "academic_offering_duplicate": {
+    "message": "Disciplina este deja oferită în acest semestru.",
+    "action": "Deschide oferta existentă"
+  },
+  "academic_series_regeneration_conflict": {
+    "message": "Seria de întâlniri e folosită de o plasare sau de o oră programată.",
+    "action": "Mută sau anulează mai întâi plasările"
+  },
+  "academic_component_mask_session_mismatch": {
+    "message": "Săptămânile alese nu sunt cât numărul de ore ale componentei.",
+    "action": "Verifică săptămânile sau numărul de ore"
+  },
+  "availability_teacher_not_affiliated": {
+    "message": "Profesorul nu este afiliat facultății care programează secția.",
+    "action": "Adaugă mai întâi afilierea profesorului"
+  },
+  "availability_teacher_busy": {
+    "message": "Datele profesorului sunt în lucru la altcineva chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "academic_section_has_placements": {
+    "message": "Secția are plasări sau ore programate.",
+    "action": "Mută sau anulează mai întâi plasările"
+  },
+  "academic_section_scheduling_faculty_invalid": {
+    "message": "Facultatea care programează nu e inițiatoarea ofertei și nici în audiența ei.",
+    "action": "Alege una dintre facultățile ofertei"
+  },
+  "academic_section_capacity_exceeded": {
+    "message": "Secția are mai mulți studenți decât cea mai mare sală permisă.",
+    "action": "Împarte secția sau permite o sală mai mare"
+  },
+  "academic_coupling_not_proposed": {
+    "message": "Cuplarea nu mai este în propunere.",
+    "action": "Reîncarcă lista de cuplări"
+  },
+  "academic_coupling_reason_required": {
+    "message": "Refuzul unei cuplări are nevoie de un motiv.",
+    "action": "Scrie motivul refuzului"
+  },
+  "academic_offering_invalid_transition": {
+    "message": "Oferta nu poate trece în starea cerută.",
+    "action": "Reîncarcă pagina și verifică starea ofertei"
+  },
+  "academic_offering_busy": {
+    "message": "Oferta e modificată de altcineva chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "academic_section_group_not_in_audience": {
+    "message": "Grupa aleasă nu face parte din audiența acceptată a ofertei.",
+    "action": "Alege o grupă din audiența ofertei"
+  },
+  "academic_audience_group_in_section": {
+    "message": "Grupa e încă folosită de o secție a ofertei.",
+    "action": "Scoate mai întâi grupa din secție"
+  },
+  "academic_group_size_override_kept": {
+    "message": "Grupa își păstrează numărul de studenți, fiindcă diferă de suma subgrupelor.",
+    "action": "Verifică numărul de studenți al grupei"
+  },
+  "rules_target_not_found": {
+    "message": "Ținta regulii nu există sau nu e în semestrul regulii.",
+    "action": "Alege o țintă din semestrul curent"
+  },
+  "rules_params_invalid": {
+    "message": "Parametrii regulii nu se potrivesc tipului ei.",
+    "action": "Corectează parametrii marcați"
+  },
+  "rules_params_unknown_member": {
+    "message": "Regula are un parametru pe care tipul ei nu îl cunoaște.",
+    "action": "Scoate parametrul necunoscut"
+  },
+  "rules_strength_fixed": {
+    "message": "Tipul regulii are o tărie fixă, care nu se schimbă.",
+    "action": "Lasă tăria stabilită de tip"
+  },
+  "rules_weight_invalid": {
+    "message": "Greutatea regulii nu este validă.",
+    "action": "Dă o greutate între 1 și 1000 numai regulilor flexibile"
+  },
+  "rules_alternate_with_invalid": {
+    "message": "Regula de alternare trebuie să lege două secții ale aceleiași componente bisăptămânale.",
+    "action": "Alege două secții ale aceleiași componente"
+  },
+  "rules_type_invalid": {
+    "message": "Tipul regulii nu există sau nu acceptă această țintă.",
+    "action": "Alege alt tip de regulă"
+  },
+  "rules_contradiction": {
+    "message": "Regula contrazice o regulă obligatorie a aceleiași ținte.",
+    "action": "Verifică regulile țintei"
+  },
+  "rules_teacher_shared": {
+    "message": "Regula pe profesor e valabilă în toată universitatea.",
+    "action": "Verifică și celelalte facultăți ale profesorului"
+  },
+  "rules_rule_busy": {
+    "message": "Regulile sunt modificate de altcineva chiar acum.",
+    "action": "Încearcă din nou peste câteva secunde"
+  },
+  "exchange_import_invalid_format": {
+    "message": "Fișierul nu e un registru sau un tabel text care poate fi citit.",
+    "action": "Descarcă șablonul și completează-l"
+  },
+  "exchange_import_formula_not_allowed": {
+    "message": "Rândul {row}, coloana {column}: celula conține o formulă.",
+    "action": "Înlocuiește formula cu valoarea ei"
+  },
+  "exchange_import_too_many_rows": {
+    "message": "Fișierul are mai multe rânduri decât acceptă un import.",
+    "action": "Împarte fișierul în mai multe importuri"
+  },
+  "exchange_import_missing_column": {
+    "message": "Antetul fișierului nu are coloana {column}.",
+    "action": "Adaugă coloana din șablon"
+  },
+  "exchange_import_unknown_column": {
+    "message": "Antetul fișierului are coloana {column}, pe care șablonul nu o definește.",
+    "action": "Scoate coloana sau ignoră avertismentul"
+  },
+  "exchange_import_stale": {
+    "message": "Datele s-au schimbat între previzualizare și confirmare; nu s-a scris nimic.",
+    "action": "Încarcă fișierul din nou"
+  },
+  "exchange_import_warnings_not_accepted": {
+    "message": "Previzualizarea are avertismente neacceptate.",
+    "action": "Citește avertismentele și bifează acceptarea"
+  },
+  "exchange_import_invalid": {
+    "message": "Fișierul nu are niciun rând valid.",
+    "action": "Corectează rândurile cu erori și încarcă din nou"
+  },
+  "exchange_import_kind_unavailable": {
+    "message": "Încă nu există import pentru acest tip de fișier.",
+    "action": "Alege alt tip de import"
+  },
+  "exchange_job_expired": {
+    "message": "Importul a expirat și fișierul a fost șters.",
+    "action": "Încarcă fișierul din nou"
+  },
+  "exchange_job_invalid_state": {
+    "message": "Importul nu e într-o stare care permite această acțiune.",
+    "action": "Reîncarcă pagina și verifică starea importului"
+  },
+  "exchange_import_failed": {
+    "message": "Importul s-a oprit dintr-o eroare neașteptată.",
+    "action": "Încearcă din nou; dacă se repetă, trimite codul de referință"
+  },
+  "exchange_import_depends_on_row": {
+    "message": "Rândul {row} depinde de un rând cu eroare.",
+    "action": "Corectează mai întâi rândul de care depinde"
+  },
+  "exchange_import_not_an_integer": {
+    "message": "Rândul {row}, coloana {column}: valoarea „{value}” nu e un număr întreg.",
+    "action": "Scrie un număr întreg"
+  },
+  "exchange_import_duplicate_in_file": {
+    "message": "Rândul {row} repetă cheia unui rând anterior din fișier.",
+    "action": "Scoate rândul duplicat"
+  },
+  "exchange_import_reference_not_found": {
+    "message": "Rândul {row}, coloana {column}: „{value}” nu există.",
+    "action": "Adaugă mai întâi înregistrarea sau corectează valoarea"
+  },
+  "exchange_import_account_conflict": {
+    "message": "Rândul {row}: adresa are deja un cont sau o invitație cu alte roluri.",
+    "action": "Folosește rolurile existente sau altă adresă"
+  },
+  "exchange_import_building_created": {
+    "message": "Rândul {row}: clădirea {value} nu există și va fi creată la confirmare.",
+    "action": "Confirmă dacă vrei clădirea nouă"
+  },
+  "identity_privacy_notice_version_mismatch": {
+    "message": "Nota de informare s-a schimbat între timp.",
+    "action": "Reîncarcă pagina și citește versiunea curentă"
+  },
+  "bookings_booking_slot_taken": {
+    "message": "Sala {room} e ocupată în {interval}.",
+    "action": "Arată sălile libere"
+  },
+  "bookings_booking_not_held": {
+    "message": "Rezervarea nu mai e ținută, deci nu poate fi confirmată.",
+    "action": "Reia rezervarea"
+  },
+  "bookings_booking_hold_expired": {
+    "message": "Timpul în care rezervarea a fost ținută a expirat.",
+    "action": "Reia rezervarea"
+  },
+  "bookings_booking_outside_semester": {
+    "message": "Rezervarea cade în afara semestrului {period}.",
+    "action": "Alege o dată din semestru"
+  },
+  "calendar_semester_none_current": {
+    "message": "Niciun semestru nu este curent.",
+    "action": "Alege un semestru din listă"
+  },
+  "unknown": {
+    "message": "A apărut o problemă neașteptată. Cod de referință: {traceId}",
+    "action": "Încearcă din nou"
+  },
+  "field_invalid": "Valoarea nu este validă.",
+  "fallback": {
+    "row": "—",
+    "column": "—",
+    "value": "—",
+    "room": "cerută",
+    "period": "curent",
+    "interval": "intervalul cerut",
+    "traceId": "—"
+  }
+}

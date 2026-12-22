@@ -15,6 +15,21 @@ describe("staleTime registry", () => {
     expect(staleTime.default).toBeGreaterThan(0);
   });
 
+  it("declares a window for every resource family of the data screens", () => {
+    expect(staleTime).toMatchObject({
+      reference: 15 * 60_000,
+      calendar: 5 * 60_000,
+      dashboard: 30_000,
+      occupancy: 30_000,
+      bookings: 15_000,
+      checklist: 30_000,
+      users: 60_000,
+      offerings: 60_000,
+      imports: 5_000,
+      rules: 60_000,
+    });
+  });
+
   it("feeds the query client default", () => {
     expect(makeQueryClient().getDefaultOptions().queries?.staleTime).toBe(staleTime.default);
   });

@@ -109,6 +109,29 @@ describe("ApiError.from", () => {
   });
 });
 
+describe("ApiError carries the problem's members", () => {
+  it("keeps code, status, field errors and named values", () => {
+    const body: GenesisProblem = {
+      code: "bookings.booking.slot_taken",
+      traceId: "t-1",
+      status: 409,
+      errors: { interval: ["taken"] },
+      params: { room: "A101", interval: "Ma 10:00–12:00" },
+    };
+    const error = ApiError.from(new Response(null, { status: 409 }), body);
+    expect(error.code).toBe("bookings.booking.slot_taken");
+    expect(error.status).toBe(409);
+    expect(error.errors).toEqual({ interval: ["taken"] });
+    expect(error.params).toEqual({ room: "A101", interval: "Ma 10:00–12:00" });
+  });
+
+  it("has no params when the problem has none", () => {
+    const error = ApiError.from(new Response(null, { status: 500 }), "boom");
+    expect(error.params).toBeUndefined();
+    expect(error.errors).toBeUndefined();
+  });
+});
+
 describe("week masks from the contract", () => {
   it("builds the mask from `weeks`, which the generated schema types as plain numbers", () => {
     const period: DeliveryPeriodDto = {

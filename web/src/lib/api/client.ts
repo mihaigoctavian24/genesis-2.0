@@ -17,6 +17,20 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 
+  get code(): string {
+    return this.problem.code;
+  }
+
+  /** Field-level messages of a `validation.failed` problem, keyed by field path. */
+  get errors(): Record<string, string[]> | undefined {
+    return this.problem.errors ?? undefined;
+  }
+
+  /** The named values (room, interval, row...) the catalogue message needs. */
+  get params(): Record<string, string> | undefined {
+    return this.problem.params ?? undefined;
+  }
+
   /**
    * Builds the error from a failed response. The body is trusted as a problem only when it looks like one;
    * otherwise (a proxy's HTML or text page, an empty body) a problem is synthesised from the HTTP status.
