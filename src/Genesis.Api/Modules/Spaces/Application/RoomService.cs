@@ -93,7 +93,7 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
                 Floor = (short)create.Floor,
                 Capacity = create.Capacity,
                 FeaturesJson = features.Json,
-                PriorityFacultyId = create.PriorityFacultyId,
+                PriorityFacultyId = create.BookingPolicy == BookingPolicies.Open ? null : create.PriorityFacultyId,
                 BookingPolicy = create.BookingPolicy,
                 EventsOnly = create.EventsOnly,
                 CreatedBy = scope.Context.UserId,

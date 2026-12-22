@@ -66,15 +66,16 @@ public sealed class SRS_AVL_01_AvailabilityApiTests(PostgresFixture fixture) : I
         {
             var (_, tag) = await _data.GetAvailabilityAsync(self, teacher);
             var answers = await Task.WhenAll(
-                _data.PutAvailabilityAsync(self, teacher, [Interval(day: 1, start: "10:00", end: "12:00", kind: "avoid"), Interval(day: 4, start: $"{8 + round:00}:00", end: $"{9 + round:00}:00")], ifMatch: tag),
-                _data.PutAvailabilityAsync(secretariat, teacher, [Interval(day: 1, start: "11:00", end: "13:00", kind: "avoid"), Interval(day: 5, start: $"{8 + round:00}:00", end: $"{9 + round:00}:00")], ifMatch: tag));
+                _data.PutAvailabilityAsync(self, teacher, [Interval(day: 1, start: "10:00", end: "12:00", kind: "avoid"), Interval(day: 4, start: $"{9 + round:00}:00", end: $"{10 + round:00}:00")], ifMatch: tag),
+                _data.PutAvailabilityAsync(secretariat, teacher, [Interval(day: 1, start: "11:00", end: "13:00", kind: "avoid"), Interval(day: 5, start: $"{9 + round:00}:00", end: $"{10 + round:00}:00")], ifMatch: tag));
             var statuses = answers.Select(a => a.StatusCode).ToList();
+            var bodies = string.Join(" | ", await Task.WhenAll(answers.Select(a => a.Content.ReadAsStringAsync(Ct))));
             foreach (var answer in answers)
             {
                 answer.Dispose();
             }
 
-            statuses.Count(c => c == HttpStatusCode.OK).Should().Be(1, because: "the second replacement's tag is stale once the first has written");
+            statuses.Count(c => c == HttpStatusCode.OK).Should().Be(1, because: "the second replacement's tag is stale once the first has written: " + bodies);
             statuses.Should().Contain(HttpStatusCode.PreconditionFailed);
             var stored = (await _data.GetAvailabilityAsync(self, teacher)).Availability.Intervals;
             stored.Count(i => i.Kind == "avoid").Should().Be(1, because: "the two requests are never merged into overlapping intervals");

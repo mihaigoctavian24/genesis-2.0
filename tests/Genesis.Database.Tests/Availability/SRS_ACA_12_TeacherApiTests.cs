@@ -264,7 +264,7 @@ public sealed class SRS_ACA_12_TeacherApiTests(PostgresFixture fixture) : IAsync
         var department = Guid.CreateVersion7();
         await using (var s = await Session.BeginAsync(_data.Academic.Data.Database, DatabaseRoles.Migrator))
         {
-            await s.ExecAsync("INSERT INTO department (id, code, name, home_faculty_id) VALUES ($1, $2, 'Departament de probă', $3)", department, "D" + department.ToString("N")[^8..], _data.F1);
+            await s.ExecAsync("INSERT INTO department (id, code, name, home_faculty_id) VALUES ($1, $2, 'Departament de probă', $3)", department, "D" + department.ToString("N")[^8..].ToUpperInvariant(), _data.F1);
             await s.CommitAsync();
         }
 
