@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Genesis.Api.Infrastructure.ProblemDetails;
-using Genesis.Api.Modules.Exchange.Readers;
 using Genesis.Api.Modules.Academic.Public;
 using Genesis.Api.Modules.Availability.Public;
+using Genesis.Api.Modules.Exchange.Readers;
 using Genesis.Api.Modules.Spaces.Public;
 
 namespace Genesis.Api.Modules.Exchange.Application.Handlers;
