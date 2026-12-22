@@ -249,9 +249,16 @@ export function AuthDialog({
       ref={layer}
       className="fixed inset-0 z-40 flex items-end justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] data-fit:bottom-auto data-fit:top-(--vv-top) data-fit:h-(--vv-height) data-keyboard:pb-2 md:items-center md:p-0"
     >
+      {/*
+        The veil is fixed to the layout viewport, not to the layer: while the keyboard is up the layer shrinks to the
+        visual viewport, but iOS draws its URL pill, the form bar and the keyboard translucent over the page below
+        it, so a veil confined to the layer would leave the cover showing through there. It also runs a screen
+        further down, for the band below the layout viewport that the keyboard covers.
+      */}
       <div
         aria-hidden="true"
-        className="auth-veil absolute inset-0 bg-c-scrim backdrop-blur-[2px] md:inset-4 md:rounded-28"
+        data-auth-veil=""
+        className="auth-veil fixed inset-x-0 top-0 bottom-[-100lvh] bg-c-scrim backdrop-blur-[2px] md:inset-4 md:rounded-28"
         onClick={() => {
           if (dismissOnVeil) {
             requestClose();
