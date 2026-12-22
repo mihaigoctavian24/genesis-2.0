@@ -1,13 +1,17 @@
 import { hasLocale } from "next-intl";
-import { setRequestLocale } from "next-intl/server";
+import { getMessages, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { pickNamespaces } from "@/i18n/load-messages";
 import { routing } from "@/i18n/routing";
 import "../../globals.css";
 import { RootHtml } from "../../root-shell";
 import { Providers } from "./providers";
 
 export { generateMetadata, viewport } from "../../root-shell";
+
+/** The namespaces this route group's client components read. */
+const CLIENT_NAMESPACES = ["Auth", "Common", "Errors", "Meta", "Offline"];
 
 export function generateStaticParams() {
   return routing.locales.map((locale) => ({ locale }));
@@ -26,9 +30,10 @@ export default async function StaticLocaleLayout({
     notFound();
   }
   setRequestLocale(locale);
+  const messages = pickNamespaces(await getMessages(), CLIENT_NAMESPACES);
 
   return (
-    <RootHtml locale={locale}>
+    <RootHtml locale={locale} messages={messages}>
       <Providers>{children}</Providers>
     </RootHtml>
   );

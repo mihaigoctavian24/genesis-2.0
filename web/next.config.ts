@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents: true,
   poweredByHeader: false,
+  // The catalogues are listed from the file system at run time (src/i18n/load-messages.ts), so the standalone build keeps them.
+  outputFileTracingIncludes: { "/**": ["./messages/**"] },
   images: {
     // The sign-in cover is a 5632 px master; phones crop it tall, so they need the large widths too.
     formats: ["image/avif", "image/webp"],

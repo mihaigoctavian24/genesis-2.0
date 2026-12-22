@@ -1,6 +1,6 @@
 import { SerwistProvider } from "@serwist/turbopack/react";
 import type { Metadata, Viewport } from "next";
-import { NextIntlClientProvider } from "next-intl";
+import { NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { geistMono, inter, urbanist } from "@/app/fonts";
@@ -43,10 +43,13 @@ export async function generateMetadata({
 export function RootHtml({
   locale,
   nonce,
+  messages,
   children,
 }: {
   locale: string;
   nonce?: string | undefined;
+  /** The namespaces the client components of the route use (`pickNamespaces`), not the whole catalogue. */
+  messages: AbstractIntlMessages;
   children: ReactNode;
 }) {
   return (
@@ -63,7 +66,7 @@ export function RootHtml({
       </head>
       <body className="font-ui">
         <SerwistProvider swUrl="/serwist/sw.js">
-          <NextIntlClientProvider>{children}</NextIntlClientProvider>
+          <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
         </SerwistProvider>
       </body>
     </html>

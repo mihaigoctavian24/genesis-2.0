@@ -2,8 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NextIntlClientProvider } from "next-intl";
 import { act, createElement, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import en from "../../messages/en.json";
-import ro from "../../messages/ro.json";
+import { catalogue } from "./catalogue";
 
 /*
  * A tiny render helper for component tests (react-dom/client + act), used instead of Testing Library. Tests that
@@ -65,7 +64,7 @@ export async function render(ui: ReactElement, options: RenderOptions = {}): Pro
       createElement(
         QueryProvider,
         { client },
-        createElement(IntlProvider, { locale, messages: locale === "ro" ? ro : en }, ui),
+        createElement(IntlProvider, { locale, messages: catalogue(locale) }, ui),
       ),
     );
   });
