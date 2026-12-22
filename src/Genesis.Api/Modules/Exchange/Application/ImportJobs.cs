@@ -321,6 +321,12 @@ internal sealed class ImportJobs(
                 return await FailAsync(context, job, parameters, http, exception, ct);
             }
 
+            // Nothing would be written: the job stays as it was, whatever else changed.
+            if (report.Valid == 0)
+            {
+                return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no valid row.");
+            }
+
             if (report.Fingerprint != previewed.Fingerprint)
             {
                 await scope.DisposeAsync();
@@ -336,11 +342,6 @@ internal sealed class ImportJobs(
             if (report.Warnings > 0 && !request.AcceptWarnings)
             {
                 return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportWarningsNotAccepted, "The preview has warnings; accept them to apply the import.");
-            }
-
-            if (report.Valid == 0)
-            {
-                return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no valid row.");
             }
 
             var finished = clock.GetUtcNow();
