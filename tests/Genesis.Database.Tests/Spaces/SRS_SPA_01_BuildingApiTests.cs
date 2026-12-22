@@ -179,6 +179,41 @@ public sealed class SRS_SPA_01_BuildingApiTests(PostgresFixture fixture) : IAsyn
             .Should().Be("create,update");
     }
 
+    [Fact]
+    public async Task SRS_SPA_01_a_building_with_active_rooms_is_not_deactivated_until_its_rooms_are()
+    {
+        var building = await _data.CreateBuildingAsync();
+        var (room, roomTag) = await _data.CreateRoomAsync(building.Id, "A1");
+
+        await CalendarApiCalls.ExpectProblemAsync(
+            await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/buildings/{building.Id}", new BuildingPatch(IsActive: false), await TagOfAsync(building.Id)),
+            HttpStatusCode.Conflict,
+            "spaces.building.has_active_rooms",
+            Ct);
+        (await _data.AsSg().GetFromJsonAsync<BuildingDto[]>("/api/v1/buildings", Ct))!.Should().Contain(b => b.Id == building.Id && b.IsActive);
+
+        (await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/rooms/{room.Id}", new RoomPatch(IsActive: false), roomTag)).EnsureSuccessStatusCode();
+        using var retired = await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/buildings/{building.Id}", new BuildingPatch(IsActive: false), await TagOfAsync(building.Id));
+        retired.StatusCode.Should().Be(HttpStatusCode.OK, because: await retired.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
+    public async Task SRS_SPA_01_a_room_of_an_inactive_building_is_not_reactivated()
+    {
+        var building = await _data.CreateBuildingAsync();
+        var (room, roomTag) = await _data.CreateRoomAsync(building.Id, "A1");
+        using var off = await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/rooms/{room.Id}", new RoomPatch(IsActive: false), roomTag);
+        off.EnsureSuccessStatusCode();
+        (await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/buildings/{building.Id}", new BuildingPatch(IsActive: false), await TagOfAsync(building.Id))).EnsureSuccessStatusCode();
+
+        var problem = await CalendarApiCalls.ExpectProblemAsync(
+            await SpacesTestData.SendAsync(_data.AsSg(), HttpMethod.Patch, $"/api/v1/rooms/{room.Id}", new RoomPatch(IsActive: true), off.Headers.ETag!.Tag),
+            HttpStatusCode.UnprocessableEntity,
+            "validation.failed",
+            Ct);
+        problem.Errors!.Keys.Should().Contain("isActive");
+    }
+
     private async Task<string> TagOfAsync(Guid id)
     {
         // The list carries the collection tag; the row tag comes back on the write that created or changed the row, so the

@@ -120,7 +120,7 @@ internal static partial class RoomSearchParser
     private static string[] Types(IReadOnlyList<string>? values, Dictionary<string, string[]> errors)
     {
         var types = (values ?? []).Select(v => v?.Trim() ?? string.Empty).Distinct(StringComparer.Ordinal).ToArray();
-        if (types.Any(type => !RoomTypes.All.Contains(type)) || types.Length > RoomTypes.All.Count)
+        if (types.Any(type => !RoomTypes.All.Contains(type)))
         {
             errors["type"] = ["The type must be one of: " + string.Join(", ", RoomTypes.All) + "."];
             return [];

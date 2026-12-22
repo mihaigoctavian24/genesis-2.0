@@ -5,9 +5,9 @@ using Genesis.Contracts.Spaces;
 namespace Genesis.Api.Modules.Spaces.Application;
 
 /// <summary>
-/// The sort keys of a room search and how they compare. The in-memory filter sorts and pages by them, and the SQL path
-/// issues and reads its cursors with them, so a cursor from one path is valid on the other. A missing key (a virtual room's
-/// capacity, a room without a name) sorts last; text compares ordinally, as the SQL does with the <c>C</c> collation.
+/// The sort keys of a room search, which its cursors carry. The SQL of <see cref="RoomSearch"/> orders by the same keys and is
+/// the only place they are compared (text with the <c>C</c> collation), so the order of the pages and the cursors never differ
+/// between two implementations. A missing key (a virtual room's capacity, a room without a name) sorts last.
 /// </summary>
 internal static class RoomOrder
 {
@@ -33,33 +33,6 @@ internal static class RoomOrder
             RoomSort.Number => keys is [{ Kind: CursorKind.Text }, { Kind: CursorKind.Text }, { Kind: CursorKind.Id }],
             _ => keys is [{ Kind: CursorKind.Text or CursorKind.Null }, { Kind: CursorKind.Text }, { Kind: CursorKind.Text }, { Kind: CursorKind.Id }],
         };
-    }
-
-    /// <summary>Orders two key lists of the same shape: a missing value after any present one, then by value.</summary>
-    public static int Compare(IReadOnlyList<CursorKey> left, IReadOnlyList<CursorKey> right)
-    {
-        ArgumentNullException.ThrowIfNull(left);
-        ArgumentNullException.ThrowIfNull(right);
-
-        for (var i = 0; i < Math.Min(left.Count, right.Count); i++)
-        {
-            var (a, b) = (left[i], right[i]);
-            var order = (a.Kind, b.Kind) switch
-            {
-                (CursorKind.Null, CursorKind.Null) => 0,
-                (CursorKind.Null, _) => 1,
-                (_, CursorKind.Null) => -1,
-                (CursorKind.Number, _) => a.Number.CompareTo(b.Number),
-                (CursorKind.Id, _) => string.CompareOrdinal(a.Id.ToString("N"), b.Id.ToString("N")),
-                _ => string.CompareOrdinal(a.Text, b.Text),
-            };
-            if (order != 0)
-            {
-                return order;
-            }
-        }
-
-        return left.Count.CompareTo(right.Count);
     }
 
     /// <summary>The cursor that follows <paramref name="last"/> under <paramref name="sort"/>.</summary>

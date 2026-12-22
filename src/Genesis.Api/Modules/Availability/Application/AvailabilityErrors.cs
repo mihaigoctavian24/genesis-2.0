@@ -40,8 +40,13 @@ internal static class AvailabilityErrors
 
         return postgres.SqlState switch
         {
-            UniqueViolation when postgres.ConstraintName is EmailIndex or "teacher_faculty_assignment_pk" =>
-                Conflict<T>(ErrorCodes.PreconditionFailed, "The teacher is being changed by another request; try again."),
+            // A concurrent create of the same address: nothing was read with a tag, so the request is simply retried.
+            UniqueViolation when postgres.ConstraintName is EmailIndex =>
+                Conflict<T>(ErrorCodes.AvailabilityTeacherBusy, "The teacher is being created by another request; try again."),
+            // Another request changed the affiliations read with the tag.
+            UniqueViolation when postgres.ConstraintName is "teacher_faculty_assignment_pk" =>
+                AvailabilityResult.Failed<T>(
+                    StatusCodes.Status412PreconditionFailed, ErrorCodes.PreconditionFailed, "The teacher was changed by another request; fetch it again and retry."),
             CheckViolation when postgres.ConstraintName is "semester_archived" =>
                 Conflict<T>(ErrorCodes.CalendarSemesterArchived, "The semester is archived and no longer accepts changes."),
             CheckViolation when postgres.TableName is "teacher" or "teacher_faculty_assignment" or "teacher_availability" =>
@@ -49,7 +54,7 @@ internal static class AvailabilityErrors
             ForeignKeyViolation => ForeignKey<T>(postgres.ConstraintName),
             InvalidText => Invalid<T>("A value is outside what the teacher data can hold."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
-                Conflict<T>(ErrorCodes.PreconditionFailed, "The teacher data is being changed by another request; try again."),
+                Conflict<T>(ErrorCodes.AvailabilityTeacherBusy, "The teacher data is being changed by another request; try again."),
             _ => null,
         };
     }

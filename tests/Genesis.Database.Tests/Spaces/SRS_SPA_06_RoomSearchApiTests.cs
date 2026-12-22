@@ -107,26 +107,22 @@ public sealed class SRS_SPA_06_RoomSearchApiTests(PostgresFixture fixture) : IAs
     }
 
     [Fact]
-    public async Task SRS_SPA_06_the_unfiltered_list_is_cached_until_a_write_drops_it()
+    public async Task SRS_SPA_06_the_search_and_a_read_answer_from_the_database_without_a_cached_room_list()
     {
-        // The host runs on a clock that stands still, and the cache treats an entry made at the very instant of the last
-        // invalidation as dropped; moving the clock on lets the first read be kept.
+        // The rooms are searched and read in SQL (D-08); only the buildings and the feature catalog are cached. A change behind
+        // the API's back is therefore seen at once, with no invalidation, even on a clock that stands still.
         _data.Factory.Clock.Advance(TimeSpan.FromSeconds(1));
         Numbers(await SearchAsync("type=seminar")).Should().Equal("B32");
-
-        // A change behind the API's back is not seen while the cached list stands...
+        Guid id;
         await using (var s = await Session.BeginAsync(_data.Database, DatabaseRoles.Migrator))
         {
-            await s.ExecAsync("UPDATE room SET room_type = 'lab' WHERE number = 'B32'");
+            id = await s.ScalarAsync<Guid>("UPDATE room SET room_type = 'lab' WHERE number = 'B32' RETURNING id");
             await s.CommitAsync();
         }
 
-        Numbers(await SearchAsync("type=seminar")).Should().Equal("B32");
-
-        // ...and is, once the cache is dropped.
-        await _data.Factory.InvalidateReferenceDataAsync("ref:spaces");
         Numbers(await SearchAsync("type=seminar")).Should().BeEmpty();
         Numbers(await SearchAsync("type=lab")).Should().Equal("B32");
+        (await _data.ReadRoomAsync(id)).Room.RoomType.Should().Be("lab");
     }
 
     [Fact]

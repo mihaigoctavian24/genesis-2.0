@@ -16,7 +16,7 @@ namespace Genesis.Api.Modules.Spaces.Application;
 /// commits nothing: the endpoints' services and the import open the scope and commit it, so both apply exactly these
 /// validators. Writes register the cache invalidation to run after the caller commits.
 /// </summary>
-internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows, IAuditWriter audit) : IRoomService
+internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows, SpacesReadScope readScope, IAuditWriter audit) : IRoomService
 {
     private static readonly JsonElement EmptyFeatures = JsonElement.Parse("{}");
 
@@ -65,6 +65,8 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
         await using var db = scope.CreateDbContext<SpacesDbContext>();
         try
         {
+            // A share lock on the building: a concurrent deactivation of the building waits for this room, then refuses.
+            await LockBuildingAsync(db, create.BuildingId, ct);
             var building = await db.Buildings.AsNoTracking().FirstOrDefaultAsync(b => b.Id == create.BuildingId, ct);
             if (building is null)
             {
@@ -120,14 +122,22 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
         await using var db = scope.CreateDbContext<SpacesDbContext>();
         try
         {
+            // The room and the rooms it is composed with are locked before they are read, so a concurrent change of the
+            // composition or of a linked room's capacity waits and is then checked against what this change committed.
+            var (parts, wholes) = await LockCompositionAsync(db, id, [], ct);
             var room = await db.Rooms.FirstOrDefaultAsync(r => r.Id == id, ct);
             if (room is null)
             {
                 return SpacesValidation.NotFound<RoomInfo>("room");
             }
 
-            var buildingCode = await db.Buildings.AsNoTracking().Where(b => b.Id == room.BuildingId).Select(b => b.Code).FirstAsync(ct);
-            var (parts, wholes) = await CompositionOfAsync(db, id, ct);
+            if (patch?.IsActive == true && !room.IsActive)
+            {
+                await LockBuildingAsync(db, room.BuildingId, ct);
+            }
+
+            var building = await db.Buildings.AsNoTracking().Where(b => b.Id == room.BuildingId).Select(b => new { b.Code, b.IsActive }).FirstAsync(ct);
+            var buildingCode = building.Code;
             var tag = SpacesViews.RoomTag(room.Id, room.Version, parts, wholes);
             if (precondition?.Invoke(tag) is { } refused)
             {
@@ -143,7 +153,8 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
             var number = patch.Number is null ? room.Number : SpacesValidation.Required(patch.Number, "number", SpacesValidation.MaxNumberLength, errors);
             var newType = patch.RoomType ?? room.RoomType;
             var newPolicy = patch.BookingPolicy ?? room.BookingPolicy;
-            var newFaculty = patch.PriorityFacultyId ?? room.PriorityFacultyId;
+            // An open room has no priority faculty: one left over from an earlier policy would be stale.
+            var newFaculty = newPolicy == BookingPolicies.Open ? null : patch.PriorityFacultyId ?? room.PriorityFacultyId;
             var newFloor = patch.Floor ?? room.Floor;
             var becomesVirtual = newType == RoomTypes.Virtual && !room.IsVirtual;
             var stopsBeingVirtual = newType != RoomTypes.Virtual && room.IsVirtual;
@@ -155,6 +166,11 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
 
             CheckShape(newType, newFloor, newCapacity, newPolicy, newFaculty, errors);
             var name = patch.Name is null ? room.Name : SpacesValidation.Optional(patch.Name, "name", SpacesValidation.MaxNameLength, errors);
+            if (patch.IsActive == true && !room.IsActive && !building.IsActive)
+            {
+                errors["isActive"] = ["The building is inactive; reactivate the building first."];
+            }
+
             if (errors.Count > 0)
             {
                 return SpacesValidation.InvalidResult<RoomInfo>(errors, "The room is not valid.");
@@ -173,21 +189,23 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
                 room.FeaturesJson = features.Json;
             }
 
-            if (await CompositionConflictAsync(db, room, isVirtual, newCapacity, parts, wholes, ct) is { } conflict)
+            var deactivates = patch.IsActive == false && room.IsActive;
+            if (await CompositionConflictAsync(db, room, isVirtual, newCapacity, deactivates, parts, wholes, ct) is { } conflict)
             {
                 return SpacesResult.Failed<RoomInfo>(
                     StatusCodes.Status422UnprocessableEntity, ErrorCodes.SpacesRoomCompositionInvalid, conflict);
             }
 
-            var deactivates = patch.IsActive == false && room.IsActive;
             var lowersCapacity = newCapacity is { } wanted && room.Capacity is { } current && wanted < current;
             var retypes = newType != room.RoomType;
-            if ((deactivates || lowersCapacity || retypes) && await HasPublishedOccurrencesAsync(db, id, ct))
+            // Keeping a room for events only takes it from planning just as deactivating it does.
+            var becomesEventsOnly = patch.EventsOnly == true && !room.EventsOnly;
+            if ((deactivates || lowersCapacity || retypes || becomesEventsOnly) && await HasPublishedOccurrencesAsync(db, id, ct))
             {
                 return SpacesResult.Failed<RoomInfo>(
                     StatusCodes.Status409Conflict,
                     ErrorCodes.SpacesRoomHasPublishedOccurrences,
-                    "A published timetable still uses the room from today on, so it cannot be deactivated, shrunk or given another type.");
+                    "A published timetable or a future event booking still uses the room, so it cannot be deactivated, shrunk, given another type or kept for events only.");
             }
 
             room.Number = number!;
@@ -231,6 +249,9 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
         await using var db = scope.CreateDbContext<SpacesDbContext>();
         try
         {
+            // The whole, its current and requested parts and their wholes are locked first, in one order: a concurrent change with
+            // the same tag then sees the new parts and a stale tag, and a part claimed by two wholes at once ends up in one only.
+            var (parts, wholes) = await LockCompositionAsync(db, id, partRoomIds, ct);
             var room = await db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct);
             if (room is null)
             {
@@ -238,13 +259,12 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
             }
 
             var existing = await db.RoomCompositions.Where(c => c.WholeRoomId == id).ToListAsync(ct);
-            var (parts, wholes) = await CompositionOfAsync(db, id, ct);
             if (precondition?.Invoke(SpacesViews.RoomTag(room.Id, room.Version, parts, wholes)) is { } refused)
             {
                 return SpacesResult.Failed<RoomInfo>(refused);
             }
 
-            var shapes = await ShapesAsync(db, [id, .. partRoomIds], ct);
+            var shapes = await ShapesAsync(db, id, [id, .. partRoomIds], ct);
             var whole = shapes.GetValueOrDefault(id)!;
             var members = partRoomIds.Where(shapes.ContainsKey).Select(p => shapes[p]).ToList();
             if (CompositionRules.FirstViolation(whole, members, partRoomIds) is { } violation)
@@ -266,14 +286,8 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
             var after = wanted.Order().ToList();
             if (!before.SequenceEqual(after))
             {
-                await audit.WriteAsync(
-                    scope,
-                    new AuditEntry(
-                        "update",
-                        "room_composition",
-                        id,
-                        Diff: JsonSerializer.SerializeToDocument(new Dictionary<string, object> { ["part_room_ids"] = new { old = before, @new = after } })),
-                    ct);
+                using var diff = JsonSerializer.SerializeToDocument(new Dictionary<string, object> { ["part_room_ids"] = new { old = before, @new = after } });
+                await audit.WriteAsync(scope, new AuditEntry("update", "room_composition", id, Diff: diff), ct);
             }
 
             cache.InvalidateAfterCommit(scope, ReferenceTags.Spaces);
@@ -377,8 +391,17 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct) =>
-        [.. (await rows.RoomsAsync(ct)).Where(r => r.Room.IsActive)];
+    public Task<IReadOnlyList<RoomInfo>> ListActiveAsync(CancellationToken ct) =>
+        readScope.ReadAsync<IReadOnlyList<RoomInfo>>(
+            async scope =>
+            {
+                var page = await RoomSearch.SearchAsync(
+                    scope,
+                    new RoomSearchCriteria { Active = true, Purpose = RoomPurpose.All, IncludeVirtual = true, Sort = RoomSort.Number },
+                    ct);
+                return [.. page.Value.Items];
+            },
+            ct);
 
     /// <inheritdoc />
     public async Task<SpacesResult<RoomSearchCriteria>> ParseSearchAsync(RoomSearchQuery query, CancellationToken ct)
@@ -389,11 +412,15 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
     }
 
     /// <inheritdoc />
-    public async Task<SpacesResult<RoomSearchPage>> SearchAsync(RoomSearchCriteria criteria, CancellationToken ct)
+    public Task<SpacesResult<RoomSearchPage>> SearchAsync(RoomSearchCriteria criteria, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(criteria);
-        return RoomFilter.Search(await rows.RoomsAsync(ct), criteria);
+        return readScope.ReadAsync(scope => RoomSearch.SearchAsync(scope, criteria, ct), ct);
     }
+
+    /// <summary>One room read in its own read-only unit of work, or null when it does not exist.</summary>
+    public Task<RoomInfo?> ReadAsync(Guid id, CancellationToken ct) =>
+        readScope.ReadAsync(scope => GetAsync(scope, id, ct), ct);
 
     /// <inheritdoc />
     public Task<SpacesResult<RoomSearchPage>> SearchAsync(IUnitOfWorkScope scope, RoomSearchCriteria criteria, CancellationToken ct) =>
@@ -482,20 +509,54 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
         return (parts, wholes);
     }
 
-    private static async Task<Dictionary<Guid, RoomShape>> ShapesAsync(SpacesDbContext db, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    // The shapes of the rooms, seen from the composition of the whole <paramref name="wholeId"/>: a room that is a part of another
+    // whole is marked so, a part of this whole is not.
+    private static async Task<Dictionary<Guid, RoomShape>> ShapesAsync(SpacesDbContext db, Guid wholeId, IReadOnlyCollection<Guid> ids, CancellationToken ct)
     {
         var wanted = ids.Distinct().ToArray();
         var rooms = await db.Rooms.AsNoTracking().Where(r => wanted.Contains(r.Id)).ToListAsync(ct);
         var links = await db.RoomCompositions.AsNoTracking().Where(c => wanted.Contains(c.WholeRoomId) || wanted.Contains(c.PartRoomId)).ToListAsync(ct);
         var wholes = links.Select(c => c.WholeRoomId).ToHashSet();
         var parts = links.Select(c => c.PartRoomId).ToHashSet();
-        return rooms.ToDictionary(r => r.Id, r => new RoomShape(r.Id, r.BuildingId, r.IsActive, r.IsVirtual, r.Capacity, wholes.Contains(r.Id), parts.Contains(r.Id)));
+        var partsElsewhere = links.Where(c => c.WholeRoomId != wholeId).Select(c => c.PartRoomId).ToHashSet();
+        return rooms.ToDictionary(
+            r => r.Id,
+            r => new RoomShape(r.Id, r.BuildingId, r.IsActive, r.IsVirtual, r.Capacity, wholes.Contains(r.Id), parts.Contains(r.Id), partsElsewhere.Contains(r.Id)));
+    }
+
+    // Locks the room, the rooms it is composed with and <paramref name="others"/> (with the wholes they are parts of), in id order,
+    // and returns the room's parts and wholes as they are once the locks are held. A link that appeared while the locks were taken
+    // is locked too before the answer is given.
+    private static async Task<(List<Guid> Parts, List<Guid> Wholes)> LockCompositionAsync(
+        SpacesDbContext db, Guid id, IReadOnlyCollection<Guid> others, CancellationToken ct)
+    {
+        var locked = new HashSet<Guid>();
+        while (true)
+        {
+            var (parts, wholes) = await CompositionOfAsync(db, id, ct);
+            var wanted = others.ToArray();
+            var wholesOfOthers = wanted.Length == 0
+                ? []
+                : await db.RoomCompositions.AsNoTracking().Where(c => wanted.Contains(c.PartRoomId)).Select(c => c.WholeRoomId).ToListAsync(ct);
+            var needed = new HashSet<Guid>([id, .. parts, .. wholes, .. others, .. wholesOfOthers]);
+            needed.ExceptWith(locked);
+            if (needed.Count == 0)
+            {
+                return (parts, wholes);
+            }
+
+            var ids = needed.Order().ToArray();
+            await db.Database.ExecuteSqlAsync(
+                $"SELECT 1 FROM (SELECT id FROM genesis.room WHERE id = ANY({ids}) ORDER BY id FOR NO KEY UPDATE) AS locked",
+                ct);
+            locked.UnionWith(ids);
+        }
     }
 
     // A change to a room that is, or becomes, inconsistent with its place in a composition is refused by the same rules that
     // built the composition: a room with parts or a whole stays physical, a whole seats at least as many as its largest part.
     private static async Task<string?> CompositionConflictAsync(
-        SpacesDbContext db, Room room, bool isVirtual, int? newCapacity, List<Guid> parts, List<Guid> wholes, CancellationToken ct)
+        SpacesDbContext db, Room room, bool isVirtual, int? newCapacity, bool deactivates, List<Guid> parts, List<Guid> wholes, CancellationToken ct)
     {
         if (parts.Count == 0 && wholes.Count == 0)
         {
@@ -505,6 +566,11 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
         if (isVirtual)
         {
             return "A room that is divided or is a part of another room cannot be virtual.";
+        }
+
+        if (deactivates)
+        {
+            return "A room that is divided or is a part of another room stays active; remove it from the composition first.";
         }
 
         if (newCapacity == room.Capacity)
@@ -525,6 +591,10 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
             : await db.Rooms.AsNoTracking().Where(r => wholes.Contains(r.Id)).MinAsync(r => r.Capacity, ct);
         return newCapacity > wholeCapacity ? "A part cannot seat more than the room it is a part of." : null;
     }
+
+    private static Task<int> LockBuildingAsync(SpacesDbContext db, Guid buildingId, CancellationToken ct) =>
+        db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM (SELECT id FROM genesis.building WHERE id = {buildingId} FOR SHARE) AS locked", ct);
 
     private static Task<bool> HasPublishedOccurrencesAsync(SpacesDbContext db, Guid id, CancellationToken ct) =>
         db.Database.SqlQuery<bool>($"SELECT genesis.room_has_published_occurrences({id}) AS \"Value\"").SingleAsync(ct);

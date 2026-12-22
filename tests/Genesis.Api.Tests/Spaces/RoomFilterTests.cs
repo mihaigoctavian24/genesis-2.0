@@ -54,127 +54,28 @@ public sealed class RoomFilterTests
 
     private static RoomInfo[] Rooms() => AllRooms;
 
-    private static string[] Numbers(SpacesResult<RoomSearchPage> result) =>
-        [.. result.Value.Items.Select(i => i.Room.BuildingCode + "-" + i.Room.Number)];
-
-    private static SpacesResult<RoomSearchPage> Run(RoomSearchCriteria criteria) => RoomFilter.Search(Rooms(), criteria);
-
+    // The SQL search (D-08) filters and orders the rooms, which TC-79 and SRS_SPA_06 check against the database; what is left in
+    // memory is cutting the page and issuing the cursor of the next one.
     [Fact]
-    public void ByDefaultRoomsAreByBuildingAndNumberWithoutVirtualOrEventsOnlyRooms()
+    public void APageHoldsTheLimitAndItsCursorIsTheKeysOfItsLastRoom()
     {
-        var result = Run(new RoomSearchCriteria());
+        var page = RoomFilter.Page(Rooms(), new RoomSearchCriteria { Sort = RoomSort.CapacityFit, Limit = 3 });
 
-        Numbers(result).Should().Equal("A-101", "A-102", "A-201", "B-AMF", "B-B10", "B-B2");
-        result.Value.HasMore.Should().BeFalse();
-        result.Value.NextCursor.Should().BeNull();
+        page.Items.Should().Equal(Rooms()[..3]);
+        page.HasMore.Should().BeTrue();
+        page.NextCursor.Should().Be(RoomOrder.CursorAfter(Rooms()[2].Room, RoomSort.CapacityFit));
+        PageCursor.TryDecodeKeys(page.NextCursor!, out var keys).Should().BeTrue();
+        RoomOrder.IsCursorOf(RoomSort.CapacityFit, keys).Should().BeTrue();
     }
 
     [Fact]
-    public void RepeatedTypesAreAlternatives()
+    public void TheLastPageAndAPageWithoutALimitHaveNoCursor()
     {
-        var result = Run(new RoomSearchCriteria { Types = ["amphitheatre", "lecture_room"] });
+        var last = RoomFilter.Page(Rooms()[..3], new RoomSearchCriteria { Limit = 3 });
+        var all = RoomFilter.Page(Rooms(), new RoomSearchCriteria { Limit = null });
 
-        Numbers(result).Should().Equal("A-101", "B-AMF");
-    }
-
-    [Fact]
-    public void ASmallestSufficientRoomComesBeforeALargerOneUnderCapacityFit()
-    {
-        var result = Run(new RoomSearchCriteria { MinCapacity = 32, Sort = RoomSort.CapacityFit });
-
-        Numbers(result).Should().Equal("A-102", "B-B10", "B-B2", "A-101", "B-AMF");
-    }
-
-    [Fact]
-    public void VirtualRoomsAppearOnlyWhenAskedForAndThenLast()
-    {
-        Numbers(Run(new RoomSearchCriteria { IncludeVirtual = true, Sort = RoomSort.CapacityFit })).Should().EndWith("B-ONLINE");
-        Numbers(Run(new RoomSearchCriteria { Types = ["virtual"], MinCapacity = 1000 })).Should().Equal("B-ONLINE");
-        Numbers(Run(new RoomSearchCriteria { Types = ["seminar"], IncludeVirtual = true, Sort = RoomSort.CapacityFit })).Should().Equal("A-102", "B-B10", "B-B2", "B-ONLINE");
-    }
-
-    [Fact]
-    public void ARoomUsedOnlyForEventsIsLeftOutOfPlanningAndFoundForEvents()
-    {
-        Numbers(Run(new RoomSearchCriteria { Types = ["amphitheatre"] })).Should().Equal("B-AMF");
-        Numbers(Run(new RoomSearchCriteria { Types = ["amphitheatre"], Purpose = RoomPurpose.Events })).Should().Equal("B-GALA");
-        Numbers(Run(new RoomSearchCriteria { Types = ["amphitheatre"], Purpose = RoomPurpose.All, Sort = RoomSort.CapacityFit })).Should().Equal("B-AMF", "B-GALA");
-    }
-
-    [Fact]
-    public void ActiveFloorBuildingAndTextNarrowTheResult()
-    {
-        Numbers(Run(new RoomSearchCriteria { Active = false })).Should().Equal("B-B2");
-        Numbers(Run(new RoomSearchCriteria { Floor = 2 })).Should().Equal("A-201");
-        Numbers(Run(new RoomSearchCriteria { BuildingCodes = ["B"], Floor = 1 })).Should().Equal("B-B10", "B-B2");
-        Numbers(Run(new RoomSearchCriteria { BuildingIds = [BuildingA], Floor = 1 })).Should().Equal("A-101", "A-102");
-        Numbers(Run(new RoomSearchCriteria { Text = "LABOR" })).Should().Equal("A-201");
-        Numbers(Run(new RoomSearchCriteria { Text = "10" })).Should().Equal("A-101", "A-102", "B-B10");
-    }
-
-    [Fact]
-    public void FeatureClausesAreAllRequiredAndRoomsWithoutTheFeatureDoNotMatch()
-    {
-        var clauses = FeatureFilter.Parse(["projector", "pcs>=24", "os:linux"], Catalog).Clauses;
-
-        Numbers(Run(new RoomSearchCriteria { Features = clauses })).Should().Equal("A-201");
-        Numbers(Run(new RoomSearchCriteria { Features = FeatureFilter.Parse(["projector"], Catalog).Clauses })).Should().Equal("A-101", "A-201", "B-AMF");
-        Numbers(Run(new RoomSearchCriteria { Features = FeatureFilter.Parse(["pcs<=23"], Catalog).Clauses })).Should().BeEmpty();
-        Numbers(Run(new RoomSearchCriteria { Features = FeatureFilter.Parse(["pcs=24"], Catalog).Clauses })).Should().Equal("A-201");
-        Numbers(Run(new RoomSearchCriteria { Features = FeatureFilter.Parse(["os:windows"], Catalog).Clauses })).Should().BeEmpty();
-    }
-
-    [Fact]
-    public void PagesFollowTheKeysetAndCoverEveryRoomOnce()
-    {
-        var all = Numbers(Run(new RoomSearchCriteria { Sort = RoomSort.CapacityFit, IncludeVirtual = true, Purpose = RoomPurpose.All }));
-        var seen = new List<string>();
-        string? cursor = null;
-        var pages = 0;
-        do
-        {
-            var page = Run(new RoomSearchCriteria { Sort = RoomSort.CapacityFit, IncludeVirtual = true, Purpose = RoomPurpose.All, Limit = 3, Cursor = cursor });
-            seen.AddRange(Numbers(page));
-            cursor = page.Value.NextCursor;
-            pages++;
-            page.Value.HasMore.Should().Be(cursor is not null);
-        }
-        while (cursor is not null);
-
-        seen.Should().Equal(all);
-        pages.Should().Be(3);
-    }
-
-    [Fact]
-    public void ANameSortPutsRoomsWithoutANameLastAndPagesThroughThem()
-    {
-        var first = Run(new RoomSearchCriteria { Sort = RoomSort.Name, Limit = 3 });
-        var second = Run(new RoomSearchCriteria { Sort = RoomSort.Name, Limit = 3, Cursor = first.Value.NextCursor });
-
-        Numbers(first).Should().Equal("B-AMF", "A-201", "A-101");
-        Numbers(second).Should().Equal("A-102", "B-B10", "B-B2");
-    }
-
-    [Fact]
-    public void ACursorOfAnotherSortIsRefused()
-    {
-        var byNumber = Run(new RoomSearchCriteria { Sort = RoomSort.Number, Limit = 1 });
-
-        var result = Run(new RoomSearchCriteria { Sort = RoomSort.CapacityFit, Cursor = byNumber.Value.NextCursor });
-
-        result.IsSuccess.Should().BeFalse();
-        result.Failure.Status.Should().Be(400);
-        result.Failure.Code.Should().Be(ErrorCodes.MalformedRequest);
-        Run(new RoomSearchCriteria { Cursor = "garbage" }).IsSuccess.Should().BeFalse();
-    }
-
-    [Fact]
-    public void ALimitOfNoneReturnsEveryMatch()
-    {
-        var result = Run(new RoomSearchCriteria { Limit = null });
-
-        result.Value.Items.Should().HaveCount(6);
-        result.Value.NextCursor.Should().BeNull();
+        last.Should().Match<RoomSearchPage>(p => p.Items.Count == 3 && !p.HasMore && p.NextCursor == null);
+        all.Should().Match<RoomSearchPage>(p => p.Items.Count == Rooms().Length && !p.HasMore && p.NextCursor == null);
     }
 
     [Fact]
