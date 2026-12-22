@@ -53,6 +53,16 @@ internal sealed class UserRowHandler(
             return RowOutcome.Error(issues);
         }
 
+        if (!IsAddress(email!))
+        {
+            return RowOutcome.Error(new RowIssue("email", ImportSeverity.Error, ErrorCodes.ValidationFailed, $"'{email}' is not an e-mail address.", Value: email));
+        }
+
+        if (!AppRoles.All.Contains(role!, StringComparer.Ordinal))
+        {
+            return RowOutcome.Error(new RowIssue("role", ImportSeverity.Error, ErrorCodes.ValidationFailed, "Use one of the six role codes.", Value: role));
+        }
+
         var state = context.State<RunState>();
         var facultyCode = row["faculty"]?.ToUpperInvariant();
         var programCode = row["program"];
@@ -188,6 +198,13 @@ internal sealed class UserRowHandler(
             _ => RowOutcome.Error(new RowIssue(
                 "email", ImportSeverity.Error, ErrorCodes.IdentityInvitationDomainNotAllowed, "Only student addresses of the institution can be linked to a group.", Value: email)),
         };
+    }
+
+    // The shape check of the invitation endpoint: exactly one at sign with text on both sides and no white space.
+    private static bool IsAddress(string email)
+    {
+        var at = email.IndexOf('@', StringComparison.Ordinal);
+        return at > 0 && at < email.Length - 1 && email.IndexOf('@', at + 1) < 0 && !email.Any(c => char.IsWhiteSpace(c) || char.IsControl(c));
     }
 
     private static bool Same(RoleGrantDto held, RoleGrantDto wanted) =>
