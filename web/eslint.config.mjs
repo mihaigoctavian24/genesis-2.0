@@ -111,5 +111,10 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // Playwright fixtures hand the test a value with `use(...)`, which the React hooks rules mistake for a hook.
+    files: ["e2e/**/*.ts"],
+    rules: { "react-hooks/rules-of-hooks": "off" },
+  },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "src/lib/api/schema.d.ts"]),
 ]);
