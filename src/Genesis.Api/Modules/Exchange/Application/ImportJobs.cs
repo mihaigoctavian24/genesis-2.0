@@ -5,6 +5,7 @@ using Genesis.Api.Infrastructure.Http;
 using Genesis.Api.Infrastructure.Idempotency;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
+using Genesis.Api.Infrastructure.RateLimiting;
 using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Exchange.Domain;
 using Genesis.Api.Modules.Exchange.Persistence;
@@ -13,6 +14,7 @@ using Genesis.Api.Modules.Exchange.Templates;
 using Genesis.Contracts.Exchange;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Genesis.Api.Modules.Exchange.Application;
 
@@ -42,9 +44,17 @@ internal sealed record JobView(
 
 /// <summary>
 /// The import jobs behind the endpoints. Until the job runner exists (D-35) the validation and the commit run in the request, so
-/// the 202 already carries the final state. The job row is written in scopes of its own, so it survives a preview, which applies
-/// the rows in a scope that is never committed.
+/// the 202 already carries the final state.
 /// </summary>
+/// <remarks>
+/// <para>An upload previews the rows in a scope that is never committed, then writes the job, in its final state, in the same
+/// transaction as its idempotency row; a request that fails or is cancelled before that leaves no job behind.</para>
+/// <para>A commit claims the job inside the transaction that applies the rows (<c>validated</c>/<c>invalid</c> to <c>committing</c>):
+/// the row lock it takes lasts until that transaction ends, so a concurrent commit waits and then finds the job committed, or
+/// claimable again when the first one rolled back. Every later state write names the state it expects.</para>
+/// <para>The uploaded file is personal data (D-48). It is dropped when the job is committed, fails or is found expired, and every
+/// upload also drops a batch of files and idempotency rows that have expired; the scheduled purge comes with the job runner.</para>
+/// </remarks>
 internal sealed class ImportJobs(
     IUnitOfWork unitOfWork,
     ICallerContext caller,
@@ -52,6 +62,7 @@ internal sealed class ImportJobs(
     ImportPipeline pipeline,
     ImportHandlers handlers,
     IIdempotencyStore idempotency,
+    ImportRateLimiter limiter,
     TimeProvider clock,
     ILogger<ImportJobs> logger)
 {
@@ -60,6 +71,14 @@ internal sealed class ImportJobs(
 
     /// <summary>The time a job and its file are kept.</summary>
     public static readonly TimeSpan Retention = TimeSpan.FromDays(7);
+
+    /// <summary>The most expired jobs and idempotency rows one upload purges.</summary>
+    internal const int PurgeBatch = 100;
+
+    /// <summary>The seconds a client waits before retrying an import stopped by a transient database failure.</summary>
+    private const int RetryAfterSeconds = 5;
+
+    private static readonly string[] Committable = [JobStatus.Validated, JobStatus.Invalid];
 
     private static readonly JsonSerializerOptions StoredJson = new(JsonSerializerDefaults.Web);
 
@@ -142,10 +161,17 @@ internal sealed class ImportJobs(
             ["facultyId"] = upload.FacultyId?.ToString() ?? string.Empty,
             ["semesterId"] = upload.SemesterId?.ToString() ?? string.Empty,
             ["createMissingBuildings"] = upload.CreateMissingBuildings ? "true" : "false",
+            ["filename"] = upload.Filename,
         };
         if (await IdempotencyFilter.ApplyMultipartAsync(http, fingerprint, fields, ct) is { } replay)
         {
             return replay;
+        }
+
+        // Only an upload that runs a preview spends the hourly budget, and only once a replay is ruled out (P09.3).
+        if (limiter.TryAcquire(http) is { } limited)
+        {
+            return limited;
         }
 
         var table = Read(upload, definition);
@@ -160,6 +186,7 @@ internal sealed class ImportJobs(
         }
 
         var context = await caller.GetRlsContextAsync(ct);
+        await PurgeExpiredAsync(context, ct);
         var now = clock.GetUtcNow();
         var parameters = new ImportParameters(upload.Separator, upload.CreateMissingBuildings, AcceptedWarnings: false);
         var job = new ExchangeJob(kind, caller.UserId, upload.Filename, upload.Content, now + Retention)
@@ -169,7 +196,6 @@ internal sealed class ImportJobs(
             ParametersJson = JsonSerializer.Serialize(parameters, StoredJson),
             Status = JobStatus.Validating,
         };
-        var createdAt = await InsertAsync(context, job, ct);
 
         ImportReportDto report;
         try
@@ -180,24 +206,25 @@ internal sealed class ImportJobs(
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            return await FailAsync(context, ViewOf(job, createdAt), parameters, http, exception, ct);
+            if (IsTransient(exception))
+            {
+                LogTransient(logger, job.Id, RowOf(exception), exception);
+                return Unavailable(http);
+            }
+
+            LogFailed(logger, job.Id, RowOf(exception), exception);
+            job.DiscardFile();
+            return await StoreNewAsync(context, job, JobStatus.Failed, parameters, Failed(ErrorCodes.ExchangeImportFailed, "The import could not be completed.", RowOf(exception)), http, ct);
         }
 
-        var status = report.Errors > 0 ? JobStatus.Invalid : JobStatus.Validated;
-        var finished = clock.GetUtcNow();
-        await using var scope = await unitOfWork.BeginAsync(context, ct);
-        var dto = ToDto(ViewOf(job, createdAt), status, finished, parameters, report);
-        await SaveStateAsync(scope, job.Id, status, parameters, report, finished, ct);
-        await CompleteIdempotencyAsync(http, scope, dto, ct);
-        await scope.CommitAsync(ct);
-        return Accepted(dto);
+        return await StoreNewAsync(context, job, report.Errors > 0 ? JobStatus.Invalid : JobStatus.Validated, parameters, report, http, ct);
     }
 
     /// <summary>The job, for its initiator.</summary>
     public async Task<IResult> GetAsync(Guid id, CancellationToken ct)
     {
         var job = await ReadAsync(id, ct);
-        if (Refuse(job) is { } refusal)
+        if (await RefuseAsync(job, ct) is { } refusal)
         {
             return refusal;
         }
@@ -211,7 +238,7 @@ internal sealed class ImportJobs(
         ArgumentNullException.ThrowIfNull(http);
 
         var found = await ReadAsync(id, ct);
-        if (Refuse(found) is { } refusal)
+        if (await RefuseAsync(found, ct) is { } refusal)
         {
             return refusal;
         }
@@ -220,7 +247,9 @@ internal sealed class ImportJobs(
         request ??= new ImportCommitRequest();
         if (job.Status is not (JobStatus.Validated or JobStatus.Invalid))
         {
-            return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, $"The import is {job.Status} and cannot be committed.");
+            // A concurrent request with the same key may have committed it since the filter looked: its answer is this one's.
+            return await IdempotencyFilter.TryReplayAsync(http, ct)
+                ?? ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, $"The import is {job.Status} and cannot be committed.");
         }
 
         var handler = handlers.Find(job.Kind);
@@ -234,10 +263,12 @@ internal sealed class ImportJobs(
             return forbidden;
         }
 
+        // Whether any row is valid is decided by the commit run below, which sees the choices of the commit (a building the commit
+        // confirms turns an error of the preview into a valid row).
         var previewed = ReportOf(job);
-        if (previewed is null || previewed.Valid == 0)
+        if (previewed is null)
         {
-            return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no valid row.");
+            return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no report.");
         }
 
         var parameters = ParametersOf(job) with
@@ -249,7 +280,11 @@ internal sealed class ImportJobs(
             parameters = parameters with { CreateMissingBuildings = createMissing };
         }
 
-        var file = await ReadFileAsync(id, ct);
+        if (await ReadFileAsync(id, ct) is not { } file)
+        {
+            return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, "The import no longer has its file and cannot be committed.");
+        }
+
         var table = Read(new ImportUpload(job.Filename ?? string.Empty, file, parameters.Separator, job.FacultyId, job.SemesterId, parameters.CreateMissingBuildings), TemplateDefinitions.Get(job.Kind));
         if (table.FileError is { } fileError)
         {
@@ -257,42 +292,71 @@ internal sealed class ImportJobs(
         }
 
         var context = await caller.GetRlsContextAsync(ct);
-        ImportRun run;
+        var importContext = new ImportContext(job.FacultyId, job.SemesterId, parameters.CreateMissingBuildings);
+        var scope = await unitOfWork.BeginAsync(context, ct);
         try
         {
-            run = await pipeline.RunAsync(context, handler, table, new ImportContext(job.FacultyId, job.SemesterId, parameters.CreateMissingBuildings), ct);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return await FailAsync(context, job, parameters, http, exception, ct);
-        }
-
-        await using (run)
-        {
-            if (run.Report.Fingerprint != previewed.Fingerprint)
+            if (!await ClaimAsync(scope, id, ct))
             {
+                await scope.DisposeAsync();
+                return await IdempotencyFilter.TryReplayAsync(http, ct)
+                    ?? ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, "The import is being committed or was committed.");
+            }
+
+            ImportReportDto report;
+            try
+            {
+                report = await ImportPipeline.ApplyAsync(scope, handler, table, importContext, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Rolling back undoes the rows and the claim: the job is validated or invalid again.
+                await scope.DisposeAsync();
+                if (IsTransient(exception))
+                {
+                    LogTransient(logger, job.Id, RowOf(exception), exception);
+                    return Unavailable(http);
+                }
+
+                return await FailAsync(context, job, parameters, http, exception, ct);
+            }
+
+            if (report.Fingerprint != previewed.Fingerprint)
+            {
+                await scope.DisposeAsync();
                 await using var failedScope = await unitOfWork.BeginAsync(context, ct);
-                await SaveStateAsync(failedScope, job.Id, JobStatus.Failed, parameters, Failed(ErrorCodes.ExchangeImportStale, "The data changed since the preview."), clock.GetUtcNow(), ct);
-                await failedScope.CommitAsync(ct);
+                if (await SaveStateAsync(failedScope, job.Id, Committable, JobStatus.Failed, parameters, Failed(ErrorCodes.ExchangeImportStale, "The data changed since the preview."), clock.GetUtcNow(), ct))
+                {
+                    await failedScope.CommitAsync(ct);
+                }
+
                 return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeImportStale, "The data changed since the preview; upload the file again.");
             }
 
-            if (run.Report.Warnings > 0 && !request.AcceptWarnings)
+            if (report.Warnings > 0 && !request.AcceptWarnings)
             {
                 return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportWarningsNotAccepted, "The preview has warnings; accept them to apply the import.");
             }
 
-            if (run.Report.Valid == 0)
+            if (report.Valid == 0)
             {
                 return ProblemResults.Problem(StatusCodes.Status422UnprocessableEntity, ErrorCodes.ExchangeImportInvalid, "The import has no valid row.");
             }
 
             var finished = clock.GetUtcNow();
-            var dto = ToDto(job, JobStatus.Committed, finished, parameters, run.Report);
-            await SaveStateAsync(run.Scope, job.Id, JobStatus.Committed, parameters, run.Report, finished, ct);
-            await CompleteIdempotencyAsync(http, run.Scope, dto, ct);
-            await run.Scope.CommitAsync(ct);
+            var dto = ToDto(job, JobStatus.Committed, finished, parameters, report);
+            if (!await SaveStateAsync(scope, job.Id, [JobStatus.Committing], JobStatus.Committed, parameters, report, finished, ct))
+            {
+                throw new InvalidOperationException("The claimed import job is no longer being committed.");
+            }
+
+            await CompleteIdempotencyAsync(http, scope, dto, ct);
+            await scope.CommitAsync(ct);
             return Accepted(dto);
+        }
+        finally
+        {
+            await scope.DisposeAsync();
         }
     }
 
@@ -353,17 +417,80 @@ internal sealed class ImportJobs(
         return null;
     }
 
-    // The job of another user is as good as absent; an expired one is gone for its initiator.
-    private IResult? Refuse(JobView? job)
+    // The job of another user is as good as absent; an expired one is gone for its initiator, and its file is dropped now.
+    private async Task<IResult?> RefuseAsync(JobView? job, CancellationToken ct)
     {
         if (job is null || job.RequestedBy != caller.UserId)
         {
             return UndisclosedResource.NotFound();
         }
 
-        return job.ExpiresAt <= clock.GetUtcNow()
-            ? ProblemResults.Problem(StatusCodes.Status410Gone, ErrorCodes.ExchangeJobExpired, "The import expired and its file was discarded.")
-            : null;
+        if (job.ExpiresAt > clock.GetUtcNow())
+        {
+            return null;
+        }
+
+        await ExpireAsync(job.Id, ct);
+        return ProblemResults.Problem(StatusCodes.Status410Gone, ErrorCodes.ExchangeJobExpired, "The import expired and its file was discarded.");
+    }
+
+    private async Task ExpireAsync(Guid id, CancellationToken ct)
+    {
+        await using var scope = await unitOfWork.BeginAsync(await caller.GetRlsContextAsync(ct), ct);
+        await using var db = scope.CreateDbContext<ExchangeDbContext>();
+        await db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE genesis.exchange_job
+               SET input_file = NULL,
+                   status = CASE WHEN status IN ('uploaded', 'validating', 'validated', 'invalid') THEN 'expired' ELSE status END
+             WHERE id = {id} AND (input_file IS NOT NULL OR status IN ('uploaded', 'validating', 'validated', 'invalid'))
+            """,
+            ct);
+        await scope.CommitAsync(ct);
+    }
+
+    /// <summary>
+    /// Drops a batch of expired import files (the job becomes <c>expired</c> unless it already ended) and of expired idempotency
+    /// rows, until the scheduled purge of phase 9 exists. Best effort: a failure is logged and the upload goes on.
+    /// </summary>
+    private async Task PurgeExpiredAsync(RlsContext context, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        try
+        {
+            await using var scope = await unitOfWork.BeginAsync(context, ct);
+            await using var db = scope.CreateDbContext<ExchangeDbContext>();
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                UPDATE genesis.exchange_job
+                   SET input_file = NULL,
+                       status = CASE WHEN status IN ('uploaded', 'validating', 'validated', 'invalid') THEN 'expired' ELSE status END
+                 WHERE id IN (
+                       SELECT id FROM genesis.exchange_job
+                        WHERE expires_at <= {now}
+                          AND (input_file IS NOT NULL OR status IN ('uploaded', 'validating', 'validated', 'invalid'))
+                        ORDER BY expires_at
+                        LIMIT {PurgeBatch}
+                          FOR UPDATE SKIP LOCKED)
+                """,
+                ct);
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                DELETE FROM genesis.idempotency_request
+                 WHERE (user_id, key) IN (
+                       SELECT user_id, key FROM genesis.idempotency_request
+                        WHERE expires_at <= now()
+                        ORDER BY expires_at
+                        LIMIT {PurgeBatch}
+                          FOR UPDATE SKIP LOCKED)
+                """,
+                ct);
+            await scope.CommitAsync(ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogPurgeFailed(logger, exception.GetType().Name, null);
+        }
     }
 
     private async Task<JobView?> ReadAsync(Guid id, CancellationToken ct)
@@ -388,57 +515,121 @@ internal sealed class ImportJobs(
             .FirstOrDefaultAsync(ct);
     }
 
-    private async Task<byte[]> ReadFileAsync(Guid id, CancellationToken ct)
+    private async Task<byte[]?> ReadFileAsync(Guid id, CancellationToken ct)
     {
         await using var scope = await unitOfWork.BeginAsync(await caller.GetRlsContextAsync(ct), ct);
         await using var db = scope.CreateDbContext<ExchangeDbContext>();
-        return await db.Jobs.AsNoTracking().Where(j => j.Id == id).Select(j => j.InputFile).FirstOrDefaultAsync(ct) ?? [];
+        return await db.Jobs.AsNoTracking().Where(j => j.Id == id).Select(j => j.InputFile).FirstOrDefaultAsync(ct);
     }
 
-    private async Task<DateTimeOffset> InsertAsync(RlsContext context, ExchangeJob job, CancellationToken ct)
+    // Writes a new job in its final state in the same transaction as the idempotency row, so a failed or cancelled request leaves
+    // no job and a concurrent retry with the same key rolls its own job back when it replays the first one.
+    private async Task<IResult> StoreNewAsync(
+        RlsContext context, ExchangeJob job, string status, ImportParameters parameters, ImportReportDto report, HttpContext http, CancellationToken ct)
     {
+        job.Status = status;
+        job.ReportJson = JsonSerializer.Serialize(report, StoredJson);
+        job.RowCount = report.Rows;
+        job.ErrorCount = report.Errors;
+        job.FinishedAt = clock.GetUtcNow();
+
         await using var scope = await unitOfWork.BeginAsync(context, ct);
         await using var db = scope.CreateDbContext<ExchangeDbContext>();
         db.Jobs.Add(job);
         await db.SaveChangesAsync(ct);
         var createdAt = db.Entry(job).Property<DateTimeOffset>("CreatedAt").CurrentValue;
+        var dto = ToDto(ViewOf(job, createdAt), status, job.FinishedAt, parameters, report);
+        await CompleteIdempotencyAsync(http, scope, dto, ct);
         await scope.CommitAsync(ct);
-        return createdAt;
+        return Accepted(dto);
     }
 
-    private static async Task SaveStateAsync(
-        IUnitOfWorkScope scope, Guid id, string status, ImportParameters parameters, ImportReportDto report, DateTimeOffset finished, CancellationToken ct)
+    // validated/invalid -> committing in the commit's own transaction; the row lock lasts until that transaction ends. A lock wait
+    // past lock_timeout means another commit holds the job.
+    private static async Task<bool> ClaimAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
+    {
+        await using var db = scope.CreateDbContext<ExchangeDbContext>();
+        try
+        {
+            return await db.Jobs
+                .Where(j => j.Id == id && (j.Status == JobStatus.Validated || j.Status == JobStatus.Invalid))
+                .ExecuteUpdateAsync(set => set.SetProperty(j => j.Status, JobStatus.Committing), ct) == 1;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && PostgresErrors.IsRetryable(exception))
+        {
+            return false;
+        }
+    }
+
+    // Moves a job that is in one of the expected states to its final state and drops its file: a committed or failed job can no
+    // longer be committed. False when the job is no longer in an expected state (another request moved it).
+    private static async Task<bool> SaveStateAsync(
+        IUnitOfWorkScope scope, Guid id, string[] expected, string status, ImportParameters parameters, ImportReportDto report, DateTimeOffset finished, CancellationToken ct)
     {
         var reportJson = JsonSerializer.Serialize(report, StoredJson);
         var parametersJson = JsonSerializer.Serialize(parameters, StoredJson);
         await using var db = scope.CreateDbContext<ExchangeDbContext>();
-        var changed = await db.Jobs.Where(j => j.Id == id).ExecuteUpdateAsync(
+        var changed = await db.Jobs.Where(j => j.Id == id && expected.Contains(j.Status)).ExecuteUpdateAsync(
             set => set
                 .SetProperty(j => j.Status, status)
                 .SetProperty(j => j.ParametersJson, parametersJson)
                 .SetProperty(j => j.ReportJson, reportJson)
                 .SetProperty(j => j.RowCount, report.Rows)
                 .SetProperty(j => j.ErrorCount, report.Errors)
-                .SetProperty(j => j.FinishedAt, finished),
+                .SetProperty(j => j.FinishedAt, finished)
+                .SetProperty(j => j.InputFile, (byte[]?)null),
             ct);
-        if (changed != 1)
-        {
-            throw new InvalidOperationException("The import job row to update does not exist.");
-        }
+        return changed == 1;
     }
 
     private async Task<IResult> FailAsync(
         RlsContext context, JobView job, ImportParameters parameters, HttpContext http, Exception exception, CancellationToken ct)
     {
-        LogFailed(logger, job.Id, exception.GetType().Name, null);
-        var report = Failed(ErrorCodes.ExchangeImportFailed, "The import could not be completed.");
+        var row = RowOf(exception);
+        LogFailed(logger, job.Id, row, exception);
+        var report = Failed(ErrorCodes.ExchangeImportFailed, "The import could not be completed.", row);
         var finished = clock.GetUtcNow();
         await using var scope = await unitOfWork.BeginAsync(context, ct);
+        if (!await SaveStateAsync(scope, job.Id, Committable, JobStatus.Failed, parameters, report, finished, ct))
+        {
+            return ProblemResults.Problem(StatusCodes.Status409Conflict, ErrorCodes.ExchangeJobInvalidState, "The import is being committed or was committed.");
+        }
+
         var dto = ToDto(job, JobStatus.Failed, finished, parameters, report);
-        await SaveStateAsync(scope, job.Id, JobStatus.Failed, parameters, report, finished, ct);
         await CompleteIdempotencyAsync(http, scope, dto, ct);
         await scope.CommitAsync(ct);
         return Accepted(dto);
+    }
+
+    // A deadlock, a serialization failure, a lock wait past its timeout or a lost connection: the same request may succeed later,
+    // so the job is left as it was and the client is told to retry.
+    private static bool IsTransient(Exception exception)
+    {
+        if (PostgresErrors.IsRetryable(exception))
+        {
+            return true;
+        }
+
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is NpgsqlException { IsTransient: true } or TimeoutException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static int? RowOf(Exception exception) => (exception as ImportRowException)?.Row;
+
+    private static ProblemHttpResult Unavailable(HttpContext http)
+    {
+        http.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return ProblemResults.Problem(
+            StatusCodes.Status503ServiceUnavailable,
+            ErrorCodes.ExchangeImportFailed,
+            "The import was stopped by a transient database failure; nothing was written and the request may be retried.");
     }
 
     private async Task CompleteIdempotencyAsync(HttpContext http, IUnitOfWorkScope scope, ImportJobDto dto, CancellationToken ct)
@@ -453,8 +644,8 @@ internal sealed class ImportJobs(
 
     private static string Location(Guid id) => $"/api/v1/imports/{id}";
 
-    private static ImportReportDto Failed(string code, string message) =>
-        new(0, 0, 0, 0, 0, [], false, [], new ImportMappingDto([], [], [], []), null, new ImportFailureDto(code, message));
+    private static ImportReportDto Failed(string code, string message, int? row = null) =>
+        new(0, 0, 0, 0, 0, [], false, [], new ImportMappingDto([], [], [], []), null, new ImportFailureDto(code, message, row));
 
     private static JobView ViewOf(ExchangeJob job, DateTimeOffset createdAt) =>
         new(job.Id, job.Kind, job.Status, job.InputFilename, job.FacultyId, job.SemesterId, job.ParametersJson, job.ReportJson, job.RequestedBy, job.FinishedAt, job.ExpiresAt, createdAt);
@@ -484,6 +675,13 @@ internal sealed class ImportJobs(
             parameters.AcceptedWarnings,
             report);
 
-    private static readonly Action<ILogger, Guid, string, Exception?> LogFailed =
-        LoggerMessage.Define<Guid, string>(LogLevel.Error, new EventId(1, nameof(LogFailed)), "The import job {JobId} failed with {ExceptionType}.");
+    // The exception itself is logged, as for any unhandled failure: its type, its SQLSTATE and its stack are what an operator needs.
+    private static readonly Action<ILogger, Guid, int?, Exception?> LogFailed =
+        LoggerMessage.Define<Guid, int?>(LogLevel.Error, new EventId(1, nameof(LogFailed)), "The import job {JobId} failed at row {Row}.");
+
+    private static readonly Action<ILogger, Guid, int?, Exception?> LogTransient =
+        LoggerMessage.Define<Guid, int?>(LogLevel.Warning, new EventId(2, nameof(LogTransient)), "The import job {JobId} was stopped at row {Row} by a transient failure; it is unchanged.");
+
+    private static readonly Action<ILogger, string, Exception?> LogPurgeFailed =
+        LoggerMessage.Define<string>(LogLevel.Warning, new EventId(3, nameof(LogPurgeFailed)), "The purge of expired imports failed ({ExceptionType}); it is tried again at the next upload.");
 }

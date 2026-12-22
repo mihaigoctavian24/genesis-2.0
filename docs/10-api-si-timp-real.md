@@ -38,7 +38,7 @@ Operațiile cu efecte costisitoare sau nereversibile acceptă antetul `Idempoten
 - aceeași cheie, alt corp → `422 idempotency.key_reused`;
 - aceeași cheie pentru o operație asincronă încă în curs → `409 idempotency.in_progress`, cu `Location` spre resursa de urmărire.
 
-Cheia are 8–128 de caractere ASCII tipăribile (altfel `400 request.malformed`). La `multipart/form-data` (importurile), amprenta cererii este SHA-256 al fișierului împreună cu câmpurile formularului, nu corpul brut. Se memorează doar răspunsurile finalizate: o cerere concurentă cu aceeași cheie, care pierde cursa, primește răspunsul memorat al celei câștigătoare. `409 idempotency.in_progress` apare abia când operațiile asincrone rulează pe worker; până atunci importurile și celelalte operații cu cheie sunt sincrone. `Idempotent-Replayed` este expus prin CORS. Corpul memorat este `jsonb`: un răspuns reluat are aceeași valoare JSON, nu neapărat aceeași spațiere.
+Cheia are 8–128 de caractere ASCII tipăribile (altfel `400 request.malformed`). Amprenta cuprinde metoda și calea cu șirul de interogare. La `multipart/form-data` (importurile), amprenta cererii este SHA-256 al fișierului împreună cu câmpurile formularului și numele fișierului, nu corpul brut. Se memorează doar răspunsurile finalizate: o cerere concurentă cu aceeași cheie, care pierde cursa, primește răspunsul memorat al celei câștigătoare. `409 idempotency.in_progress` apare abia când operațiile asincrone rulează pe worker; până atunci importurile și celelalte operații cu cheie sunt sincrone. `Idempotent-Replayed` este expus prin CORS. Corpul memorat este `jsonb`: un răspuns reluat are aceeași valoare JSON, nu neapărat aceeași spațiere.
 
 Clientul web generează cheia la deschiderea dialogului de confirmare, nu la apăsarea butonului, deci un dublu clic sau o reîncercare automată trimit aceeași cheie.
 
@@ -56,7 +56,7 @@ Cursorul este un șir opac care codifică valoarea cheii de sortare și identifi
 
 ### 1.5 Operațiile asincrone
 
-Operațiile care durează mai mult de câteva secunde (rulări, importuri, exporturi, reparări în masă) răspund `202 Accepted` cu `Location` spre o resursă de urmărire (`/runs/{id}`, `/imports/{id}`, `/exports/{id}`). Starea se citește prin `GET` pe acea resursă și, pentru rulări, se primește în timp real prin SignalR (§5). Resursele de urmărire au aceleași reguli de autorizare ca operația care le-a creat. Până când execuția trece pe worker, importurile rulează sincron: `POST /imports/{kind}` și `POST /imports/{id}/commit` întorc `202` cu jobul deja în starea finală, cu același contract ca la o operație asincronă. Politica de limitare a importurilor permite, implicit, 10 cereri pe oră și utilizator.
+Operațiile care durează mai mult de câteva secunde (rulări, importuri, exporturi, reparări în masă) răspund `202 Accepted` cu `Location` spre o resursă de urmărire (`/runs/{id}`, `/imports/{id}`, `/exports/{id}`). Starea se citește prin `GET` pe acea resursă și, pentru rulări, se primește în timp real prin SignalR (§5). Resursele de urmărire au aceleași reguli de autorizare ca operația care le-a creat. Până când execuția trece pe worker, importurile rulează sincron: `POST /imports/{kind}` și `POST /imports/{id}/commit` întorc `202` cu jobul deja în starea finală, cu același contract ca la o operație asincronă. Politica de limitare a importurilor permite, implicit, 10 previzualizări pe oră și utilizator; aplicarea (`commit`) și reluarea unei încărcări cu aceeași `Idempotency-Key` nu consumă din ea, ca un client care și-a pierdut răspunsul să afle rezultatul.
 
 ### 1.6 Limitarea ratei
 
@@ -68,7 +68,7 @@ Limitarea folosește middleware-ul de limitare a ratei din ASP.NET Core, cu part
 | `whatif-suggest` | propunerile *what-if* | cel mult 2 cereri concurente; peste limită, `429` sau coada `solver` | utilizator |
 | `runs` | pornirea rulărilor | 5 pe minut, plus o singură rulare activă pe orar | facultate |
 | `publish` | publicarea și publicarea parțială | 3 pe minut, plus serializarea pe semestru | facultate |
-| `imports` | importurile | 10 pe oră; fișier de cel mult 10 MB | utilizator |
+| `imports` | încărcările de import care rulează o previzualizare (nu aplicarea, nu reluările idempotente) | 10 pe oră; fișier de cel mult 10 MB | utilizator |
 | `action-token` | cererile paginii de confirmare a acțiunilor din email | 10 pe minut; cel mult 5 încercări eșuate pe token, după care tokenul este invalidat | IP; token |
 | `ics` | fluxurile ICS | 60 pe oră pe token, 600 pe oră pe IP | token; IP |
 | `messages` | mesajele din discuții | 30 pe minut | utilizator |
@@ -87,7 +87,7 @@ Fiecare cerere primește sau propagă contextul W3C `traceparent`. Identificator
 
 Cache-ul este organizat pe trei niveluri, astfel încât un ecran să ceară cât mai puține date și niciodată aceleași date de două ori (T-12, N-10, ADR-0015):
 
-- **Cererile condiționate.** GET-urile care întorc `ETag` acceptă `If-None-Match`: dacă resursa nu s-a schimbat, răspunsul este `304 Not Modified`, fără corp. Mecanismul este același `ETag` folosit la concurența optimistă (§1.2).
+- **Cererile condiționate.** GET-urile care întorc `ETag` acceptă `If-None-Match`: dacă resursa nu s-a schimbat, răspunsul este `304 Not Modified`, fără corp. Mecanismul este același `ETag` folosit la concurența optimistă (§1.2). Atât `200`, cât și `304` poartă `Cache-Control: private, no-cache` și `Vary: Authorization`: doar cache-ul propriu al clientului poate păstra răspunsul și îl revalidează la fiecare folosire; celelalte răspunsuri ale API-ului au `no-store`.
 - **Cache-ul pe server.** Datele de referință care se schimbă rar (calendarul semestrului, grilele orare, clădirile și catalogul dotărilor, structura academică) stau în `HybridCache`: un nivel în memoria procesului API (30 de secunde) și un al doilea în Redis (10 minute). Intrările poartă etichete (`ref:calendar:…`, `ref:time-grids`, `ref:spaces`, `ref:academic:…`), invalidate după commit la scrierea datelor respective; o eroare a cache-ului nu oprește cererea, care se răspunde din baza de date. Sălile nu se țin în cache: căutarea și citirea lor rulează direct în SQL, pe indexurile tabelei `room`, deci văd mereu rândurile confirmate. Invalidarea este logică pe instanța curentă și în Redis, deci, cu mai multe instanțe API, memoria locală a celorlalte poate servi o valoare veche cel mult 30 de secunde. Răspunsurile care nu depind de utilizator, adică fluxurile ICS și orarele publicate consultate cu cont, trec prin *output caching*. Toate răspunsurile se comprimă Brotli. Căile citite des folosesc proiecții directe în obiectele de transfer, citiri fără urmărirea modificărilor (`AsNoTracking`), interogări compilate și paginare după cheie (§1.4).
 - **Cache-ul în browser.** Aplicația web ține datele în TanStack Query, cu o durată de valabilitate (`staleTime`) declarată într-un singur loc pentru fiecare tip de resursă. Datele încărcate pe serverul Next.js se transmit în cache-ul clientului, deci nu se cer a doua oară. Invalidarea vine din evenimentele SignalR (§5.4): un eveniment subțire marchează învechite exact interogările atinse, care se recitesc prin REST; nu există interogare periodică (*polling*).
 - **Preîncărcarea.** Legăturile vizibile se preîncarcă implicit. Pentru ecranele grele (editorul, generarea, discuția de conflict), datele se cer deja la intenția de navigare (trecerea mouse-ului sau focusul pe legătură), astfel încât deschiderea lor nu mai așteaptă o cerere nouă.
@@ -728,7 +728,7 @@ Răspunsul are `ETag`, `Last-Modified` și `Cache-Control: private, max-age=900`
 
 ### 9.1 Importul
 
-Importurile au două etape, previzualizare și aplicare, separate de confirmarea utilizatorului. Un fișier corectat se încarcă ca job nou. Până când execuția trece pe worker, stările `uploaded` și `committing` nu se scriu: jobul pornește în `validating`, iar aplicarea îl duce direct în `committed` sau `failed`.
+Importurile au două etape, previzualizare și aplicare, separate de confirmarea utilizatorului. Un fișier corectat se încarcă ca job nou. Până când execuția trece pe worker, starea `uploaded` nu se scrie: jobul se scrie o singură dată, la sfârșitul previzualizării, deja în starea ei (`validated`, `invalid` sau `failed`), în aceeași tranzacție cu cheia de idempotență, deci o cerere întreruptă nu lasă niciun job în urmă. Aplicarea trece jobul în `committing` în tranzacția care aplică rândurile; lacătul pe rândul jobului ține până la sfârșitul ei, așa că o a doua aplicare concurentă așteaptă și apoi primește `409 exchange.job.invalid_state` (sau răspunsul memorat, dacă are aceeași `Idempotency-Key`). O anulare a tranzacției readuce jobul în starea dinainte.
 
 ```mermaid
 stateDiagram-v2
@@ -737,9 +737,9 @@ stateDiagram-v2
     validating --> validated: fără erori blocante / previzualizare
     validating --> invalid: erori pe rând / raport
     validating --> failed: excepție
-    invalid --> committed: POST commit / rândurile cu erori se sar
+    invalid --> committing: POST commit / rândurile cu erori se sar
     invalid --> expired: 7 zile fără confirmare
-    validated --> committing: POST commit cu Idempotency-Key
+    validated --> committing: POST commit
     committing --> committed: tranzacție reușită / audit
     committing --> failed: eroare / rollback complet
     validated --> expired: 7 zile fără confirmare
@@ -750,9 +750,9 @@ stateDiagram-v2
 
 Previzualizarea nu modifică datele aplicației: citește fișierul, aplică fiecare rând într-o tranzacție care se anulează, îl pune în corespondență cu entitățile existente, verifică regulile și produce un raport cu erorile și avertismentele pe rând (de exemplu, „dotare necunoscută: «tablă smart»”, cu sugestia `smartboard`; „clădirea nu există și se creează la confirmare”). Raportul conține contoarele (`rows`, `valid`, `errors`, `warnings`, `unchanged`), problemele (rând, coloană, severitate, cod, mesaj, sugestie, valoare; cel mult 1 000, cu `truncated`), pentru fiecare rând modificat vechea și noua valoare pe coloană (`changes`), corespondența rând → entitate (`mapping`: `created`, `updated`, `unchanged`, `skipped`) și o amprentă a clasificării rândurilor.
 
-Aplicarea rulează într-o singură tranzacție. **Rândurile cu erori nu se importă**: cele valide se aplică, cele cu erori și cele care depind de ele se sar și rămân în raport. Un rând care coincide exact cu registrul este `unchanged` și nu scrie nimic, deci un al doilea import al aceluiași fișier nu schimbă nimic. Dacă amprenta recalculată la aplicare diferă de cea din previzualizare, importul se oprește cu `409 exchange.import.stale`, fără nicio scriere; avertismentele cer `acceptWarnings`. Un eșec neașteptat anulează întreaga tranzacție (`exchange.import.failed`). Fișierul are cel mult 10 MB și 5 000 de rânduri; antetul are forma `ro / en`, dar coloanele se recunosc după cheia lor în `snake_case` englez; o celulă goală lasă valoarea curentă neschimbată, iar celulele-formulă se refuză.
+Aplicarea rulează într-o singură tranzacție. **Rândurile cu erori nu se importă**: cele valide se aplică, cele cu erori și cele care depind de ele se sar și rămân în raport. Un rând care coincide exact cu registrul este `unchanged` și nu scrie nimic, deci un al doilea import al aceluiași fișier nu schimbă nimic. Dacă amprenta recalculată la aplicare diferă de cea din previzualizare, importul se oprește cu `409 exchange.import.stale`, fără nicio scriere; avertismentele cer `acceptWarnings`. Un eșec neașteptat anulează întreaga tranzacție (`exchange.import.failed`, cu rândul la care s-a produs în `report.failure.row`); un eșec trecător al bazei de date (blocaj reciproc, serializare, așteptare peste `lock_timeout`, conexiune pierdută) lasă jobul neschimbat și răspunde `503` cu `Retry-After`, ca aplicarea să poată fi reluată. Fișierul încărcat conține date personale: se șterge când jobul e aplicat, eșuează sau e găsit expirat, iar fiecare încărcare șterge și un lot de fișiere și de chei de idempotență expirate (curățarea programată vine cu workerul). Fișierul are cel mult 10 MB și 5 000 de rânduri, iar o foaie `.xlsx` cel mult 5 001 × 64 de celule (verificat înainte ca biblioteca să încarce foaia); antetul are forma `ro / en`, dar coloanele se recunosc după cheia lor în `snake_case` englez; o celulă goală lasă valoarea curentă neschimbată, iar celulele-formulă se refuză.
 
-Șabloanele se descarcă din aplicație (`GET /imports/templates/{kind}`), au o foaie de instrucțiuni bilingvă și liste de validare pentru câmpurile cu valori închise; CSV-ul este acceptat cu aceleași coloane, în UTF-8, cu separatorul `;`, `,` sau tab (detectat sau cerut prin `separator`). Importurile unei facultăți (`teachers`, `curricula`, `courses`, `groups`) cer `facultyId` și sunt făcute de secretariatul ei; `rooms` și `users` sunt ale secretariatului general și ale administratorului; `groups` cere și `semesterId`, din care vine anul universitar.
+Șabloanele se descarcă din aplicație (`GET /imports/templates/{kind}`), au o foaie de instrucțiuni bilingvă și liste de validare pentru câmpurile cu valori închise. Textul importat se păstrează așa cum a fost scris, iar orice fișier pentru foi de calcul produs de aplicație (acum șabloanele, apoi exporturile) neutralizează valorile care încep cu `=`, `+`, `-`, `@`, tab sau CR, ca să nu fie luate drept formule; CSV-ul este acceptat cu aceleași coloane, în UTF-8, cu separatorul `;`, `,` sau tab (detectat sau cerut prin `separator`). Importurile unei facultăți (`teachers`, `curricula`, `courses`, `groups`) cer `facultyId` și sunt făcute de secretariatul ei; `rooms` și `users` sunt ale secretariatului general și ale administratorului; `groups` cere și `semesterId`, din care vine anul universitar.
 
 | Șablon | Conținut | Validări principale |
 |--------|----------|---------------------|
@@ -909,7 +909,8 @@ Codurile au forma `<modul>.<obiect>.<motiv>`, cu prefixul modulului care emite e
 | `exchange.import.invalid_format` · `exchange.import.too_many_rows` · `exchange.import.missing_column` | 422 | fișier ilizibil sau peste limita de siguranță (un tip de fișier necunoscut e tot 422); peste 5 000 de rânduri; coloană cerută lipsă |
 | `exchange.import.stale` | 409 | datele s-au schimbat între previzualizare și aplicare; nimic nu s-a scris |
 | `exchange.import.warnings_not_accepted` | 422 | previzualizarea are avertismente pe care aplicarea nu le-a acceptat |
-| `exchange.job.invalid_state` · `exchange.job.expired` | 409 · 410 | jobul nu poate fi aplicat în starea lui; jobul și fișierul au expirat |
+| `exchange.job.invalid_state` · `exchange.job.expired` | 409 · 410 | jobul nu poate fi aplicat în starea lui (sau e aplicat chiar acum); jobul a expirat, iar fișierul lui se șterge |
+| `exchange.import.failed` | 503 | un eșec trecător al bazei de date a oprit importul; nimic nu s-a scris, jobul e neschimbat și cererea se poate relua după `Retry-After` |
 | `exchange.import.*` (probleme pe rând) | — | `duplicate_in_file`, `depends_on_row`, `reference_not_found`, `not_an_integer`, `account_conflict`, `formula_not_allowed`, `building_created` (avertisment), `unknown_column` (avertisment): apar în raport, nu ca răspuns de eroare |
 | `identity.user.last_admin` | 409 | suspendarea, dezactivarea sau retragerea rolului de la ultimul administrator activ |
 | `rate_limit.exceeded` | 429 | limita de rată a politicii respective |

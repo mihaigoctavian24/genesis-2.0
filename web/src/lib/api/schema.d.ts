@@ -1066,7 +1066,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit. */
+        /** Uploads a file and previews the import: reads it, applies every row in a transaction that is rolled back and reports what would change. Answers 202 with the job in its final state; nothing is written to the registry until the commit. Each preview spends one of the caller's hourly import permits; a replay of an Idempotency-Key does not. */
         post: operations["uploadImport"];
         delete?: never;
         options?: never;
@@ -2127,6 +2127,11 @@ export interface components {
             code: string;
             /** @description An English description. */
             message: string;
+            /**
+             * Format: int32
+             * @description The file row being applied when the import failed, when the failure happened on a row.
+             */
+            row?: null | number;
         };
         /** @description A problem at one row or cell of an imported file. */
         ImportIssueDto: {
@@ -10218,6 +10223,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["GenesisProblem"];
                 };
             };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
         };
     };
     getImport: {
@@ -10372,6 +10386,15 @@ export interface operations {
             };
             /** @description Too Many Requests */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -307,7 +307,7 @@ public static class ErrorCodes
     /// <summary>No import is available for this kind of file yet; used with 422.</summary>
     public const string ExchangeImportKindUnavailable = "exchange.import.kind_unavailable";
 
-    /// <summary>The import job passed its expiry and its file was discarded; used with 410.</summary>
+    /// <summary>The import job passed its expiry; its file is discarded when this is answered; used with 410.</summary>
     public const string ExchangeJobExpired = "exchange.job.expired";
 
     /// <summary>The import job is not in a state the operation accepts (for example it was already committed); used with 409.</summary>

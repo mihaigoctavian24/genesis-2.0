@@ -104,7 +104,8 @@ public sealed record ImportMappedRowDto(int Row, Guid? EntityId);
 /// <summary>Why an import job failed.</summary>
 /// <param name="Code">The stable problem code.</param>
 /// <param name="Message">An English description.</param>
-public sealed record ImportFailureDto(string Code, string Message);
+/// <param name="Row">The file row being applied when the import failed, when the failure happened on a row.</param>
+public sealed record ImportFailureDto(string Code, string Message, int? Row = null);
 
 /// <summary>Body of <c>POST /imports/{id}/commit</c>; every member is optional.</summary>
 /// <param name="AcceptWarnings">True to apply an import whose preview has warnings.</param>

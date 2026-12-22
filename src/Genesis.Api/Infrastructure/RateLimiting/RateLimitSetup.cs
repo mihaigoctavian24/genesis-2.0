@@ -24,7 +24,7 @@ public sealed class RateLimitSettings
     /// <summary>The identity provider's sign-up hook, per client address.</summary>
     public int HookPerMinute { get; set; } = 600;
 
-    /// <summary>The import routes, per signed-in user and per hour.</summary>
+    /// <summary>The import uploads that run a preview, per signed-in user and per hour (<see cref="ImportRateLimiter"/>).</summary>
     public int ImportsPerHour { get; set; } = 10;
 }
 
@@ -34,10 +34,9 @@ public static class RateLimitSetup
     public const string AuthSensitive = "auth-sensitive";
     public const string Anon = "anon";
     public const string Hook = "hook";
-    public const string Imports = "imports";
 
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan ImportsWindow = TimeSpan.FromHours(1);
+    internal static readonly TimeSpan ImportsWindow = TimeSpan.FromHours(1);
 
     /// <summary>
     /// Adds the limiter policies. Signed-in callers are partitioned by their validated <c>sub</c> claim and everyone else by the
@@ -64,12 +63,28 @@ public static class RateLimitSetup
 
             options.AddPolicy(Default, http => BySubject(http, s => s.DefaultPerMinute));
             options.AddPolicy(AuthSensitive, http => BySubject(http, s => s.AuthSensitivePerMinute));
-            options.AddPolicy(Imports, http => BySubject(http, s => s.ImportsPerHour, ImportsWindow));
             options.AddPolicy(Anon, http => ByAddress(http, "anon", s => s.AnonPerMinute));
             options.AddPolicy(Hook, http => ByAddress(http, "hook", s => s.HookPerMinute));
         });
+        builder.Services.AddSingleton<ImportRateLimiter>();
 
         return builder;
+    }
+
+    /// <summary>The partition of a caller: the validated <c>sub</c> claim, or the connection address of an anonymous caller.</summary>
+    internal static string PartitionOf(HttpContext http) =>
+        (http.User.Identity?.IsAuthenticated == true ? http.User.FindFirstValue("sub") : null) is { } subject
+            ? $"sub:{subject}"
+            : $"addr:{http.Connection.RemoteIpAddress}";
+
+    /// <summary>The <c>429</c> problem with <c>Retry-After</c> taken from the refused lease.</summary>
+    internal static IResult Refused(HttpResponse response, RateLimitLease lease, TimeSpan fallback)
+    {
+        var seconds = lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+            ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+            : (int)fallback.TotalSeconds;
+        response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
+        return ProblemResults.Problem(StatusCodes.Status429TooManyRequests, ErrorCodes.RateLimitExceeded);
     }
 
     private static RateLimitPartition<string> BySubject(HttpContext http, Func<RateLimitSettings, int> limit, TimeSpan? window = null)
@@ -94,4 +109,39 @@ public static class RateLimitSetup
             QueueLimit = 0,
             AutoReplenishment = true,
         });
+}
+
+/// <summary>
+/// The hourly budget of import previews (P09 Table P09.3): only an upload that is not answered from an <c>Idempotency-Key</c> spends a
+/// permit, and it spends it once the replay was ruled out, so a retry that learns an earlier outcome and a commit are never refused
+/// by it. Commits stay under the default per-minute policy of every <c>/api/v1</c> route.
+/// </summary>
+public sealed class ImportRateLimiter : IDisposable
+{
+    private readonly PartitionedRateLimiter<string> _limiter;
+
+    public ImportRateLimiter(IOptions<RateLimitSettings> settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        _limiter = PartitionedRateLimiter.Create<string, string>(partition => RateLimitPartition.GetSlidingWindowLimiter(
+            partition,
+            _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, settings.Value.ImportsPerHour),
+                Window = RateLimitSetup.ImportsWindow,
+                SegmentsPerWindow = 6,
+                QueueLimit = 0,
+                AutoReplenishment = true,
+            }));
+    }
+
+    /// <summary>Spends one permit of the caller; null when it was granted, otherwise the <c>429</c> to answer.</summary>
+    public IResult? TryAcquire(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        using var lease = _limiter.AttemptAcquire(RateLimitSetup.PartitionOf(http));
+        return lease.IsAcquired ? null : RateLimitSetup.Refused(http.Response, lease, RateLimitSetup.ImportsWindow);
+    }
+
+    public void Dispose() => _limiter.Dispose();
 }

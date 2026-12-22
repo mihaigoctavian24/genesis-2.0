@@ -45,7 +45,7 @@ public sealed class RateLimitTests : IDisposable
     }
 
     [Fact]
-    public async Task TheImportsPolicyAllowsItsHourlyQuotaPerUserAndThenAnswers429WithAnHourlyRetryAfter()
+    public async Task TheImportBudgetAllowsItsHourlyQuotaPerUserAndThenAnswers429WithAnHourlyRetryAfter()
     {
         var first = ClientFor("22222222-2222-2222-2222-222222222222");
         for (var i = 0; i < 2; i++)
@@ -200,7 +200,7 @@ public sealed class RateLimitTests : IDisposable
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapGet("/api/v1/__rl/ping", () => Results.Ok()).RequireAuthorization().RequireRateLimiting(RateLimitSetup.Default);
-                endpoints.MapGet("/api/v1/__rl/imports", () => Results.Ok()).RequireAuthorization().RequireRateLimiting(RateLimitSetup.Imports);
+                endpoints.MapGet("/api/v1/__rl/imports", (HttpContext http, ImportRateLimiter imports) => imports.TryAcquire(http) ?? Results.Ok()).RequireAuthorization();
                 endpoints.MapGet("/api/v1/__rl/anon", () => Results.Ok()).AllowAnonymous().RequireRateLimiting(RateLimitSetup.Anon);
             });
         };
