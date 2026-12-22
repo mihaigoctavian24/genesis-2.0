@@ -24,7 +24,6 @@ internal sealed class Components(
     AcademicWriter writer,
     AcademicAccess access,
     OfferingGenerator generator,
-    ISeriesDerivationService derivation,
     IRoomService rooms,
     ITimeGridService grids,
     CapacityWarnings capacity)
@@ -60,7 +59,9 @@ internal sealed class Components(
             return AcademicResult.Failed<ComponentUpdateInfo>(forbidden);
         }
 
-        // The row tag is the component's own; a client that only read the collection names the collection's tag.
+        // The series of every section are rewritten below: the offering's lock keeps a concurrent replace of its collections out
+        // until this one commits. The row tag is the component's own; a client that only read the collection names the collection's tag.
+        await OfferingLock.LockAsync(db, offeringId, ct);
         var refused = await AcademicPreconditions.CheckRowOrCollectionAsync(
             request,
             ConcurrencyHeaders.ForRow(component.Id, component.Version),
@@ -121,7 +122,7 @@ internal sealed class Components(
         component.Parity = change.Parity;
         await db.SaveChangesAsync(ct);
 
-        var derived = await derivation.DeriveForComponentAsync(scope, componentId, ct);
+        var derived = await SeriesDerivationService.DeriveAsync(scope, [component], begun.Value.Calendar.PeriodMask(offering.DeliveryPeriodId), ct);
         if (!derived.IsSuccess)
         {
             return derived.FailureAs<ComponentUpdateInfo>();

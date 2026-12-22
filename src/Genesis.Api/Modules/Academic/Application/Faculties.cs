@@ -107,6 +107,16 @@ internal sealed class Faculties(AcademicWriter writer, ReferenceDataCache cache,
                     errors["color"] = ["A colour is written #RRGGBB."];
                 }
 
+                if (patch.ClearHomeBuilding == true && patch.HomeBuildingId is not null)
+                {
+                    errors["clearHomeBuilding"] = ["Give a main building or ask to clear it, not both."];
+                }
+
+                if (patch.ClearHomeBuilding == true && patch.HomeBuildingId is not null)
+                {
+                    errors["clearHomeBuilding"] = ["Give a main building or ask to clear it, not both."];
+                }
+
                 if (errors.Count > 0)
                 {
                     return AcademicValidation.InvalidResult<FacultyInfo>(errors, "The faculty is not valid.");
@@ -115,7 +125,7 @@ internal sealed class Faculties(AcademicWriter writer, ReferenceDataCache cache,
                 faculty.Name = name!;
                 faculty.NameEn = nameEn;
                 faculty.Color = color;
-                faculty.HomeBuildingId = patch.HomeBuildingId ?? faculty.HomeBuildingId;
+                faculty.HomeBuildingId = patch.ClearHomeBuilding == true ? null : patch.HomeBuildingId ?? faculty.HomeBuildingId;
                 faculty.IsActive = patch.IsActive ?? faculty.IsActive;
                 await db.SaveChangesAsync(ct);
                 cache.InvalidateAfterCommit(scope, ReferenceTags.AcademicStructure, ReferenceTags.AcademicFaculty(faculty.Id));

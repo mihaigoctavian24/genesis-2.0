@@ -10,6 +10,14 @@ internal static class OfferingStatuses
     public const string Cancelled = "cancelled";
 
     public static readonly IReadOnlyList<string> All = [Draft, Ready, Cancelled];
+
+    /// <summary>
+    /// Whether an offering may move from <paramref name="from"/> to <paramref name="to"/> (P07: <c>MarkReady</c> from draft,
+    /// <c>Cancel</c> from draft or ready). A cancelled offering stays cancelled, so its history is kept as it was; staying in the
+    /// same status is not a transition and is allowed.
+    /// </summary>
+    public static bool CanMove(string from, string to) =>
+        from == to || (from, to) is (Draft, Ready) or (Draft, Cancelled) or (Ready, Cancelled);
 }
 
 /// <summary>A course offered in a semester by the faculty that initiates it, taught in one delivery period of the semester.</summary>

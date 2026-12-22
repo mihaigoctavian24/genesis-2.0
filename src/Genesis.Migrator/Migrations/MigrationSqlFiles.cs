@@ -138,6 +138,17 @@ public static class MigrationSqlFiles
         "0020_faculty_write_policies.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/AcademicReviewFixes</c> (migration <c>20261231180000_AcademicReviewFixes</c>).</summary>
+    public const string AcademicReviewFixesPrefix = "Genesis.Migrator.Migrations.Sql.AcademicReviewFixes.";
+
+    /// <summary>The files of <c>20261231180000_AcademicReviewFixes</c>, in execution order.</summary>
+    public static IReadOnlyList<string> AcademicReviewFixes { get; } =
+    [
+        "0010_series_week_fit.sql",
+        "0020_offering_children_policies.sql",
+        "0030_offering_audience_roles.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -152,5 +163,6 @@ public static class MigrationSqlFiles
             [RegistrySpacesPrefix] = RegistrySpaces,
             [RegistryAcademicPrefix] = RegistryAcademic,
             [RegistryRlsPrefix] = RegistryRls,
+            [AcademicReviewFixesPrefix] = AcademicReviewFixes,
         };
 }

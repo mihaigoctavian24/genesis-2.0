@@ -49,14 +49,23 @@ internal static class AcademicErrors
                 "student_group_code_uk" => Conflict<T>(ErrorCodes.AcademicGroupDuplicate, "The program already has a group with this code in this academic year."),
                 "course_code_uk" => Conflict<T>(ErrorCodes.AcademicCourseDuplicate, "The program already has a course with this code."),
                 "course_offering_course_uk" => Conflict<T>(ErrorCodes.AcademicOfferingDuplicate, "The course is already offered in this semester."),
-                "offering_component_activity_uk" or "component_section_label_uk" or "meeting_series_ordinal_uk" =>
-                    Conflict<T>(ErrorCodes.PreconditionFailed, "The offering is being changed by another request; try again."),
+                // Two writers raced past the same entity tag: optimistic concurrency, as a stale If-Match would be.
+                "offering_component_activity_uk" or "component_section_label_uk" or "meeting_series_ordinal_uk"
+                    or "section_group_pk" or "section_teacher_pk" or "offering_audience_pk" =>
+                    AcademicResult.Failed<T>(
+                        StatusCodes.Status412PreconditionFailed,
+                        ErrorCodes.PreconditionFailed,
+                        "The offering was changed by another request; fetch it again and retry."),
                 _ => null,
             },
             CheckViolation when postgres.ConstraintName is "student_group_parent_uncommitted" =>
                 Conflict<T>(ErrorCodes.AcademicGroupHasCommitments, "The group has bookings and cannot get children; move its bookings to the new groups first."),
+            // Raised by the offering's period guard when a new delivery period leaves a placement of its series outside it.
             CheckViolation when postgres.ConstraintName is "placement_mask_in_period" =>
                 Conflict<T>(ErrorCodes.AcademicSeriesRegenerationConflict, "mask_outside_period: a placement of the series has weeks outside the delivery period."),
+            // Raised by the series guard when a regenerated series would no longer hold the weeks or the length of a placement.
+            CheckViolation when postgres.ConstraintName is "placement_fits_series" =>
+                Conflict<T>(ErrorCodes.AcademicSeriesRegenerationConflict, "placement_misfit: a placement of the series no longer fits its weeks or its length."),
             CheckViolation when postgres.TableName is "faculty" or "department" or "program" or "student_group" or "course"
                 or "course_offering" or "offering_component" or "component_section" or "section_group" or "meeting_series" or "offering_audience" =>
                 Invalid<T>("The request violates a rule of the academic data."),
@@ -67,7 +76,7 @@ internal static class AcademicErrors
             ForeignKeyViolation => ForeignKey<T>(postgres.ConstraintName),
             InvalidText or NumericOutOfRange => Invalid<T>("A value is outside what the academic data can hold."),
             PostgresErrors.LockNotAvailable or PostgresErrors.DeadlockDetected =>
-                Conflict<T>(ErrorCodes.PreconditionFailed, "The academic data is being changed by another request; try again."),
+                Conflict<T>(ErrorCodes.AcademicOfferingBusy, "The academic data is being changed by another request; try again."),
             _ => null,
         };
     }

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Genesis.Api.Infrastructure.Caching;
 using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Infrastructure.ProblemDetails;
@@ -192,14 +193,51 @@ internal sealed class GroupHierarchy(ReferenceDataCache cache, AcademicAccess ac
                 CreatedBy = scope.Context.UserId,
             };
             db.Groups.Add(group);
+            var warnings = place.Parent is { } parent ? await SettleParentSizeAsync(db, parent, group, ct) : [];
             await db.SaveChangesAsync(ct);
             cache.InvalidateAfterCommit(scope, ReferenceTags.AcademicFaculty(program.FacultyId));
-            return AcademicResult.Success(AcademicViews.ToInfo(group));
+            var info = AcademicViews.ToInfo(group);
+            return AcademicResult.Success(info with { Group = info.Group with { Warnings = warnings } });
         }
         catch (Exception exception) when (exception is not OperationCanceledException && AcademicErrors.Translate<GroupInfo>(exception) is { } failure)
         {
             return failure;
         }
+    }
+
+    // A parent with a stored size that gets a child: the size was the parent's own as a leaf and is an override from now on. When
+    // it equals the sum of the children it says nothing the tree does not, so it is cleared and the size follows the children;
+    // otherwise it is kept, and the answer warns that the parent's size no longer follows its children (code review SA-A-01).
+    private static async Task<IReadOnlyList<WarningDto>> SettleParentSizeAsync(AcademicDbContext db, StudentGroup parent, StudentGroup child, CancellationToken ct)
+    {
+        if (parent.Size is not { } stored)
+        {
+            return [];
+        }
+
+        var nodes = await db.Groups.AsNoTracking()
+            .Where(g => g.ProgramId == parent.ProgramId && g.AcademicYearId == parent.AcademicYearId)
+            .Select(g => new GroupNode(g.Id, g.ParentId, g.Kind, g.Id == parent.Id ? null : g.Size))
+            .ToListAsync(ct);
+        nodes.Add(new GroupNode(child.Id, child.ParentId, child.Kind, child.Size));
+        var derived = GroupTreeRules.EffectiveSizes(nodes).Effective.GetValueOrDefault(parent.Id);
+        if (derived == stored)
+        {
+            var tracked = await db.Groups.FirstAsync(g => g.Id == parent.Id, ct);
+            tracked.Size = null;
+            return [];
+        }
+
+        var data = JsonSerializer.SerializeToElement(
+            new { groupId = parent.Id, groupCode = parent.Code, size = stored, childrenSum = derived },
+            JsonSerializerOptions.Web);
+        return
+        [
+            new WarningDto(
+                ErrorCodes.AcademicGroupSizeOverrideKept,
+                $"{parent.Code} keeps its size {stored} as an override; its children add up to {derived}. Clear the size to follow the children.",
+                data),
+        ];
     }
 
     /// <inheritdoc />

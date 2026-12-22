@@ -25,7 +25,11 @@ public sealed record SeriesDto(
 /// <param name="ActivityType">One of <c>lecture</c>, <c>seminar</c>, <c>lab</c>, <c>project</c>.</param>
 /// <param name="TotalSessions">Sessions each section attends over the delivery period, 1 to 126.</param>
 /// <param name="SessionMinutes">Length of one session.</param>
-/// <param name="AudienceLevel">The level of the student-group tree the sections are made of: <c>year</c>, <c>series</c>, <c>group</c> or <c>subgroup</c>.</param>
+/// <param name="AudienceLevel">
+/// The level of the student-group tree the component is meant to be split at: <c>year</c>, <c>series</c>, <c>group</c> or
+/// <c>subgroup</c>. The generation makes the sections at this level; afterwards it is a label of the component, and the sections
+/// change only through <c>PUT /offerings/{id}/sections</c>.
+/// </param>
 /// <param name="RoomTypes">The room types the sessions may use.</param>
 /// <param name="RequiredFeatures">The room features the sessions need, a JSON object keyed by the room-feature catalog.</param>
 /// <param name="RecurrencePolicy">One of <c>derived</c>, <c>weekly</c>, <c>biweekly</c>, <c>custom</c>.</param>
@@ -51,7 +55,7 @@ public sealed record ComponentDto(
 /// <summary>The change of a component by its initiating faculty's secretariat; a field left out keeps its value.</summary>
 /// <param name="TotalSessions">Sessions each section attends over the delivery period, 1 to 126.</param>
 /// <param name="SessionMinutes">Length of one session, a multiple of 5 minutes that fits the widest day window of the program's time grid.</param>
-/// <param name="AudienceLevel">One of <c>year</c>, <c>series</c>, <c>group</c>, <c>subgroup</c>.</param>
+/// <param name="AudienceLevel">One of <c>year</c>, <c>series</c>, <c>group</c>, <c>subgroup</c>; it relabels the component and does not split its sections again (they change through <c>PUT /offerings/{id}/sections</c>).</param>
 /// <param name="RoomTypes">A non-empty set of room types.</param>
 /// <param name="RequiredFeatures">The room features the sessions need, a JSON object keyed by the room-feature catalog.</param>
 /// <param name="RecurrencePolicy">One of <c>derived</c>, <c>weekly</c>, <c>biweekly</c>, <c>custom</c>; the series are derived again from it.</param>

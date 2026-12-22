@@ -48,12 +48,23 @@ internal static class SectionLayout
     public static SectionLayoutResult Plan(IReadOnlyList<TreeNode> nodes, int studyYear, string activityType)
     {
         ArgumentNullException.ThrowIfNull(nodes);
+        return PlanFrom([.. nodes.Where(n => n.StudyYear == studyYear)], YearNodes(nodes, studyYear), activityType);
+    }
+
+    /// <summary>
+    /// The sections of an activity for the students of <paramref name="roots"/>, nodes of the trees in <paramref name="nodes"/>
+    /// (several programmes' trees may be given, as for the audience of a joint offering). Each root is covered down to the level
+    /// of the activity, as a year node is in <see cref="Plan"/>; a root below another one is covered by that one.
+    /// </summary>
+    public static SectionLayoutResult PlanFrom(IReadOnlyList<TreeNode> nodes, IReadOnlyList<TreeNode> roots, string activityType)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        ArgumentNullException.ThrowIfNull(roots);
         ArgumentNullException.ThrowIfNull(activityType);
 
         var target = TargetLevel(activityType);
-        var ofYear = nodes.Where(n => n.StudyYear == studyYear).ToList();
-        var sizes = GroupTreeRules.EffectiveSizes([.. ofYear.Select(n => new GroupNode(n.Id, n.ParentId, n.Kind, n.Size))]).Effective;
-        var children = ofYear.Where(n => n.ParentId is not null).ToLookup(n => n.ParentId!.Value);
+        var sizes = GroupTreeRules.EffectiveSizes([.. nodes.Select(n => new GroupNode(n.Id, n.ParentId, n.Kind, n.Size))]).Effective;
+        var children = nodes.Where(n => n.ParentId is not null).ToLookup(n => n.ParentId!.Value);
         var specs = new List<SectionSpec>();
 
         void Cover(TreeNode node, int depth)
@@ -71,9 +82,24 @@ internal static class SectionLayout
             }
         }
 
-        foreach (var year in YearNodes(nodes, studyYear))
+        var parents = nodes.ToDictionary(n => n.Id, n => n.ParentId);
+        var rootIds = roots.Select(r => r.Id).ToHashSet();
+        foreach (var root in roots.OrderBy(r => r.Code, StringComparer.Ordinal))
         {
-            Cover(year, 1);
+            if (IsBelowAnother(root.Id, parents, rootIds))
+            {
+                continue;
+            }
+
+            // A root at or below the activity's level (a group of the audience for a lecture) is one section as it is.
+            if (Level(root.Kind) >= Level(target))
+            {
+                specs.Add(new SectionSpec(root.Id, root.Kind, root.Code, sizes.GetValueOrDefault(root.Id)));
+            }
+            else
+            {
+                Cover(root, 1);
+            }
         }
 
         var ordered = specs.OrderBy(s => s.Label, StringComparer.Ordinal).ToList();
@@ -81,5 +107,34 @@ internal static class SectionLayout
             ? target
             : ordered.GroupBy(s => s.Kind).OrderByDescending(g => g.Count()).First().Key;
         return new SectionLayoutResult(level, ordered);
+    }
+
+    private static int Level(string kind)
+    {
+        for (var i = 0; i < GroupKinds.All.Count; i++)
+        {
+            if (GroupKinds.All[i] == kind)
+            {
+                return i;
+            }
+        }
+
+        return GroupKinds.All.Count;
+    }
+
+    private static bool IsBelowAnother(Guid node, Dictionary<Guid, Guid?> parents, HashSet<Guid> roots)
+    {
+        var current = parents.GetValueOrDefault(node);
+        for (var steps = 0; current is { } id && steps <= GroupKinds.All.Count; steps++)
+        {
+            if (roots.Contains(id))
+            {
+                return true;
+            }
+
+            current = parents.GetValueOrDefault(id);
+        }
+
+        return false;
     }
 }

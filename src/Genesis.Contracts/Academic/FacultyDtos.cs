@@ -27,5 +27,12 @@ public sealed record FacultyCreate(string ShortCode, string Name, string Color, 
 /// <param name="Color">New colour, or null.</param>
 /// <param name="HomeBuildingId">New main building, or null.</param>
 /// <param name="IsActive">False deactivates the faculty, true reactivates it.</param>
+/// <param name="ClearHomeBuilding">True removes the main building; it cannot come with a new one.</param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record FacultyPatch(string? Name = null, string? NameEn = null, string? Color = null, Guid? HomeBuildingId = null, bool? IsActive = null);
+public sealed record FacultyPatch(
+    string? Name = null,
+    string? NameEn = null,
+    string? Color = null,
+    Guid? HomeBuildingId = null,
+    bool? IsActive = null,
+    bool? ClearHomeBuilding = null);

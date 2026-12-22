@@ -196,6 +196,30 @@ public static class ErrorCodes
     /// <summary>The refusal of a coupling has no reason; used with 422.</summary>
     public const string AcademicCouplingReasonRequired = "academic.coupling.reason_required";
 
+    /// <summary>
+    /// The status of an offering cannot move to the one asked: an offering is marked ready from draft and cancelled from draft or
+    /// ready, and a cancelled offering stays cancelled (P07); used with 409.
+    /// </summary>
+    public const string AcademicOfferingInvalidTransition = "academic.offering.invalid_transition";
+
+    /// <summary>The offering is being changed by another request, which holds its rows; used with 409, and the request can be retried.</summary>
+    public const string AcademicOfferingBusy = "academic.offering.busy";
+
+    /// <summary>
+    /// A section names a student group that is not in the accepted audience of the offering, neither as an audience group nor
+    /// below one (INV-06); used with 422.
+    /// </summary>
+    public const string AcademicSectionGroupNotInAudience = "academic.section.group_not_in_audience";
+
+    /// <summary>A group leaves the audience while a section of the offering still holds it or a group below it (INV-06); used with 409.</summary>
+    public const string AcademicAudienceGroupInSection = "academic.audience.group_in_section";
+
+    /// <summary>
+    /// A warning, not an error: a group that got its first children keeps the size it had as an override, because the size does
+    /// not equal the sum of its children. It is reported in the <c>warnings</c> of the child that was created.
+    /// </summary>
+    public const string AcademicGroupSizeOverrideKept = "academic.group.size_override_kept";
+
     /// <summary>The target of a rule does not exist, or is not in the rule's semester; used with 422.</summary>
     public const string RulesTargetNotFound = "rules.target.not_found";
 

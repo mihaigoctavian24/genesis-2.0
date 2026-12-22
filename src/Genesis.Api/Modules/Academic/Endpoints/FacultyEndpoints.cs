@@ -28,7 +28,7 @@ internal static class FacultyEndpoints
                     (await faculties.CreateAsync(body, ct)).ToHttpResult(info =>
                     {
                         ConcurrencyHeaders.SetETag(response, info.ETag);
-                        return TypedResults.Created("/api/v1/faculties", info.Faculty);
+                        return TypedResults.Created($"/api/v1/faculties/{info.Faculty.Id}", info.Faculty);
                     }))
             .WithName("createFaculty")
             .WithTags(AcademicEndpoints.Tag)

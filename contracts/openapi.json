@@ -9836,7 +9836,7 @@
           },
           "audienceLevel": {
             "type": "string",
-            "description": "The level of the student-group tree the sections are made of: `year`, `series`, `group` or `subgroup`."
+            "description": "The level of the student-group tree the component is meant to be split at: `year`, `series`, `group` or\n`subgroup`. The generation makes the sections at this level; afterwards it is a label of the component, and the sections\nchange only through `PUT /offerings/{id}/sections`."
           },
           "roomTypes": {
             "type": "array",
@@ -9903,7 +9903,7 @@
               "null",
               "string"
             ],
-            "description": "One of `year`, `series`, `group`, `subgroup`."
+            "description": "One of `year`, `series`, `group`, `subgroup`; it relabels the component and does not split its sections again (they change through `PUT /offerings/{id}/sections`)."
           },
           "roomTypes": {
             "type": [
@@ -10673,6 +10673,13 @@
               "boolean"
             ],
             "description": "False deactivates the department, true reactivates it."
+          },
+          "clearHomeFaculty": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the host faculty; it cannot come with a new one."
           }
         },
         "additionalProperties": false,
@@ -10806,6 +10813,13 @@
               "boolean"
             ],
             "description": "False deactivates the faculty, true reactivates it."
+          },
+          "clearHomeBuilding": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "True removes the main building; it cannot come with a new one."
           }
         },
         "additionalProperties": false,
@@ -11000,6 +11014,16 @@
             ],
             "description": "The stored size: entered on a leaf, an optional override on an inner node.",
             "format": "int32"
+          },
+          "warnings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WarningDto"
+            },
+            "description": "What a secretariat should check after `POST /groups`, such as a parent that kept its size as an override because the size\ndoes not equal the sum of its children; empty when there is none, and null on every other answer."
           }
         },
         "description": "A node of the student-group tree of a programme in an academic year."
@@ -12256,7 +12280,7 @@
           },
           "reason": {
             "type": "string",
-            "description": "One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more\nthan 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the\nprogramme has no student groups in that year of study)."
+            "description": "One of `no_hours` (no activity has weekly hours), `sessions_out_of_range` (an activity would need fewer than 1 or more\nthan 126 sessions), `period_missing` (the semester has no period for the programme's calendar), `no_groups` (the\nprogramme has no student groups in that year of study), `joint_audience` (an existing joint offering whose audience groups\nof several programmes would give two sections the same label; its new activity is added by hand)."
           }
         },
         "description": "A course the generation did not offer, and why."

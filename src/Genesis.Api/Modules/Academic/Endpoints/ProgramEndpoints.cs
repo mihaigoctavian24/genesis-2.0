@@ -36,7 +36,7 @@ internal static class ProgramEndpoints
                     (await programs.CreateAsync(body, ct)).ToHttpResult(info =>
                     {
                         ConcurrencyHeaders.SetETag(response, info.ETag);
-                        return TypedResults.Created("/api/v1/programs", info.Program);
+                        return TypedResults.Created($"/api/v1/programs/{info.Program.Id}", info.Program);
                     }))
             .WithName("createProgram")
             .WithTags(AcademicEndpoints.Tag)

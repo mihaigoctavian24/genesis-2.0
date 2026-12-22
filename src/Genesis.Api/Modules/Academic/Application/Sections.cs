@@ -27,7 +27,6 @@ internal sealed class Sections(
     AcademicReadScope readScope,
     AcademicAccess access,
     OfferingGenerator generator,
-    ISeriesDerivationService derivation,
     CapacityWarnings capacity,
     Offerings offerings,
     IAuditWriter audit)
@@ -85,6 +84,8 @@ internal sealed class Sections(
             return AcademicResult.Failed<SectionsView>(forbidden);
         }
 
+        // The tag is computed under the offering's lock, so a concurrent replace waits and then sees the tag this one leaves.
+        await OfferingLock.LockAsync(db, offeringId, ct);
         await using (var current = scope.CreateDbContext<AcademicDbContext>())
         {
             if (AcademicPreconditions.Check(request, (await LoadAsync(scope, current, offeringId, ct)).ETag) is { } refused)
@@ -124,6 +125,7 @@ internal sealed class Sections(
             await ApplyAsync(scope, db, offering, body, components.Keys, added, removedLabels, ct);
             await db.SaveChangesAsync(ct);
         }
+
         catch (Exception exception) when (exception is not OperationCanceledException
             && PostgresErrors.Unwrap(exception) is { SqlState: "23503", TableName: "placement" or "session_occurrence" or "reconciliation_item" })
         {
@@ -135,9 +137,13 @@ internal sealed class Sections(
         }
 
         // The series follow the component, so only a component that got a section needs them derived again.
-        foreach (var componentId in added)
+        if (added.Count > 0)
         {
-            var derived = await derivation.DeriveForComponentAsync(scope, componentId, ct);
+            var derived = await SeriesDerivationService.DeriveAsync(
+                scope,
+                [.. added.Select(id => components[id])],
+                begun.Value.Calendar.PeriodMask(offering.DeliveryPeriodId),
+                ct);
             if (!derived.IsSuccess)
             {
                 return derived.FailureAs<SectionsView>();
@@ -157,18 +163,32 @@ internal sealed class Sections(
         CancellationToken ct)
     {
         var wantedGroups = body.SelectMany(s => s.GroupIds).Distinct().ToList();
-        var knownGroups = (await db.Groups.AsNoTracking().Where(g => wantedGroups.Contains(g.Id)).Select(g => g.Id).ToListAsync(ct)).ToHashSet();
+        var known = await db.Groups.AsNoTracking().Where(g => wantedGroups.Contains(g.Id)).Select(g => new { g.Id, g.ProgramId }).ToListAsync(ct);
+        var knownGroups = known.Select(g => g.Id).ToHashSet();
+        var acceptedAudience = (await db.Audiences.AsNoTracking()
+            .Where(a => a.OfferingId == offering.Id && a.Status == AcceptedAudience)
+            .Select(a => a.StudentGroupId)
+            .ToListAsync(ct)).ToHashSet();
         var audienceFaculties = await db.Audiences.AsNoTracking()
             .Where(a => a.OfferingId == offering.Id && a.Status == AcceptedAudience)
             .Join(db.Groups.AsNoTracking(), a => a.StudentGroupId, g => g.Id, (a, g) => g.ProgramId)
             .Join(db.Programs.AsNoTracking(), programId => programId, p => p.Id, (programId, p) => p.FacultyId)
             .Distinct()
             .ToListAsync(ct);
+
+        // INV-06: a group of a section is an accepted audience group or a node below one; the walk up the tree of its program finds it.
+        var programs = known.Select(g => g.ProgramId).Distinct().ToList();
+        var parents = await db.Groups.AsNoTracking()
+            .Where(g => programs.Contains(g.ProgramId))
+            .Select(g => new { g.Id, g.ParentId })
+            .ToDictionaryAsync(g => g.Id, g => g.ParentId, ct);
+        bool InAudience(Guid group) => GroupTree.Ancestry(group, parents).Any(acceptedAudience.Contains);
         var schedulable = audienceFaculties.Append(offering.InitiatingFacultyId).ToHashSet();
         var teachers = await TeacherAffiliations.LoadAsync(db, [.. body.SelectMany(s => s.Teachers).Select(t => t.TeacherId).Distinct()], ct);
         var facultyCodes = await db.Faculties.AsNoTracking().Select(f => new { f.Id, f.ShortCode }).ToDictionaryAsync(f => f.Id, f => f.ShortCode, ct);
 
         var invalid = new Dictionary<string, string[]>();
+        var outsideAudience = new Dictionary<string, string[]>();
         var badFaculty = new Dictionary<string, string[]>();
         var notAffiliated = new Dictionary<string, string[]>();
         for (var i = 0; i < body.Count; i++)
@@ -183,6 +203,10 @@ internal sealed class Sections(
             if (section.GroupIds.Any(g => !knownGroups.Contains(g)))
             {
                 invalid[at + ".groupIds"] = ["A student group does not exist."];
+            }
+            else if (section.GroupIds.Any(g => !InAudience(g)))
+            {
+                outsideAudience[at + ".groupIds"] = ["A student group is not in the accepted audience of the offering, neither as an audience group nor below one."];
             }
 
             var faculty = section.SchedulingFacultyId ?? offering.InitiatingFacultyId;
@@ -213,7 +237,16 @@ internal sealed class Sections(
 
         if (invalid.Count > 0)
         {
-            return AcademicValidation.Invalid(Merge(invalid, badFaculty, notAffiliated), "The sections are not valid.");
+            return AcademicValidation.Invalid(Merge(invalid, outsideAudience, badFaculty, notAffiliated), "The sections are not valid.");
+        }
+
+        if (outsideAudience.Count > 0)
+        {
+            return new AcademicFailure(
+                StatusCodes.Status422UnprocessableEntity,
+                ErrorCodes.AcademicSectionGroupNotInAudience,
+                "A section holds a group that is not in the accepted audience of the offering; a group of another faculty enters a section once its faculty accepts it.",
+                Merge(outsideAudience, badFaculty, notAffiliated));
         }
 
         if (badFaculty.Count > 0)
@@ -285,12 +318,14 @@ internal sealed class Sections(
                 db.SectionGroups.Add(new SectionGroup(section.Id, group) { CreatedBy = scope.Context.UserId });
             }
 
-            await ReplaceTeachersAsync(scope, db, offering, section, teacherRows[section.Id].ToList(), input.Teachers, existing is not null, ct);
+            await AuditGroupsAsync(scope, offering, section, [.. currentGroups.Select(g => g.StudentGroupId)], wantedGroups, ct);
+            await ReplaceTeachersAsync(scope, db, offering, section, teacherRows[section.Id].ToList(), input.Teachers, ct);
         }
 
         foreach (var gone in sections.Where(s => !kept.Contains(s.Id)))
         {
             removedLabels.Add(gone.Label);
+            await AuditGroupsAsync(scope, offering, gone, [.. groupRows[gone.Id].Select(g => g.StudentGroupId)], [], ct);
             db.SectionGroups.RemoveRange(groupRows[gone.Id]);
             db.SectionTeachers.RemoveRange(teacherRows[gone.Id]);
 
@@ -306,7 +341,6 @@ internal sealed class Sections(
         ComponentSection section,
         List<SectionTeacher> current,
         IReadOnlyList<SectionTeacherInput> wanted,
-        bool existingSection,
         CancellationToken ct)
     {
         var before = current.Select(t => (t.TeacherId, t.Role)).OrderBy(t => t.TeacherId).ToList();
@@ -331,21 +365,33 @@ internal sealed class Sections(
             }
         }
 
-        // The key of a teacher row is two identifiers, which the entity audit cannot identify; the change is recorded here, on the section.
-        if (existingSection)
-        {
-            var diff = JsonSerializer.SerializeToDocument(
-                new
+        // The key of a teacher row is two identifiers, which the entity audit cannot identify; the change is recorded here, on the
+        // section, for a new section as well as for an existing one.
+        using var diff = JsonSerializer.SerializeToDocument(
+            new
+            {
+                teachers = new
                 {
-                    teachers = new
-                    {
-                        old = before.Select(t => new { t.TeacherId, t.Role }),
-                        @new = after.Select(t => new { t.TeacherId, t.Role }),
-                    },
+                    old = before.Select(t => new { t.TeacherId, t.Role }),
+                    @new = after.Select(t => new { t.TeacherId, t.Role }),
                 },
-                JsonSerializerOptions.Web);
-            await audit.WriteAsync(scope, new AuditEntry("update", "section_teacher", section.Id, offering.InitiatingFacultyId, diff, SemesterId: offering.SemesterId), ct);
+            },
+            JsonSerializerOptions.Web);
+        await audit.WriteAsync(scope, new AuditEntry("update", "section_teacher", section.Id, offering.InitiatingFacultyId, diff, SemesterId: offering.SemesterId), ct);
+    }
+
+    // The groups of a section decide which students follow it. A change of the set alone writes no row of the section, so the
+    // entity audit would not see it; it is recorded here, on the section, with the old and the new set (D-16).
+    private async Task AuditGroupsAsync(IUnitOfWorkScope scope, CourseOffering offering, ComponentSection section, IReadOnlyCollection<Guid> before, IReadOnlyCollection<Guid> after, CancellationToken ct)
+    {
+        var old = before.Order().ToList();
+        var @new = after.Order().ToList();
+        if (old.SequenceEqual(@new))
+        {
+            return;
         }
 
+        using var diff = JsonSerializer.SerializeToDocument(new { groups = new { old, @new } }, JsonSerializerOptions.Web);
+        await audit.WriteAsync(scope, new AuditEntry("update", "section_group", section.Id, offering.InitiatingFacultyId, diff, SemesterId: offering.SemesterId), ct);
     }
 }
