@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon, LogInIcon } from "./icons";
+import { KEYBOARD_PROXY_ATTRIBUTE } from "./keyboard-proxy";
 import { afterAnimations, canMorph } from "./motion";
 import { followVisualViewport } from "./visual-viewport";
 
@@ -33,14 +34,28 @@ interface AuthDialogProps {
    * screen with motion allowed, `canMorph`); the window then carries the shared name and skips its own exit.
    */
   morph?: boolean;
+  /**
+   * Whether the window opens over the sign-in cover: on a phone the veil then carries the colour of the veiled
+   * cover's top edge, which iOS Safari reads for the status bar band (`cover-edge-veiled`).
+   */
+  coverEdge?: boolean;
   children: ReactNode;
 }
 
-/** Makes every other child of `body` inert while the dialog is open; returns the undo, which runs once. */
+/**
+ * Makes every other child of `body` inert while the dialog is open; returns the undo, which runs once. The stand-in
+ * field that holds the iOS keyboard while the window opens (`holdKeyboard`) stays live: an inert field loses focus,
+ * and the keyboard would close before the window's first field takes it.
+ */
 function isolate(host: HTMLElement): () => void {
   const changed: Element[] = [];
   for (const element of document.body.children) {
-    if (element !== host && !element.hasAttribute("inert") && element.tagName !== "SCRIPT") {
+    if (
+      element !== host &&
+      !element.hasAttribute("inert") &&
+      !element.hasAttribute(KEYBOARD_PROXY_ATTRIBUTE) &&
+      element.tagName !== "SCRIPT"
+    ) {
       element.setAttribute("inert", "");
       changed.push(element);
     }
@@ -73,6 +88,7 @@ export function AuthDialog({
   icon,
   dismissOnVeil = true,
   morph = false,
+  coverEdge = false,
   children,
 }: AuthDialogProps) {
   const titleId = useId();
@@ -242,6 +258,12 @@ export function AuthDialog({
           }
         }}
       />
+      {coverEdge ? (
+        <div
+          aria-hidden="true"
+          className="auth-veil pointer-events-none fixed inset-x-0 top-0 h-4 cover-edge-veiled md:hidden"
+        />
+      ) : null}
       <div
         ref={panel}
         role="dialog"
