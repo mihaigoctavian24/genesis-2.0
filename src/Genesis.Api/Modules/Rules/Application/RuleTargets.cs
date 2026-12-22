@@ -5,6 +5,8 @@ using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Rules.Domain;
 using Genesis.Api.Modules.Rules.Public;
+using Genesis.Contracts.Academic;
+using Genesis.Scheduling.Rules;
 
 namespace Genesis.Api.Modules.Rules.Application;
 
@@ -141,6 +143,91 @@ internal sealed class RuleTargets(
         }
 
         return found;
+    }
+
+    /// <summary>
+    /// The ancestors in the hierarchy of each target of <paramref name="targetsToExpand"/>, the targets whose rules bind it too
+    /// (SA-C-03): a section has its component, the component's programme and that programme's faculty; a component has the
+    /// programme and the faculty; a group has its parent groups up to the year node, its programme and the faculty; a programme has
+    /// its faculty. A teacher and a faculty have none, and a target that is gone has none. Each lookup is made once.
+    /// </summary>
+    /// <remarks>
+    /// The groups a section serves are not ancestors here: the public port of Academic gives a section's place in the offering, not
+    /// its groups, so a <c>free_day</c> or a <c>blocked_window</c> of a group is not checked against a section's <c>fixed_day</c> or
+    /// <c>time_window</c>. The engine's preflight (phase 8) reads the whole model and checks those.
+    /// </remarks>
+    public async Task<IReadOnlyDictionary<RuleTarget, IReadOnlyList<RuleTarget>>> AncestorsAsync(
+        IUnitOfWorkScope scope, IEnumerable<(string Kind, Guid Id)> targetsToExpand, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(targetsToExpand);
+
+        var facultyOfProgram = new Dictionary<Guid, Guid?>();
+        var groupsById = new Dictionary<Guid, GroupDto?>();
+        var result = new Dictionary<RuleTarget, IReadOnlyList<RuleTarget>>();
+
+        async Task<List<RuleTarget>> ProgramChainAsync(Guid programId)
+        {
+            if (!facultyOfProgram.TryGetValue(programId, out var faculty))
+            {
+                faculty = (await curriculum.FindProgramAsync(scope, programId, ct))?.Program.FacultyId;
+                facultyOfProgram[programId] = faculty;
+            }
+
+            List<RuleTarget> chain = [new(RuleTargetKinds.Program, programId)];
+            if (faculty is { } f)
+            {
+                chain.Add(new(RuleTargetKinds.Faculty, f));
+            }
+
+            return chain;
+        }
+
+        async Task<GroupDto?> GroupAsync(Guid id)
+        {
+            if (!groupsById.TryGetValue(id, out var group))
+            {
+                group = (await groups.FindByIdAsync(scope, id, ct))?.Group;
+                groupsById[id] = group;
+            }
+
+            return group;
+        }
+
+        foreach (var (kind, id) in targetsToExpand.Distinct())
+        {
+            List<RuleTarget>? chain = null;
+            switch (kind)
+            {
+                case RuleTargetKinds.Section when await offerings.FindSectionAsync(scope, id, ct) is { } section:
+                    chain = [new(RuleTargetKinds.Component, section.ComponentId), .. await ProgramChainAsync(section.ProgramId)];
+                    break;
+                case RuleTargetKinds.Component when await offerings.FindComponentAsync(scope, id, ct) is { } component:
+                    chain = await ProgramChainAsync(component.ProgramId);
+                    break;
+                case RuleTargetKinds.Group when await GroupAsync(id) is { } group:
+                    chain = [];
+                    var seen = new HashSet<Guid> { id };
+                    for (var parent = group.ParentId; parent is { } p && seen.Add(p) && await GroupAsync(p) is { } node; parent = node.ParentId)
+                    {
+                        chain.Add(new(RuleTargetKinds.Group, p));
+                    }
+
+                    chain.AddRange(await ProgramChainAsync(group.ProgramId));
+                    break;
+                case RuleTargetKinds.Program:
+                    chain = await ProgramChainAsync(id);
+                    chain.RemoveAt(0);
+                    break;
+            }
+
+            if (chain is { Count: > 0 })
+            {
+                result[new RuleTarget(kind, id)] = chain;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>The affiliations of the teachers among <paramref name="ids"/> that exist.</summary>

@@ -9,7 +9,12 @@ namespace Genesis.Contracts.Rules;
 public sealed record RuleContradictionPartyDto(Guid RuleId, Guid OwnerFacultyId);
 
 /// <summary>A hard contradiction a rule is part of, computed when the rules are read, so every faculty involved sees it (D-33).</summary>
-/// <param name="Kind"><c>fixed_day_vs_day_off</c>, <c>disjoint_allowed_windows</c> or <c>max_days_below_fixed_days</c>.</param>
+/// <param name="Kind">
+/// <c>disjoint_fixed_days</c> (the fixed-day sets, "only on these days", share no day), <c>fixed_day_vs_day_off</c> (every day they
+/// share is a day off or a free day), <c>disjoint_allowed_windows</c> (the allowed windows of a day share no minute) or
+/// <c>allowed_window_blocked</c> (blocked windows cover the allowed window of a day a time window names). The rules of a target are
+/// checked with those of the targets above it (component, programme, faculty, parent groups).
+/// </param>
 /// <param name="Others">The other rules of the contradiction, with their owner faculties.</param>
 public sealed record RuleContradictionDto(string Kind, IReadOnlyList<RuleContradictionPartyDto> Others);
 
@@ -110,15 +115,16 @@ public sealed record CombinedDayDto(int Day, IReadOnlyList<Guid> RuleIds);
 /// <param name="RuleIds">The rules that contribute, sorted.</param>
 public sealed record CombinedIntervalDto(int Day, string From, string To, bool IsEmpty, IReadOnlyList<Guid> RuleIds);
 
-/// <summary>The combination of the rules of one strength (BR-24): limits take the minimum, days and blocked windows the union, allowed windows the intersection.</summary>
+/// <summary>The combination of the rules of one strength (BR-24): limits take the minimum, days off and blocked windows the union, allowed windows and fixed days the intersection.</summary>
 /// <param name="MaxHoursPerDay">The smallest hour limit.</param>
 /// <param name="MaxDays">The smallest day limit.</param>
 /// <param name="NoGapsOver">The smallest gap limit, in minutes.</param>
 /// <param name="NotBefore">The latest earliest start.</param>
 /// <param name="DaysOff">The days kept free, by day.</param>
-/// <param name="FixedDays">The days the target must be held on, by day.</param>
+/// <param name="FixedDays">The only days the target may be held on: the intersection of the fixed-day rules, by day; see <paramref name="FixedDayRuleIds"/>.</param>
 /// <param name="BlockedWindows">The intervals in which nothing may happen, by day and start.</param>
 /// <param name="AllowedWindows">The intersection of the allowed windows of each constrained day; a day with no entry is not constrained.</param>
+/// <param name="FixedDayRuleIds">The fixed-day rules, sorted; empty when none applies. Non-empty with an empty <paramref name="FixedDays"/> means no day is left.</param>
 public sealed record ConstraintSetDto(
     CombinedLimitDto? MaxHoursPerDay,
     CombinedLimitDto? MaxDays,
@@ -127,7 +133,8 @@ public sealed record ConstraintSetDto(
     IReadOnlyList<CombinedDayDto> DaysOff,
     IReadOnlyList<CombinedDayDto> FixedDays,
     IReadOnlyList<CombinedIntervalDto> BlockedWindows,
-    IReadOnlyList<CombinedIntervalDto> AllowedWindows);
+    IReadOnlyList<CombinedIntervalDto> AllowedWindows,
+    IReadOnlyList<Guid> FixedDayRuleIds);
 
 /// <summary>The combined constraints of one target, hard and soft kept apart.</summary>
 /// <param name="Hard">The combination of the hard rules.</param>

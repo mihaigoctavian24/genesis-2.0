@@ -229,6 +229,9 @@ public static class ErrorCodes
     /// </summary>
     public const string RulesTeacherShared = "rules.teacher.shared";
 
+    /// <summary>Another request holds the lock the rule write needs (lock timeout or deadlock); used with 409, the request may be retried.</summary>
+    public const string RulesRuleBusy = "rules.rule.busy";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

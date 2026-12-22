@@ -1519,7 +1519,7 @@ export interface components {
              */
             sessions: null | number;
         };
-        /** @description The combination of the rules of one strength (BR-24): limits take the minimum, days and blocked windows the union, allowed windows the intersection. */
+        /** @description The combination of the rules of one strength (BR-24): limits take the minimum, days off and blocked windows the union, allowed windows and fixed days the intersection. */
         ConstraintSetDto: {
             maxHoursPerDay: null | components["schemas"]["CombinedLimitDto"];
             maxDays: null | components["schemas"]["CombinedLimitDto"];
@@ -1527,12 +1527,14 @@ export interface components {
             notBefore: null | components["schemas"]["CombinedTimeDto"];
             /** @description The days kept free, by day. */
             daysOff: components["schemas"]["CombinedDayDto"][];
-            /** @description The days the target must be held on, by day. */
+            /** @description The only days the target may be held on: the intersection of the fixed-day rules, by day; see FixedDayRuleIds. */
             fixedDays: components["schemas"]["CombinedDayDto"][];
             /** @description The intervals in which nothing may happen, by day and start. */
             blockedWindows: components["schemas"]["CombinedIntervalDto"][];
             /** @description The intersection of the allowed windows of each constrained day; a day with no entry is not constrained. */
             allowedWindows: components["schemas"]["CombinedIntervalDto"][];
+            /** @description The fixed-day rules, sorted; empty when none applies. Non-empty with an empty FixedDays means no day is left. */
+            fixedDayRuleIds: string[];
         };
         /** @description Body of `POST /offerings/{id}/audience/{groupId}/comment`. */
         CouplingComment: {
@@ -3010,7 +3012,12 @@ export interface components {
         };
         /** @description A hard contradiction a rule is part of, computed when the rules are read, so every faculty involved sees it (D-33). */
         RuleContradictionDto: {
-            /** @description `fixed_day_vs_day_off`, `disjoint_allowed_windows` or `max_days_below_fixed_days`. */
+            /**
+             * @description `disjoint_fixed_days` (the fixed-day sets, "only on these days", share no day), `fixed_day_vs_day_off` (every day they
+             *             share is a day off or a free day), `disjoint_allowed_windows` (the allowed windows of a day share no minute) or
+             *             `allowed_window_blocked` (blocked windows cover the allowed window of a day a time window names). The rules of a target are
+             *             checked with those of the targets above it (component, programme, faculty, parent groups).
+             */
             kind: string;
             /** @description The other rules of the contradiction, with their owner faculties. */
             others: components["schemas"]["RuleContradictionPartyDto"][];
