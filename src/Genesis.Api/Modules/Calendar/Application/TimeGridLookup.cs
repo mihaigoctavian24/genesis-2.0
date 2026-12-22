@@ -21,6 +21,28 @@ internal sealed class TimeGridLookup : ITimeGridService
         return grid is null ? null : new TimeGridSummary(grid.Id, grid.TickMinutes, grid.SessionMinutes, Widest(grid));
     }
 
+    /// <inheritdoc />
+    public async Task<Genesis.Scheduling.Time.TimeGrid?> FindGridAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<CalendarDbContext>();
+        var grid = await db.TimeGrids.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id, ct);
+        if (grid is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return TimeGridJson.ToGrid(grid.TickMinutes, grid.DayWindowJson, grid.StartTimesJson);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     // A grid whose stored windows cannot be read has no widest window; the callers then skip the check that needs it.
     private static int Widest(Domain.TimeGrid grid)
     {

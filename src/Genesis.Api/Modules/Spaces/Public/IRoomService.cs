@@ -47,6 +47,9 @@ public interface IRoomService
     /// <summary>The building with this code, or null.</summary>
     Task<BuildingInfo?> FindBuildingByCodeAsync(IUnitOfWorkScope scope, string code, CancellationToken ct);
 
+    /// <summary>The identifiers among <paramref name="ids"/> that belong to a building; the rules that name buildings check theirs against it.</summary>
+    Task<IReadOnlySet<Guid>> ExistingBuildingsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     /// <summary>
     /// The largest capacity among the active, physical rooms that are not events-only and have one of <paramref name="roomTypes"/>;
     /// null when there is none. The bound the offering checks use for the size of a section.

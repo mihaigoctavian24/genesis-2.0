@@ -47,6 +47,12 @@ public interface IGroupHierarchy
     /// <summary>The leaf groups at or below the node: the node itself when it is a leaf. Empty when the node does not exist.</summary>
     Task<IReadOnlyList<Guid>> LeavesUnderAsync(IUnitOfWorkScope scope, Guid groupId, CancellationToken ct);
 
+    /// <summary>The node with this identifier, or null.</summary>
+    Task<GroupInfo?> FindByIdAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
+    /// <summary>The identifiers among <paramref name="ids"/> that belong to a node.</summary>
+    Task<IReadOnlySet<Guid>> ExistingAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     /// <summary>The faculty of the node's programme, or null when the node does not exist.</summary>
     Task<Guid?> ProgramFacultyOfGroupAsync(IUnitOfWorkScope scope, Guid groupId, CancellationToken ct);
 }

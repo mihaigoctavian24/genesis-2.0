@@ -92,6 +92,27 @@ internal sealed class GroupHierarchy(ReferenceDataCache cache, AcademicAccess ac
     }
 
     /// <inheritdoc />
+    public async Task<GroupInfo?> FindByIdAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        var group = await db.Groups.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id, ct);
+        return group is null ? null : AcademicViews.ToInfo(group);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> ExistingAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var wanted = ids.ToArray();
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        return (await db.Groups.AsNoTracking().Where(g => wanted.Contains(g.Id)).Select(g => g.Id).ToListAsync(ct)).ToHashSet();
+    }
+
+    /// <inheritdoc />
     public async Task<Guid?> ProgramFacultyOfGroupAsync(IUnitOfWorkScope scope, Guid groupId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);

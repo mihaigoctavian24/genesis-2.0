@@ -25,9 +25,22 @@ public interface ITeacherDirectory
     /// <summary>Affiliates an existing teacher with <paramref name="facultyId"/> as <paramref name="role"/> (<c>tenured</c> or <c>associate</c>); a teacher already affiliated keeps the affiliation.</summary>
     Task<AvailabilityResult<TeacherInfo>> AffiliateAsync(IUnitOfWorkScope scope, Guid teacherId, Guid facultyId, string role, CancellationToken ct);
 
+    /// <summary>
+    /// The faculties each of the teachers is affiliated with (the primary faculty included) and the account each is linked to,
+    /// for the identifiers that belong to a teacher; the others are absent. It checks nothing about the caller: the rules module
+    /// decides who may see a teacher's rules from it.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, TeacherAffiliations>> GetAffiliationsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> teacherIds, CancellationToken ct);
+
     /// <summary>The number of teachers affiliated with the faculty, the primary faculty included.</summary>
     Task<int> CountAffiliatedAsync(IUnitOfWorkScope scope, Guid facultyId, CancellationToken ct);
 }
+
+/// <summary>The faculties a teacher is affiliated with and the account they are linked to.</summary>
+/// <param name="TeacherId">The teacher.</param>
+/// <param name="UserId">The application user the teacher signs in as, or null until the first sign-in.</param>
+/// <param name="FacultyIds">The primary faculty and every faculty the teacher is assigned to.</param>
+public sealed record TeacherAffiliations(Guid TeacherId, Guid? UserId, IReadOnlySet<Guid> FacultyIds);
 
 /// <summary>A teacher with the entity tag its changes need.</summary>
 /// <param name="Teacher">The teacher in its API form, with the address.</param>

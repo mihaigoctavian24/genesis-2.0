@@ -27,6 +27,34 @@ public sealed record GroupInfo(GroupDto Group, string ETag);
 /// <param name="ETag">The row's entity tag.</param>
 public sealed record CourseInfo(CourseDto Course, string ETag);
 
+/// <summary>The place of a component in the academic structure, for the modules that attach rules to it.</summary>
+/// <param name="Id">The component.</param>
+/// <param name="OfferingId">The offering the component belongs to.</param>
+/// <param name="SemesterId">The semester of the offering.</param>
+/// <param name="InitiatingFacultyId">The faculty that owns the offering.</param>
+/// <param name="ProgramId">The programme whose curriculum holds the course.</param>
+/// <param name="RecurrencePolicy">One of <c>derived</c>, <c>weekly</c>, <c>biweekly</c>, <c>custom</c>.</param>
+public sealed record ComponentRef(Guid Id, Guid OfferingId, Guid SemesterId, Guid InitiatingFacultyId, Guid ProgramId, string RecurrencePolicy);
+
+/// <summary>The place of a section in the academic structure, for the modules that attach rules to it.</summary>
+/// <param name="Id">The section.</param>
+/// <param name="ComponentId">The component of the section.</param>
+/// <param name="OfferingId">The offering the component belongs to.</param>
+/// <param name="SemesterId">The semester of the offering.</param>
+/// <param name="InitiatingFacultyId">The faculty that owns the offering.</param>
+/// <param name="SchedulingFacultyId">The faculty that schedules the section.</param>
+/// <param name="ProgramId">The programme whose curriculum holds the course.</param>
+/// <param name="RecurrencePolicy">The recurrence policy of the component.</param>
+public sealed record SectionRef(
+    Guid Id,
+    Guid ComponentId,
+    Guid OfferingId,
+    Guid SemesterId,
+    Guid InitiatingFacultyId,
+    Guid SchedulingFacultyId,
+    Guid ProgramId,
+    string RecurrencePolicy);
+
 /// <summary>An offering with the entity tag its updates need.</summary>
 /// <param name="Offering">The offering in its API form.</param>
 /// <param name="ETag">The row's entity tag.</param>

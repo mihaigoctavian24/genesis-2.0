@@ -969,6 +969,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rule-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the types of scheduling rules with the target kinds they accept, the strength they fix and the JSON schema of their parameters. Answers 304 to a matching If-None-Match. */
+        get: operations["listRuleTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the rules of a semester the caller may see: the general secretariat all, a faculty secretariat those of its faculty and those on teachers affiliated with it, a teacher those on themselves. Each rule carries the contradictions it is part of; for one teacher the answer also carries the combined constraints. Answers 304 to a matching If-None-Match. */
+        get: operations["listRules"];
+        put?: never;
+        /** Adds a rule of the caller's faculty. The answer carries the estimated impact of a temporal rule and the warnings: a contradiction with another hard rule of the same target, and the notice that a teacher's rule holds for every faculty the teacher belongs to. The rule is saved either way. */
+        post: operations["createRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns one rule with its contradictions and the entity tag a change needs in If-Match; a rule the caller may not see is 404. Answers 304 to a matching If-None-Match. */
+        get: operations["getRule"];
+        put?: never;
+        post?: never;
+        /** Deletes a rule of the caller's faculty; needs If-Match. */
+        delete: operations["deleteRule"];
+        options?: never;
+        head?: never;
+        /** Changes the parameters, strength, weight, activity or note of a rule of the caller's faculty; needs If-Match. The answer carries the same warnings and impact as the create. */
+        patch: operations["patchRule"];
+        trace?: never;
+    };
     "/api/v1/rooms/availability": {
         parameters: {
             query?: never;
@@ -1234,6 +1288,56 @@ export interface components {
             /** @description Free note, or null. */
             note: null | string;
         };
+        /** @description The combined constraints of one target, hard and soft kept apart. */
+        CombinedConstraintsDto: {
+            /** @description The combination of the hard rules. */
+            hard: components["schemas"]["ConstraintSetDto"];
+            /** @description The combination of the soft rules. */
+            soft: components["schemas"]["ConstraintSetDto"];
+        };
+        /** @description A weekday of the combination and the rules that set it. */
+        CombinedDayDto: {
+            /**
+             * Format: int32
+             * @description ISO weekday, 1 (Monday) to 7 (Sunday).
+             */
+            day: number;
+            /** @description The rules that contribute, sorted. */
+            ruleIds: string[];
+        };
+        /** @description An interval of one day in the combination. */
+        CombinedIntervalDto: {
+            /**
+             * Format: int32
+             * @description ISO weekday.
+             */
+            day: number;
+            /** @description Start as `HH:mm`. */
+            from: string;
+            /** @description End as `HH:mm`. */
+            to: string;
+            /** @description True when the allowed windows of the day share no minute. */
+            isEmpty: boolean;
+            /** @description The rules that contribute, sorted. */
+            ruleIds: string[];
+        };
+        /** @description A numeric limit of the combination and the rules it comes from. */
+        CombinedLimitDto: {
+            /**
+             * Format: int32
+             * @description The combined value.
+             */
+            value: number;
+            /** @description The rules that contribute, sorted. */
+            ruleIds: string[];
+        };
+        /** @description The earliest start of the day of the combination and the rules it comes from. */
+        CombinedTimeDto: {
+            /** @description The time as `HH:mm`. */
+            time: string;
+            /** @description The rules that contribute, sorted. */
+            ruleIds: string[];
+        };
         /** @description One activity of an offering (lecture, seminar, laboratory or project) with its sections and series. */
         ComponentDto: {
             /**
@@ -1329,6 +1433,21 @@ export interface components {
              * @description For a mask warning, the number of sessions of the component.
              */
             sessions: null | number;
+        };
+        /** @description The combination of the rules of one strength (BR-24): limits take the minimum, days and blocked windows the union, allowed windows the intersection. */
+        ConstraintSetDto: {
+            maxHoursPerDay: null | components["schemas"]["CombinedLimitDto"];
+            maxDays: null | components["schemas"]["CombinedLimitDto"];
+            noGapsOver: null | components["schemas"]["CombinedLimitDto"];
+            notBefore: null | components["schemas"]["CombinedTimeDto"];
+            /** @description The days kept free, by day. */
+            daysOff: components["schemas"]["CombinedDayDto"][];
+            /** @description The days the target must be held on, by day. */
+            fixedDays: components["schemas"]["CombinedDayDto"][];
+            /** @description The intervals in which nothing may happen, by day and start. */
+            blockedWindows: components["schemas"]["CombinedIntervalDto"][];
+            /** @description The intersection of the allowed windows of each constrained day; a day with no entry is not constrained. */
+            allowedWindows: components["schemas"]["CombinedIntervalDto"][];
         };
         /** @description Body of `POST /offerings/{id}/audience/{groupId}/comment`. */
         CouplingComment: {
@@ -2552,6 +2671,165 @@ export interface components {
             isActive?: null | boolean;
             /** @description Whether the room is used only for events. */
             eventsOnly?: null | boolean;
+        };
+        /** @description A hard contradiction a rule is part of, computed when the rules are read, so every faculty involved sees it (D-33). */
+        RuleContradictionDto: {
+            /** @description `fixed_day_vs_day_off`, `disjoint_allowed_windows` or `max_days_below_fixed_days`. */
+            kind: string;
+            /** @description The other rules of the contradiction, with their owner faculties. */
+            others: components["schemas"]["RuleContradictionPartyDto"][];
+        };
+        /** @description A rule that contradicts another one (BR-25): both cannot hold at once. */
+        RuleContradictionPartyDto: {
+            /**
+             * Format: uuid
+             * @description The other rule.
+             */
+            ruleId: string;
+            /**
+             * Format: uuid
+             * @description The faculty that owns the other rule.
+             */
+            ownerFacultyId: string;
+        };
+        /** @description Body of `POST /rules`. */
+        RuleCreate: {
+            /**
+             * Format: uuid
+             * @description The semester; it must not be archived.
+             */
+            semesterId: string;
+            /** @description `teacher`, `component`, `section`, `group`, `program` or `faculty`; the type decides which are allowed. */
+            targetKind: string;
+            /**
+             * Format: uuid
+             * @description The target.
+             */
+            targetId: string;
+            /** @description A key of `GET /rule-types`. */
+            ruleType: string;
+            /** @description The parameters, checked against the schema of the type and for meaning. */
+            params: components["schemas"]["JsonElement"];
+            /**
+             * Format: uuid
+             * @description The faculty the rule is introduced for; absent when the caller is the secretariat of one faculty only.
+             */
+            ownerFacultyId?: null | string;
+            /** @description `hard` or `soft`; absent means the strength the type fixes, else `hard`. */
+            strength?: null | string;
+            /**
+             * Format: int32
+             * @description Required, 1 to 1000, for a soft rule and absent for a hard one.
+             */
+            weight?: null | number;
+            /** @description Absent means active. */
+            isActive?: null | boolean;
+            /** @description A comment of at most 500 characters. */
+            note?: null | string;
+        };
+        /** @description A scheduling rule (R-03): a restriction of a secretariat on a teacher, a component, a section, a group, a programme or a faculty. */
+        RuleDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The semester the rule holds in.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The faculty that introduced the rule; its secretariat alone changes it.
+             */
+            ownerFacultyId: string;
+            /** @description `teacher`, `component`, `section`, `group`, `program` or `faculty`. */
+            targetKind: string;
+            /**
+             * Format: uuid
+             * @description The target.
+             */
+            targetId: string;
+            /** @description A key of `GET /rule-types`. */
+            ruleType: string;
+            /** @description The parameters of the type, a JSON object that follows the schema of the type. */
+            params: components["schemas"]["JsonElement"];
+            /** @description `hard` (a mandatory constraint) or `soft` (a penalised preference). */
+            strength: string;
+            /**
+             * Format: int32
+             * @description The penalty of a soft rule, 1 to 1000; null for a hard one.
+             */
+            weight: null | number;
+            /** @description False for a rule that is kept but not applied. */
+            isActive: boolean;
+            /** @description A free comment of the secretariat. */
+            note: null | string;
+            /** @description True when the target no longer exists; such a rule is left out of the combination and the contradictions. */
+            targetMissing: boolean;
+            /** @description The hard contradictions the rule is part of; empty for a soft or inactive rule. */
+            contradictions: components["schemas"]["RuleContradictionDto"][];
+        };
+        /** @description The answer of `GET /rules`. */
+        RuleListDto: {
+            /** @description The rules the caller may see, by target, type and identifier. */
+            items: components["schemas"]["RuleDto"][];
+            combined: null | components["schemas"]["CombinedConstraintsDto"];
+        };
+        /** @description Body of `PATCH /rules/{id}`; a null member is absent (F-15). The target, the type, the semester and the owner never change. */
+        RulePatch: {
+            /** @description The new parameters, which replace the old ones. */
+            params?: unknown;
+            /** @description The new strength; hard drops the weight. */
+            strength?: null | string;
+            /**
+             * Format: int32
+             * @description The new weight of a soft rule.
+             */
+            weight?: null | number;
+            /** @description Activates or deactivates the rule. */
+            isActive?: null | boolean;
+            /** @description The new comment; an empty text removes it. */
+            note?: null | string;
+        };
+        /** @description A rule type of the catalog with the schema of its parameters (`GET /rule-types`). */
+        RuleTypeDto: {
+            /** @description The value of `ruleType`. */
+            key: string;
+            /** @description Romanian name. */
+            labelRo: string;
+            /** @description English name. */
+            labelEn: string;
+            /** @description The target kinds the type may be given to. */
+            targets: string[];
+            /** @description `hard` or `soft` when the type has only that strength; null when the secretariat chooses. */
+            fixedStrength: null | string;
+            /** @description True when the type restricts days or times of day, so a write of it returns an impact estimate. */
+            isTemporal: boolean;
+            /** @description The JSON schema (draft 2020-12) of the `params` object. */
+            schema: components["schemas"]["JsonElement"];
+        };
+        /** @description Something a secretariat should look at in a rule the API accepted; never a refusal. */
+        RuleWarningDto: {
+            /** @description `rules.contradiction` or `rules.teacher.shared`. */
+            code: string;
+            /** @description A short explanation in English; interfaces show their own text for the code. */
+            message: null | string;
+            /** @description The values the warning is about, a JSON object that depends on the code. */
+            data: components["schemas"]["JsonElement"];
+        };
+        /** @description The answer to a write of a rule: the rule, the estimated impact of a temporal rule and the warnings. */
+        RuleWriteResultDto: {
+            /** @description The rule as stored. */
+            rule: components["schemas"]["RuleDto"];
+            /**
+             * Format: double
+             * @description The fraction, 0 to 1, of the start times of the target programme's time grid the rule removes; null for a rule that does not restrict days or times, and for a target with no single programme (a teacher or a faculty).
+             */
+            impact: null | number;
+            /** @description The contradictions with other rules and the notice that a teacher's rule holds for every faculty the teacher belongs to. */
+            warnings: components["schemas"]["RuleWarningDto"][];
         };
         /** @description A section of a component: the group of students that attends the sessions together, with its teachers and series. */
         SectionDto: {
@@ -8855,6 +9133,426 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listRuleTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTypeDto"][];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listRules: {
+        parameters: {
+            query?: {
+                semester?: string;
+                targetKind?: string;
+                targetId?: string;
+                faculty?: string;
+                strength?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleListDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleWriteResultDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    deleteRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Failed */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    patchRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulePatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleWriteResultDto"];
                 };
             };
             /** @description Bad Request */

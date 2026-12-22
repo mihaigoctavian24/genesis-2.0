@@ -54,6 +54,12 @@ public static class Policies
     /// <summary>Listing and adding teachers and changing their affiliations: administrator, general secretariat or faculty secretariat (the faculty scope is applied in the service).</summary>
     public const string TeachersManage = "teachers.manage";
 
+    /// <summary>Reading scheduling rules: administrator, general secretariat, faculty secretariat or teacher (what each sees is decided in the service).</summary>
+    public const string RulesRead = "rules.read";
+
+    /// <summary>Adding, changing and deleting scheduling rules: faculty secretariat (the owner faculty is checked in the service).</summary>
+    public const string RulesWrite = "rules.write";
+
     /// <summary>Reading and changing one teacher and their availability: administrator, general secretariat, faculty secretariat or teacher (what each may do is decided in the service).</summary>
     public const string TeacherSelfService = "teachers.item";
 }

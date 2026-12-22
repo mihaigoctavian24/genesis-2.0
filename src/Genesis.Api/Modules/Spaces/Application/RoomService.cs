@@ -341,6 +341,17 @@ internal sealed class RoomService(ReferenceDataCache cache, SpacesRowsCache rows
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> ExistingBuildingsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var wanted = ids.ToArray();
+        await using var db = scope.CreateDbContext<SpacesDbContext>();
+        return (await db.Buildings.AsNoTracking().Where(b => wanted.Contains(b.Id)).Select(b => b.Id).ToListAsync(ct)).ToHashSet();
+    }
+
+    /// <inheritdoc />
     public async Task<int?> LargestEligibleCapacityAsync(IUnitOfWorkScope scope, IReadOnlyCollection<string> roomTypes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);

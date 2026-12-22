@@ -42,6 +42,67 @@ internal sealed class OfferingService(OfferingGenerator generator) : IOfferingSe
     }
 
     /// <inheritdoc />
+    public async Task<ComponentRef?> FindComponentAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        return await (
+            from component in db.Components.AsNoTracking()
+            where component.Id == id
+            join offering in db.Offerings.AsNoTracking() on component.OfferingId equals offering.Id
+            join course in db.Courses.AsNoTracking() on offering.CourseId equals course.Id
+            select new ComponentRef(component.Id, offering.Id, offering.SemesterId, offering.InitiatingFacultyId, course.OwnerProgramId, component.RecurrencePolicy))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<SectionRef?> FindSectionAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        return await (
+            from section in db.Sections.AsNoTracking()
+            where section.Id == id
+            join component in db.Components.AsNoTracking() on section.ComponentId equals component.Id
+            join offering in db.Offerings.AsNoTracking() on component.OfferingId equals offering.Id
+            join course in db.Courses.AsNoTracking() on offering.CourseId equals course.Id
+            select new SectionRef(
+                section.Id,
+                component.Id,
+                offering.Id,
+                offering.SemesterId,
+                offering.InitiatingFacultyId,
+                section.SchedulingFacultyId,
+                course.OwnerProgramId,
+                component.RecurrencePolicy))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> ExistingComponentsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var wanted = ids.ToArray();
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        return (await db.Components.AsNoTracking().Where(c => wanted.Contains(c.Id)).Select(c => c.Id).ToListAsync(ct)).ToHashSet();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlySet<Guid>> ExistingSectionsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(ids);
+
+        var wanted = ids.ToArray();
+        await using var db = scope.CreateDbContext<AcademicDbContext>();
+        return (await db.Sections.AsNoTracking().Where(s => wanted.Contains(s.Id)).Select(s => s.Id).ToListAsync(ct)).ToHashSet();
+    }
+
+    /// <inheritdoc />
     public async Task<OfferingCounts> CountsForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid semesterId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);

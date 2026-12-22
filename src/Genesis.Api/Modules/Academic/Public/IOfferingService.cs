@@ -30,6 +30,18 @@ public interface IOfferingService
     /// <summary>The faculty that initiates the offering, or null when it does not exist.</summary>
     Task<Guid?> FacultyOfOfferingAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
 
+    /// <summary>The place of a component in the structure, or null when it does not exist.</summary>
+    Task<ComponentRef?> FindComponentAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
+    /// <summary>The place of a section in the structure, or null when it does not exist.</summary>
+    Task<SectionRef?> FindSectionAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
+    /// <summary>The identifiers among <paramref name="ids"/> that belong to a component.</summary>
+    Task<IReadOnlySet<Guid>> ExistingComponentsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
+    /// <summary>The identifiers among <paramref name="ids"/> that belong to a section.</summary>
+    Task<IReadOnlySet<Guid>> ExistingSectionsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> ids, CancellationToken ct);
+
     /// <summary>What the faculty has offered in the semester.</summary>
     Task<OfferingCounts> CountsForFacultyAsync(IUnitOfWorkScope scope, Guid facultyId, Guid semesterId, CancellationToken ct);
 }

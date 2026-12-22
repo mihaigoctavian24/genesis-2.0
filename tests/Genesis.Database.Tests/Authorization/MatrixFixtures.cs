@@ -205,6 +205,9 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "rel.couplingGroup" => await CouplingGroupAsync(context),
             "rel.component" => await NewComponentAsync(Guid.Parse(await ValueAsync("rel.offering", context))),
             "rel.teacher" => await NewTeacherAsync(context),
+            "rel.rule" => await NewRuleAsync(context),
+            "body.ruleCreate" => await RuleCreateBodyAsync(context),
+            "body.rulePatch" => """{"note":"Matrix note"}""",
             "body.teacherCreate" => $$"""{"email":"m{{Guid.CreateVersion7():N}}@ura.example","fullName":"Matrix teacher","employment":"tenured","facultyId":"{{RelatedFaculty(context)}}"}""",
             "body.teacherPatch" => """{"academicTitle":"Conf. dr."}""",
             "body.affiliations" => AffiliationsBody(RelatedFaculty(context)),
@@ -271,6 +274,24 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             faculty);
         return id.ToString();
     }
+
+    // A rule of the related faculty on a teacher of that faculty, in the case's semester: the rule a change or a read is aimed at.
+    private async Task<string> NewRuleAsync(CaseContext context)
+    {
+        var id = Guid.CreateVersion7();
+        await IdentitySeed.ExecAsync(
+            _database,
+            "INSERT INTO genesis.scheduling_rule (id, semester_id, owner_faculty_id, target_kind, target_id, rule_type, params, strength) " +
+            "VALUES ($1, $2, $3, 'teacher', $4, 'max_days', '{\"days\":3}'::jsonb, 'hard')",
+            id,
+            Guid.Parse(await ValueAsync("semester", context)),
+            RelatedFaculty(context),
+            Guid.Parse(await ValueAsync("rel.teacher", context)));
+        return id.ToString();
+    }
+
+    private async Task<string> RuleCreateBodyAsync(CaseContext context) =>
+        $$"""{"semesterId":"{{await ValueAsync("semester", context)}}","targetKind":"teacher","targetId":"{{await ValueAsync("rel.teacher", context)}}","ruleType":"max_days","params":{"days":3},"ownerFacultyId":"{{RelatedFaculty(context)}}"}""";
 
     // The teacher's affiliation as it is, and the caller's faculty added to it.
     private string AffiliationsBody(Guid teacherFaculty) =>

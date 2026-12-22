@@ -143,6 +143,21 @@ internal sealed class TeacherDirectory(IAuditWriter audit, TeacherAccess access)
         return AvailabilityResult.Success(TeacherViews.ToInfo(teacher, assignments));
     }
 
+    public async Task<IReadOnlyDictionary<Guid, TeacherAffiliations>> GetAffiliationsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> teacherIds, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(teacherIds);
+
+        var wanted = teacherIds.ToArray();
+        await using var db = scope.CreateDbContext<AvailabilityDbContext>();
+        var teachers = await db.Teachers.AsNoTracking().Where(t => wanted.Contains(t.Id)).Select(t => new { t.Id, t.UserId, t.FacultyId }).ToListAsync(ct);
+        var assignments = (await db.Assignments.AsNoTracking().Where(a => wanted.Contains(a.TeacherId)).Select(a => new { a.TeacherId, a.FacultyId }).ToListAsync(ct))
+            .ToLookup(a => a.TeacherId, a => a.FacultyId);
+        return teachers.ToDictionary(
+            t => t.Id,
+            t => new TeacherAffiliations(t.Id, t.UserId, new HashSet<Guid>(assignments[t.Id]) { t.FacultyId }));
+    }
+
     public async Task<int> CountAffiliatedAsync(IUnitOfWorkScope scope, Guid facultyId, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);

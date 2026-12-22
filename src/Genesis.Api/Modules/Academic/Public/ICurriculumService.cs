@@ -28,6 +28,12 @@ public interface ICurriculumService
         CancellationToken ct,
         Func<string, AcademicFailure?>? precondition = null);
 
+    /// <summary>The programme with this identifier, or null.</summary>
+    Task<ProgramInfo?> FindProgramAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
+    /// <summary>The faculty with this identifier, or null.</summary>
+    Task<FacultyInfo?> FindFacultyAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
     /// <summary>The programme of the faculty with this code, or null.</summary>
     Task<ProgramInfo?> FindProgramByCodeAsync(IUnitOfWorkScope scope, Guid facultyId, string code, CancellationToken ct);
 

@@ -19,6 +19,8 @@ using Genesis.Api.Modules.Calendar.Endpoints;
 using Genesis.Api.Modules.Calendar.Public;
 using Genesis.Api.Modules.Identity.Endpoints;
 using Genesis.Api.Modules.Identity.Public;
+using Genesis.Api.Modules.Rules.Endpoints;
+using Genesis.Api.Modules.Rules.Public;
 using Genesis.Api.Modules.Spaces.Endpoints;
 using Genesis.Api.Modules.Spaces.Public;
 
@@ -53,6 +55,7 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString(Persist
     builder.Services.AddIdentityModule();
     builder.Services.AddSpacesModule();
     builder.Services.AddAcademicModule();
+    builder.Services.AddRulesModule();
 }
 
 builder.Services.AddGenesisOpenApi();
@@ -91,6 +94,7 @@ v1.MapCalendarEndpoints();
 v1.MapSpacesEndpoints();
 v1.MapAcademicEndpoints();
 v1.MapAvailabilityEndpoints();
+v1.MapRuleEndpoints();
 v1.MapBookingsEndpoints();
 
 // No catch-all: an unknown path answers 404 and a known path with the wrong method 405, both as problems

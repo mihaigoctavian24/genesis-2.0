@@ -7,6 +7,9 @@ public interface ITimeGridService
 {
     /// <summary>Finds a time grid inside the caller's transaction, or null when it does not exist.</summary>
     Task<TimeGridSummary?> FindAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
+    /// <summary>The grid itself (its day windows and start times) inside the caller's transaction, or null when it does not exist or its stored definition is not valid.</summary>
+    Task<Genesis.Scheduling.Time.TimeGrid?> FindGridAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
 }
 
 /// <summary>The length of a tick and of a teaching session on a time grid.</summary>

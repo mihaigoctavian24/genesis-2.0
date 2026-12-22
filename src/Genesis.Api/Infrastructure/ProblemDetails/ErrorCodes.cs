@@ -196,6 +196,39 @@ public static class ErrorCodes
     /// <summary>The refusal of a coupling has no reason; used with 422.</summary>
     public const string AcademicCouplingReasonRequired = "academic.coupling.reason_required";
 
+    /// <summary>The target of a rule does not exist, or is not in the rule's semester; used with 422.</summary>
+    public const string RulesTargetNotFound = "rules.target.not_found";
+
+    /// <summary>The parameters of a rule do not fit the schema of its type or have no sensible meaning; used with 422, the field errors keyed <c>params.&lt;name&gt;</c>.</summary>
+    public const string RulesParamsInvalid = "rules.params.invalid";
+
+    /// <summary>The <c>params</c> of a rule have a member the type does not define; used with 422.</summary>
+    public const string RulesParamsUnknownMember = "rules.params.unknown_member";
+
+    /// <summary>The strength of a rule is not the one its type fixes (<c>blocked_window</c> and <c>online_weeks</c> are hard, <c>avoid_window</c> is soft); used with 422.</summary>
+    public const string RulesStrengthFixed = "rules.strength.fixed";
+
+    /// <summary>The weight of a rule is missing on a soft rule, present on a hard one or outside 1 to 1000; used with 422.</summary>
+    public const string RulesWeightInvalid = "rules.weight.invalid";
+
+    /// <summary>An <c>alternate_with</c> rule that does not join two sections of the same biweekly component; used with 422.</summary>
+    public const string RulesAlternateWithInvalid = "rules.alternate_with.invalid";
+
+    /// <summary>The type of a rule is not in the catalog, or does not accept the target kind; used with 422.</summary>
+    public const string RulesTypeInvalid = "rules.type.invalid";
+
+    /// <summary>
+    /// A warning, not an error: the rule contradicts a hard rule of the same target (BR-25). It is reported in the <c>warnings</c>
+    /// of the write that is otherwise accepted.
+    /// </summary>
+    public const string RulesContradiction = "rules.contradiction";
+
+    /// <summary>
+    /// A warning, not an error: a rule on a teacher holds for the whole university, so the faculties the teacher is also affiliated
+    /// with see it and the engine applies it there too (SRS-RUL-04).
+    /// </summary>
+    public const string RulesTeacherShared = "rules.teacher.shared";
+
     /// <summary>The default code for a status that has no dedicated domain code.</summary>
     public static string ForStatus(int status) => status switch
     {

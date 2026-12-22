@@ -120,6 +120,38 @@ internal static class TimeGridJson
         }
     }
 
+    /// <summary>
+    /// The grid a stored row describes, or null when a window or a start time cannot be read or the definition is not valid.
+    /// Throws <see cref="InvalidDataException"/> when the stored JSON is not the expected shape.
+    /// </summary>
+    public static Genesis.Scheduling.Time.TimeGrid? ToGrid(int tickMinutes, string dayWindowJson, string startTimesJson)
+    {
+        var (dayWindow, startTimes) = ToApi(dayWindowJson, startTimesJson);
+        var windows = new Dictionary<int, DayWindow>();
+        foreach (var (key, value) in dayWindow)
+        {
+            if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var day) || !TryTime(value.Start, out var start) || !TryTime(value.End, out var end))
+            {
+                return null;
+            }
+
+            windows[day] = new DayWindow(start, end);
+        }
+
+        var starts = new List<TimeOnly>();
+        foreach (var text in startTimes)
+        {
+            if (!TryTime(text, out var time))
+            {
+                return null;
+            }
+
+            starts.Add(time);
+        }
+
+        return Genesis.Scheduling.Time.TimeGrid.Create(tickMinutes, windows, starts).Grid;
+    }
+
     private static void ParseWindows(IReadOnlyDictionary<string, DayWindowDto> dayWindow, Dictionary<int, DayWindow> windows, FieldErrors errors)
     {
         foreach (var (key, value) in dayWindow)

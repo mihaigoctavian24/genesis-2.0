@@ -767,6 +767,83 @@ endpoints:
       student: deny
       anonymous: unauthenticated
 
+  # Scheduling rules (D-31). The own relation is a rule of the caller's faculty on a teacher of that faculty (for the teacher role,
+  # on the caller's own record); the other relations a rule of the other faculty on a teacher of the other faculty. Only the
+  # secretariat of the owner faculty writes; the general secretariat and the administrators read every rule.
+  - id: listRuleTypes
+    request: { route: "GET /api/v1/rule-types" }
+    outcomes: *authenticated
+
+  - id: listRules
+    request:
+      route: "GET /api/v1/rules"
+      query: "semester={semester}"
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: allow
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getRule
+    request: { route: "GET /api/v1/rules/{rel.rule}" }
+    relation: unrelated
+    outcomes:
+      admin: allow
+      general_secretariat: allow
+      faculty_secretariat: { own: allow, other_faculty: hidden }
+      dean_office: deny
+      teacher: { own: allow, unrelated: hidden }
+      student: deny
+      anonymous: unauthenticated
+
+  - id: createRule
+    request:
+      route: "POST /api/v1/rules"
+      body: "{body.ruleCreate}"
+    writes: [scheduling_rule, audit_event]
+    success: 201
+    outcomes:
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: patchRule
+    request:
+      route: "PATCH /api/v1/rules/{rel.rule}"
+      body: "{body.rulePatch}"
+      headers: { If-Match: "*" }
+    writes: [scheduling_rule, audit_event]
+    outcomes:
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: deleteRule
+    request:
+      route: "DELETE /api/v1/rules/{rel.rule}"
+      headers: { If-Match: "*" }
+    writes: [scheduling_rule, audit_event]
+    success: 204
+    outcomes:
+      admin: deny
+      general_secretariat: deny
+      faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
   # Real-time hub (D-25). The hub itself authorizes by the account being active (the active-caller gate), not by role.
   # The connection endpoint is called without a connection id, so an allowed caller reaches the hub's own 400.
   - id: genesisHubNegotiate

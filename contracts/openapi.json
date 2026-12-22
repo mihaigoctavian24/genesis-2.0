@@ -7924,6 +7924,544 @@
         ]
       }
     },
+    "/api/v1/rule-types": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Lists the types of scheduling rules with the target kinds they accept, the strength they fix and the JSON schema of their parameters. Answers 304 to a matching If-None-Match.",
+        "operationId": "listRuleTypes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RuleTypeDto"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/rules": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Lists the rules of a semester the caller may see: the general secretariat all, a faculty secretariat those of its faculty and those on teachers affiliated with it, a teacher those on themselves. Each rule carries the contradictions it is part of; for one teacher the answer also carries the combined constraints. Answers 304 to a matching If-None-Match.",
+        "operationId": "listRules",
+        "parameters": [
+          {
+            "name": "semester",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "targetKind",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "targetId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "faculty",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "strength",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleListDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Adds a rule of the caller's faculty. The answer carries the estimated impact of a temporal rule and the warnings: a contradiction with another hard rule of the same target, and the notice that a teacher's rule holds for every faculty the teacher belongs to. The rule is saved either way.",
+        "operationId": "createRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleWriteResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/rules/{id}": {
+      "get": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Returns one rule with its contradictions and the entity tag a change needs in If-Match; a rule the caller may not see is 404. Answers 304 to a matching If-None-Match.",
+        "operationId": "getRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleDto"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Changes the parameters, strength, weight, activity or note of a rule of the caller's faculty; needs If-Match. The answer carries the same warnings and impact as the create.",
+        "operationId": "patchRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleWriteResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Rules"
+        ],
+        "summary": "Deletes a rule of the caller's faculty; needs If-Match.",
+        "operationId": "deleteRule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/rooms/availability": {
       "get": {
         "tags": [
@@ -8621,6 +9159,130 @@
         },
         "description": "A calendar exception: a holiday, a no-teaching day or a makeup day."
       },
+      "CombinedConstraintsDto": {
+        "required": [
+          "hard",
+          "soft"
+        ],
+        "type": "object",
+        "properties": {
+          "hard": {
+            "description": "The combination of the hard rules.",
+            "$ref": "#/components/schemas/ConstraintSetDto"
+          },
+          "soft": {
+            "description": "The combination of the soft rules.",
+            "$ref": "#/components/schemas/ConstraintSetDto"
+          }
+        },
+        "description": "The combined constraints of one target, hard and soft kept apart."
+      },
+      "CombinedDayDto": {
+        "required": [
+          "day",
+          "ruleIds"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "description": "ISO weekday, 1 (Monday) to 7 (Sunday).",
+            "format": "int32"
+          },
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The rules that contribute, sorted."
+          }
+        },
+        "description": "A weekday of the combination and the rules that set it."
+      },
+      "CombinedIntervalDto": {
+        "required": [
+          "day",
+          "from",
+          "to",
+          "isEmpty",
+          "ruleIds"
+        ],
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "integer",
+            "description": "ISO weekday.",
+            "format": "int32"
+          },
+          "from": {
+            "type": "string",
+            "description": "Start as `HH:mm`."
+          },
+          "to": {
+            "type": "string",
+            "description": "End as `HH:mm`."
+          },
+          "isEmpty": {
+            "type": "boolean",
+            "description": "True when the allowed windows of the day share no minute."
+          },
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The rules that contribute, sorted."
+          }
+        },
+        "description": "An interval of one day in the combination."
+      },
+      "CombinedLimitDto": {
+        "required": [
+          "value",
+          "ruleIds"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "integer",
+            "description": "The combined value.",
+            "format": "int32"
+          },
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The rules that contribute, sorted."
+          }
+        },
+        "description": "A numeric limit of the combination and the rules it comes from."
+      },
+      "CombinedTimeDto": {
+        "required": [
+          "time",
+          "ruleIds"
+        ],
+        "type": "object",
+        "properties": {
+          "time": {
+            "type": "string",
+            "description": "The time as `HH:mm`."
+          },
+          "ruleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The rules that contribute, sorted."
+          }
+        },
+        "description": "The earliest start of the day of the combination and the rules it comes from."
+      },
       "ComponentDto": {
         "required": [
           "id",
@@ -8828,6 +9490,94 @@
           }
         },
         "description": "Something a secretariat should look at in an accepted component change."
+      },
+      "ConstraintSetDto": {
+        "required": [
+          "maxHoursPerDay",
+          "maxDays",
+          "noGapsOver",
+          "notBefore",
+          "daysOff",
+          "fixedDays",
+          "blockedWindows",
+          "allowedWindows"
+        ],
+        "type": "object",
+        "properties": {
+          "maxHoursPerDay": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The smallest hour limit.",
+                "$ref": "#/components/schemas/CombinedLimitDto"
+              }
+            ]
+          },
+          "maxDays": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The smallest day limit.",
+                "$ref": "#/components/schemas/CombinedLimitDto"
+              }
+            ]
+          },
+          "noGapsOver": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The smallest gap limit, in minutes.",
+                "$ref": "#/components/schemas/CombinedLimitDto"
+              }
+            ]
+          },
+          "notBefore": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest earliest start.",
+                "$ref": "#/components/schemas/CombinedTimeDto"
+              }
+            ]
+          },
+          "daysOff": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombinedDayDto"
+            },
+            "description": "The days kept free, by day."
+          },
+          "fixedDays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombinedDayDto"
+            },
+            "description": "The days the target must be held on, by day."
+          },
+          "blockedWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombinedIntervalDto"
+            },
+            "description": "The intervals in which nothing may happen, by day and start."
+          },
+          "allowedWindows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CombinedIntervalDto"
+            },
+            "description": "The intersection of the allowed windows of each constrained day; a day with no entry is not constrained."
+          }
+        },
+        "description": "The combination of the rules of one strength (BR-24): limits take the minimum, days and blocked windows the union, allowed windows the intersection."
       },
       "CouplingComment": {
         "required": [
@@ -11404,6 +12154,379 @@
         "additionalProperties": false,
         "description": "Body of `PATCH /rooms/{id}`; a null member is absent (F-15). Deactivating a room, lowering its capacity or changing\nits type is refused while a published timetable still uses the room."
       },
+      "RuleContradictionDto": {
+        "required": [
+          "kind",
+          "others"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`fixed_day_vs_day_off`, `disjoint_allowed_windows` or `max_days_below_fixed_days`."
+          },
+          "others": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleContradictionPartyDto"
+            },
+            "description": "The other rules of the contradiction, with their owner faculties."
+          }
+        },
+        "description": "A hard contradiction a rule is part of, computed when the rules are read, so every faculty involved sees it (D-33)."
+      },
+      "RuleContradictionPartyDto": {
+        "required": [
+          "ruleId",
+          "ownerFacultyId"
+        ],
+        "type": "object",
+        "properties": {
+          "ruleId": {
+            "type": "string",
+            "description": "The other rule.",
+            "format": "uuid"
+          },
+          "ownerFacultyId": {
+            "type": "string",
+            "description": "The faculty that owns the other rule.",
+            "format": "uuid"
+          }
+        },
+        "description": "A rule that contradicts another one (BR-25): both cannot hold at once."
+      },
+      "RuleCreate": {
+        "required": [
+          "semesterId",
+          "targetKind",
+          "targetId",
+          "ruleType",
+          "params"
+        ],
+        "type": "object",
+        "properties": {
+          "semesterId": {
+            "type": "string",
+            "description": "The semester; it must not be archived.",
+            "format": "uuid"
+          },
+          "targetKind": {
+            "type": "string",
+            "description": "`teacher`, `component`, `section`, `group`, `program` or `faculty`; the type decides which are allowed."
+          },
+          "targetId": {
+            "type": "string",
+            "description": "The target.",
+            "format": "uuid"
+          },
+          "ruleType": {
+            "type": "string",
+            "description": "A key of `GET /rule-types`."
+          },
+          "params": {
+            "description": "The parameters, checked against the schema of the type and for meaning.",
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "ownerFacultyId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The faculty the rule is introduced for; absent when the caller is the secretariat of one faculty only.",
+            "format": "uuid"
+          },
+          "strength": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`hard` or `soft`; absent means the strength the type fixes, else `hard`."
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Required, 1 to 1000, for a soft rule and absent for a hard one.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Absent means active."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A comment of at most 500 characters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `POST /rules`."
+      },
+      "RuleDto": {
+        "required": [
+          "id",
+          "semesterId",
+          "ownerFacultyId",
+          "targetKind",
+          "targetId",
+          "ruleType",
+          "params",
+          "strength",
+          "weight",
+          "isActive",
+          "note",
+          "targetMissing",
+          "contradictions"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifier.",
+            "format": "uuid"
+          },
+          "semesterId": {
+            "type": "string",
+            "description": "The semester the rule holds in.",
+            "format": "uuid"
+          },
+          "ownerFacultyId": {
+            "type": "string",
+            "description": "The faculty that introduced the rule; its secretariat alone changes it.",
+            "format": "uuid"
+          },
+          "targetKind": {
+            "type": "string",
+            "description": "`teacher`, `component`, `section`, `group`, `program` or `faculty`."
+          },
+          "targetId": {
+            "type": "string",
+            "description": "The target.",
+            "format": "uuid"
+          },
+          "ruleType": {
+            "type": "string",
+            "description": "A key of `GET /rule-types`."
+          },
+          "params": {
+            "description": "The parameters of the type, a JSON object that follows the schema of the type.",
+            "$ref": "#/components/schemas/JsonElement"
+          },
+          "strength": {
+            "type": "string",
+            "description": "`hard` (a mandatory constraint) or `soft` (a penalised preference)."
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The penalty of a soft rule, 1 to 1000; null for a hard one.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "False for a rule that is kept but not applied."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A free comment of the secretariat."
+          },
+          "targetMissing": {
+            "type": "boolean",
+            "description": "True when the target no longer exists; such a rule is left out of the combination and the contradictions."
+          },
+          "contradictions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleContradictionDto"
+            },
+            "description": "The hard contradictions the rule is part of; empty for a soft or inactive rule."
+          }
+        },
+        "description": "A scheduling rule (R-03): a restriction of a secretariat on a teacher, a component, a section, a group, a programme or a faculty."
+      },
+      "RuleListDto": {
+        "required": [
+          "items",
+          "combined"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleDto"
+            },
+            "description": "The rules the caller may see, by target, type and identifier."
+          },
+          "combined": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "With `targetKind=teacher&amp;targetId=...`: the combination of every visible active rule of that teacher, across faculties; otherwise null.",
+                "$ref": "#/components/schemas/CombinedConstraintsDto"
+              }
+            ]
+          }
+        },
+        "description": "The answer of `GET /rules`."
+      },
+      "RulePatch": {
+        "type": "object",
+        "properties": {
+          "params": {
+            "description": "The new parameters, which replace the old ones."
+          },
+          "strength": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new strength; hard drops the weight."
+          },
+          "weight": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The new weight of a soft rule.",
+            "format": "int32"
+          },
+          "isActive": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Activates or deactivates the rule."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The new comment; an empty text removes it."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Body of `PATCH /rules/{id}`; a null member is absent (F-15). The target, the type, the semester and the owner never change."
+      },
+      "RuleTypeDto": {
+        "required": [
+          "key",
+          "labelRo",
+          "labelEn",
+          "targets",
+          "fixedStrength",
+          "isTemporal",
+          "schema"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The value of `ruleType`."
+          },
+          "labelRo": {
+            "type": "string",
+            "description": "Romanian name."
+          },
+          "labelEn": {
+            "type": "string",
+            "description": "English name."
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The target kinds the type may be given to."
+          },
+          "fixedStrength": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "`hard` or `soft` when the type has only that strength; null when the secretariat chooses."
+          },
+          "isTemporal": {
+            "type": "boolean",
+            "description": "True when the type restricts days or times of day, so a write of it returns an impact estimate."
+          },
+          "schema": {
+            "description": "The JSON schema (draft 2020-12) of the `params` object.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "A rule type of the catalog with the schema of its parameters (`GET /rule-types`)."
+      },
+      "RuleWarningDto": {
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "`rules.contradiction` or `rules.teacher.shared`."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A short explanation in English; interfaces show their own text for the code."
+          },
+          "data": {
+            "description": "The values the warning is about, a JSON object that depends on the code.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "Something a secretariat should look at in a rule the API accepted; never a refusal."
+      },
+      "RuleWriteResultDto": {
+        "required": [
+          "rule",
+          "impact",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "rule": {
+            "description": "The rule as stored.",
+            "$ref": "#/components/schemas/RuleDto"
+          },
+          "impact": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The fraction, 0 to 1, of the start times of the target programme's time grid the rule removes; null for a rule that does not restrict days or times, and for a target with no single programme (a teacher or a faculty).",
+            "format": "double"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RuleWarningDto"
+            },
+            "description": "The contradictions with other rules and the notice that a teacher's rule holds for every faculty the teacher belongs to."
+          }
+        },
+        "description": "The answer to a write of a rule: the rule, the estimated impact of a temporal rule and the warnings."
+      },
       "SectionDto": {
         "required": [
           "id",
@@ -12347,6 +13470,9 @@
     },
     {
       "name": "Identity"
+    },
+    {
+      "name": "Rules"
     },
     {
       "name": "Spaces"
