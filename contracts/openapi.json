@@ -125,6 +125,72 @@
         ]
       }
     },
+    "/api/v1/me/privacy-notice": {
+      "post": {
+        "tags": [
+          "Identity"
+        ],
+        "summary": "Confirms the current version of the privacy notice for the caller; confirming it again changes nothing.",
+        "operationId": "confirmPrivacyNotice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyNoticeConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesisProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/institution": {
       "get": {
         "tags": [
@@ -12038,7 +12104,8 @@
           "teacherId",
           "studentGroups",
           "state",
-          "mfa"
+          "mfa",
+          "privacyNotice"
         ],
         "type": "object",
         "properties": {
@@ -12093,6 +12160,10 @@
           "mfa": {
             "description": "Whether the account needs a second factor and the assurance level of this session.",
             "$ref": "#/components/schemas/MfaDto"
+          },
+          "privacyNotice": {
+            "description": "The current version of the privacy notice and the one this account last confirmed.",
+            "$ref": "#/components/schemas/PrivacyNoticeDto"
           }
         },
         "description": "The authenticated caller as the database knows them (P09 §3.1, `GET /me`)."
@@ -12637,6 +12708,40 @@
         },
         "additionalProperties": false,
         "description": "One phase window in a request to set the phases of a semester."
+      },
+      "PrivacyNoticeConfirmation": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "description": "The version being confirmed; only the current one is accepted."
+          }
+        },
+        "description": "The confirmation of the privacy notice (`POST /me/privacy-notice`)."
+      },
+      "PrivacyNoticeDto": {
+        "required": [
+          "currentVersion",
+          "seenVersion"
+        ],
+        "type": "object",
+        "properties": {
+          "currentVersion": {
+            "type": "string",
+            "description": "The version of the notice in force."
+          },
+          "seenVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The version the account last confirmed, or null when it never confirmed one."
+          }
+        },
+        "description": "Where the account stands with the privacy notice (GDPR art. 13)."
       },
       "ProgramCreate": {
         "required": [

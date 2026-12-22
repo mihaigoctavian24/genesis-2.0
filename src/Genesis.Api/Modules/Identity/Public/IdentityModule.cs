@@ -22,6 +22,7 @@ public static class IdentityModule
         services.TryAddSingleton<AccessChangeBus>();
         services.AddHttpContextAccessor();
         services.TryAddScoped<IdentityProvisioning>();
+        services.TryAddScoped<PrivacyNotice>();
         services.TryAddScoped<MeService>();
         services.TryAddScoped<InstitutionService>();
         services.TryAddScoped<InstitutionDomains>();

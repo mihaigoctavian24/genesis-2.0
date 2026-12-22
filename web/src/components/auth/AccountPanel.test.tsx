@@ -26,6 +26,7 @@ const me = (overrides: Partial<MeDto> = {}): MeDto => ({
   studentGroups: [],
   state: "student_without_group",
   mfa: { required: false, aal: "aal1" },
+  privacyNotice: { currentVersion: "2027-01-v1", seenVersion: null },
   ...overrides,
 });
 

@@ -89,6 +89,21 @@ endpoints:
       student: allow
       anonymous: unauthenticated
 
+  - id: confirmPrivacyNotice
+    request:
+      route: "POST /api/v1/me/privacy-notice"
+      body: '{"version":"2027-01-v1"}'
+    writes: [app_user, audit_event]
+    # One's own confirmation needs no second factor.
+    outcomes:
+      admin: { aal1: allow, aal2: allow }
+      general_secretariat: { aal1: allow, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: allow
+      anonymous: unauthenticated
+
   # Accounts, roles and invitations
   - id: listUsers
     request: { route: "GET /api/v1/users" }

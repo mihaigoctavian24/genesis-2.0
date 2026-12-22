@@ -37,6 +37,14 @@ internal sealed class AppUser
 
     public DateTimeOffset? LastLoginAt { get; set; }
 
+    /// <summary>The last version of the privacy notice the account confirmed, or null before the first confirmation.</summary>
+    [AuditIgnore]
+    public string? PrivacyNoticeVersion { get; set; }
+
+    /// <summary>When <see cref="PrivacyNoticeVersion"/> was confirmed.</summary>
+    [AuditIgnore]
+    public DateTimeOffset? PrivacyNoticeSeenAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }

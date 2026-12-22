@@ -22,6 +22,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/privacy-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirms the current version of the privacy notice for the caller; confirming it again changes nothing. */
+        post: operations["confirmPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institution": {
         parameters: {
             query?: never;
@@ -2445,6 +2462,8 @@ export interface components {
             state: string;
             /** @description Whether the account needs a second factor and the assurance level of this session. */
             mfa: components["schemas"]["MfaDto"];
+            /** @description The current version of the privacy notice and the one this account last confirmed. */
+            privacyNotice: components["schemas"]["PrivacyNoticeDto"];
         };
         /** @description Body of `PATCH /me`: only the fields present are changed. */
         MeUpdate: {
@@ -2712,6 +2731,18 @@ export interface components {
              * @description Last day of the phase.
              */
             endsOn: string;
+        };
+        /** @description The confirmation of the privacy notice (`POST /me/privacy-notice`). */
+        PrivacyNoticeConfirmation: {
+            /** @description The version being confirmed; only the current one is accepted. */
+            version: string;
+        };
+        /** @description Where the account stands with the privacy notice (GDPR art. 13). */
+        PrivacyNoticeDto: {
+            /** @description The version of the notice in force. */
+            currentVersion: string;
+            /** @description The version the account last confirmed, or null when it never confirmed one. */
+            seenVersion: null | string;
         };
         /** @description Body of `POST /programs`. */
         ProgramCreate: {
@@ -3728,6 +3759,57 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    confirmPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyNoticeConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
                 };
             };
             /** @description Unauthorized */

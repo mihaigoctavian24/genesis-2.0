@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Auth;
 using Genesis.Api.Modules.Identity.Application;
 using Genesis.Contracts.Errors;
 using Genesis.Contracts.Identity;
@@ -30,6 +31,17 @@ public static class MeEndpoints
             .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
             .WithTags(Tag)
             .WithSummary("Changes the caller's language or display name.");
+
+        v1.MapPost("/me/privacy-notice", async ([FromBody] PrivacyNoticeConfirmation request, [FromServices] MeService me, CancellationToken ct) =>
+                (await me.ConfirmPrivacyNoticeAsync(request, ct)).ToHttpResult(dto => TypedResults.Ok(dto)))
+            .WithName("confirmPrivacyNotice")
+            .RequireAuthorization(Policies.PrivacyNoticeConfirm)
+            .Produces<MeDto>(StatusCodes.Status200OK)
+            .Produces<GenesisProblem>(StatusCodes.Status401Unauthorized, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status403Forbidden, "application/problem+json")
+            .Produces<GenesisProblem>(StatusCodes.Status422UnprocessableEntity, "application/problem+json")
+            .WithTags(Tag)
+            .WithSummary("Confirms the current version of the privacy notice for the caller; confirming it again changes nothing.");
 
         return v1.MapInstitutionEndpoints().MapInvitationEndpoints().MapUserEndpoints().MapGroupStudentEndpoints();
     }

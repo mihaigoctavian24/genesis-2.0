@@ -68,4 +68,19 @@ public static class Policies
 
     /// <summary>Reading the onboarding checklist of a faculty: administrator, general secretariat or faculty secretariat (the faculty is checked in the service).</summary>
     public const string ChecklistRead = "faculties.checklist";
+
+    /// <summary>Confirming the privacy notice: any authenticated account, also in a first-factor session.</summary>
+    public const string PrivacyNoticeConfirm = "privacy-notice.confirm";
+
+    /// <summary>Reading the dashboard of a semester: administrator or general secretariat.</summary>
+    public const string SemesterDashboardRead = "semesters.dashboard";
+
+    /// <summary>Reading the occupancy of rooms: administrator, general secretariat or faculty secretariat.</summary>
+    public const string OccupancyRead = "occupancy.read";
+
+    /// <summary>Reading room bookings: administrator or general secretariat.</summary>
+    public const string BookingsRead = "bookings.read";
+
+    /// <summary>Making and changing room bookings: administrator or general secretariat.</summary>
+    public const string BookingsWrite = "bookings.write";
 }

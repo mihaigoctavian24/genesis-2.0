@@ -11,6 +11,7 @@ namespace Genesis.Contracts.Identity;
 /// <param name="StudentGroups">The student groups the account belongs to.</param>
 /// <param name="State"><c>active</c>, or <c>student_without_group</c> for a student who belongs to no group yet.</param>
 /// <param name="Mfa">Whether the account needs a second factor and the assurance level of this session.</param>
+/// <param name="PrivacyNotice">The current version of the privacy notice and the one this account last confirmed.</param>
 public sealed record MeDto(
     Guid Id,
     string Email,
@@ -21,7 +22,8 @@ public sealed record MeDto(
     Guid? TeacherId,
     IReadOnlyList<Guid> StudentGroups,
     string State,
-    MfaDto Mfa);
+    MfaDto Mfa,
+    PrivacyNoticeDto PrivacyNotice);
 
 /// <summary>A role granted to an account.</summary>
 /// <param name="Role">Role code: <c>admin</c>, <c>general_secretariat</c>, <c>faculty_secretariat</c>, <c>dean_office</c>, <c>teacher</c> or <c>student</c>.</param>
@@ -33,3 +35,12 @@ public sealed record RoleGrantDto(string Role, Guid? FacultyId, Guid? ProgramId)
 /// <param name="Required">True when the account holds <c>admin</c> or <c>general_secretariat</c>, which work only in an <c>aal2</c> session.</param>
 /// <param name="Aal">Assurance level of the current session: <c>aal1</c> or <c>aal2</c>.</param>
 public sealed record MfaDto(bool Required, string Aal);
+
+/// <summary>Where the account stands with the privacy notice (GDPR art. 13).</summary>
+/// <param name="CurrentVersion">The version of the notice in force.</param>
+/// <param name="SeenVersion">The version the account last confirmed, or null when it never confirmed one.</param>
+public sealed record PrivacyNoticeDto(string CurrentVersion, string? SeenVersion);
+
+/// <summary>The confirmation of the privacy notice (<c>POST /me/privacy-notice</c>).</summary>
+/// <param name="Version">The version being confirmed; only the current one is accepted.</param>
+public sealed record PrivacyNoticeConfirmation(string Version);
