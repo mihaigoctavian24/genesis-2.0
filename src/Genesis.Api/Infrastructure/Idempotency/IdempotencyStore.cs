@@ -19,9 +19,11 @@ internal sealed class IdempotencyStore(IOptions<JsonOptions> json) : IIdempotenc
         ArgumentNullException.ThrowIfNull(scope);
 
         await using var db = scope.CreateDbContext<IdempotencyDbContext>();
-        var now = DateTimeOffset.UtcNow;
-        var row = await db.Requests.AsNoTracking()
-            .Where(x => x.UserId == userId && x.Key == key && x.Status == Completed && x.ExpiresAt > now)
+
+        // Expiry is judged by the database clock, the same one CompleteAsync writes it with.
+        var row = await db.Requests
+            .FromSql($"SELECT * FROM genesis.idempotency_request WHERE user_id = {userId} AND key = {key} AND status = {Completed} AND expires_at > now()")
+            .AsNoTracking()
             .SingleOrDefaultAsync(ct);
         return row is { ResponseStatus: { } status }
             ? new StoredResponse(row.RequestHash, status, row.ResponseBody, row.ResponseLocation)

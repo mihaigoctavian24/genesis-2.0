@@ -121,6 +121,24 @@ public sealed class SRS_INT_COM_05_IdempotencyFilterTests(PostgresFixture postgr
         _probe.Effects.Should().Be(1);
     }
 
+    [Fact]
+    public async Task TheSameKeyAndBodyWithAnotherQueryStringIsAnotherRequest()
+    {
+        var key = NewKey();
+        (await PostAsync("""{"name":"alpha"}""", key)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, Url + "?fail=false")
+        {
+            Content = new StringContent("""{"name":"alpha"}""", Encoding.UTF8, "application/json"),
+        };
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", key);
+        var second = await _client.SendAsync(request, Ct);
+
+        second.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await second.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString().Should().Be("idempotency.key_reused");
+        _probe.Effects.Should().Be(1);
+    }
+
     [Theory]
     [InlineData("short")]
     [InlineData("has a space in it")]
