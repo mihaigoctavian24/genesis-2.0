@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Genesis.Api.Infrastructure.ProblemDetails;
 using Genesis.Api.Modules.Exchange.Readers;
+using Genesis.Api.Modules.Academic.Public;
+using Genesis.Api.Modules.Availability.Public;
 using Genesis.Api.Modules.Spaces.Public;
 
 namespace Genesis.Api.Modules.Exchange.Application.Handlers;
@@ -63,11 +65,30 @@ internal static partial class CellParsing
     public static IReadOnlyList<RowIssue> FromSpaces(SpacesFailure failure, Func<string, string?> columnOf)
     {
         ArgumentNullException.ThrowIfNull(failure);
+        return FromProblem(failure.Code, failure.Detail, failure.Errors, columnOf);
+    }
+
+    /// <summary>The refusal of an Academic operation as row issues, each under the template column its field belongs to.</summary>
+    public static IReadOnlyList<RowIssue> FromAcademic(AcademicFailure failure, Func<string, string?> columnOf)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return FromProblem(failure.Code, failure.Detail, failure.Errors, columnOf);
+    }
+
+    /// <summary>The refusal of an Availability operation as row issues, each under the template column its field belongs to.</summary>
+    public static IReadOnlyList<RowIssue> FromAvailability(AvailabilityFailure failure, Func<string, string?> columnOf)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return FromProblem(failure.Code, failure.Detail, failure.Errors, columnOf);
+    }
+
+    private static List<RowIssue> FromProblem(string code, string detail, IReadOnlyDictionary<string, string[]>? errors, Func<string, string?> columnOf)
+    {
         ArgumentNullException.ThrowIfNull(columnOf);
 
-        if (failure.Errors is not { Count: > 0 } errors)
+        if (errors is not { Count: > 0 })
         {
-            return [new RowIssue(null, ImportSeverity.Error, failure.Code, failure.Detail)];
+            return [new RowIssue(null, ImportSeverity.Error, code, detail)];
         }
 
         var issues = new List<RowIssue>();
@@ -77,7 +98,7 @@ internal static partial class CellParsing
             foreach (var message in messages)
             {
                 var suggestion = Suggestion().Match(message) is { Success: true } match ? match.Groups[1].Value : null;
-                issues.Add(new RowIssue(column, ImportSeverity.Error, failure.Code, message, suggestion));
+                issues.Add(new RowIssue(column, ImportSeverity.Error, code, message, suggestion));
             }
         }
 

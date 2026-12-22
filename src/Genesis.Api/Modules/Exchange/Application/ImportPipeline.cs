@@ -54,31 +54,113 @@ internal sealed class ImportPipeline(IUnitOfWork unitOfWork)
             .GroupBy(i => i.Row)
             .ToDictionary(g => g.Key, g => g.Select(ToRowIssue).ToList());
 
-        var outcomes = new List<(ImportRow Row, string Key, RowOutcome Outcome)>(table.Rows.Count);
+        // The first row of a file that has a key is the one that applies; a later row with the same key is a duplicate.
+        var keyOfRow = table.Rows.ToDictionary(r => r.RowNumber, handler.NaturalKey);
         var firstRowOfKey = new Dictionary<string, int>(StringComparer.Ordinal);
-        var errorRowOfKey = new Dictionary<string, int>(StringComparer.Ordinal);
-
         foreach (var row in table.Rows)
         {
-            var key = handler.NaturalKey(row);
+            if (keyOfRow[row.RowNumber] is { Length: > 0 } key)
+            {
+                firstRowOfKey.TryAdd(key, row.RowNumber);
+            }
+        }
+
+        var errorRowOfKey = new Dictionary<string, int>(StringComparer.Ordinal);
+        var results = new Dictionary<int, RowOutcome>(table.Rows.Count);
+        foreach (var row in InDependencyOrder(table.Rows, handler, keyOfRow, firstRowOfKey))
+        {
+            var key = keyOfRow[row.RowNumber];
             var outcome = readerErrors.TryGetValue(row.RowNumber, out var cellErrors)
                 ? RowOutcome.Error(cellErrors)
                 : Precheck(row, key, handler, firstRowOfKey, errorRowOfKey)
                   ?? await ApplyRowAsync(scope, handler, row, context, ct);
 
-            if (key.Length > 0)
+            if (outcome.Class == RowClass.Error && key.Length > 0 && firstRowOfKey[key] == row.RowNumber)
             {
-                firstRowOfKey.TryAdd(key, row.RowNumber);
-                if (outcome.Class == RowClass.Error)
+                errorRowOfKey.TryAdd(key, row.RowNumber);
+            }
+
+            results[row.RowNumber] = outcome;
+        }
+
+        var outcomes = table.Rows.Select(r => (r, keyOfRow[r.RowNumber], results[r.RowNumber])).ToList();
+
+        return Report(table, outcomes);
+    }
+
+    // The rows in the order they are applied: a row after the rows whose keys it depends on, otherwise in file order. A dependency on
+    // a key that is not in the file, or a cycle, leaves the order of the file; the handler then finds the missing entity itself.
+    private static List<ImportRow> InDependencyOrder(
+        IReadOnlyList<ImportRow> rows,
+        IRowHandler handler,
+        Dictionary<int, string> keyOfRow,
+        Dictionary<string, int> firstRowOfKey)
+    {
+        var byNumber = rows.ToDictionary(r => r.RowNumber);
+        var dependencies = new Dictionary<int, List<int>>(rows.Count);
+        var anyDependency = false;
+        foreach (var row in rows)
+        {
+            var own = keyOfRow[row.RowNumber];
+            var needed = new List<int>();
+            foreach (var dependency in handler.DependsOn(row))
+            {
+                if (dependency != own && firstRowOfKey.TryGetValue(dependency, out var number) && number != row.RowNumber)
                 {
-                    errorRowOfKey.TryAdd(key, row.RowNumber);
+                    needed.Add(number);
                 }
             }
 
-            outcomes.Add((row, key, outcome));
+            dependencies[row.RowNumber] = needed;
+            anyDependency |= needed.Count > 0;
         }
 
-        return Report(table, outcomes);
+        if (!anyDependency)
+        {
+            return [.. rows];
+        }
+
+        var ordered = new List<ImportRow>(rows.Count);
+        var state = new Dictionary<int, bool>(rows.Count); // false: on the stack, true: emitted
+        foreach (var row in rows)
+        {
+            var stack = new Stack<(int Number, int Next)>();
+            stack.Push((row.RowNumber, 0));
+            while (stack.Count > 0)
+            {
+                var (number, next) = stack.Pop();
+                if (next == 0)
+                {
+                    if (state.ContainsKey(number))
+                    {
+                        continue;
+                    }
+
+                    state[number] = false;
+                }
+
+                var needed = dependencies[number];
+                var pushed = false;
+                for (var i = next; i < needed.Count; i++)
+                {
+                    if (!state.ContainsKey(needed[i]))
+                    {
+                        stack.Push((number, i + 1));
+                        stack.Push((needed[i], 0));
+                        pushed = true;
+                        break;
+                    }
+                }
+
+                if (!pushed)
+                {
+                    state[number] = true;
+                    ordered.Add(byNumber[number]);
+                }
+            }
+        }
+
+        return ordered;
     }
 
     // A row that repeats the key of an earlier row, or needs a row that failed, is an error without calling the handler.
@@ -89,7 +171,7 @@ internal sealed class ImportPipeline(IUnitOfWork unitOfWork)
         Dictionary<string, int> firstRowOfKey,
         Dictionary<string, int> errorRowOfKey)
     {
-        if (key.Length > 0 && firstRowOfKey.TryGetValue(key, out var first))
+        if (key.Length > 0 && firstRowOfKey.TryGetValue(key, out var first) && first != row.RowNumber)
         {
             return RowOutcome.Error(new RowIssue(
                 null, ImportSeverity.Error, ErrorCodes.ExchangeImportDuplicateInFile, $"The row repeats row {first} of the file.", Value: first.ToString(CultureInfo.InvariantCulture)));

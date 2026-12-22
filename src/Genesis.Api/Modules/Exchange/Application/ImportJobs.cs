@@ -109,6 +109,15 @@ internal sealed class ImportJobs(
             return refusal;
         }
 
+        if (access.SemesterRequired && upload.SemesterId is null)
+        {
+            return ProblemResults.Problem(
+                StatusCodes.Status422UnprocessableEntity,
+                ErrorCodes.ValidationFailed,
+                "The semester, which gives the academic year, is required for this kind of import.",
+                new Dictionary<string, string[]> { ["semesterId"] = ["The semester is required."] });
+        }
+
         if (upload.Content.Length > MaxFileBytes)
         {
             return ProblemResults.Problem(StatusCodes.Status413PayloadTooLarge, ErrorCodes.PayloadTooLarge, "The file is larger than 10 MB.");

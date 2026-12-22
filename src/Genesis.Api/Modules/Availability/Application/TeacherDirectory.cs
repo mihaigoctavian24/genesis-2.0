@@ -143,6 +143,12 @@ internal sealed class TeacherDirectory(IAuditWriter audit, TeacherAccess access)
         return AvailabilityResult.Success(TeacherViews.ToInfo(teacher, assignments));
     }
 
+    public Task<AvailabilityResult<TeacherInfo>> UpdateAdministrativeAsync(IUnitOfWorkScope scope, Guid teacherId, TeacherPatch patch, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(patch);
+        return PatchAsync(scope, teacherId, patch, _ => null, ct);
+    }
+
     public async Task<IReadOnlyDictionary<Guid, TeacherAffiliations>> GetAffiliationsAsync(IUnitOfWorkScope scope, IReadOnlyCollection<Guid> teacherIds, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(scope);

@@ -26,6 +26,13 @@ public interface ITeacherDirectory
     Task<AvailabilityResult<TeacherInfo>> AffiliateAsync(IUnitOfWorkScope scope, Guid teacherId, Guid facultyId, string role, CancellationToken ct);
 
     /// <summary>
+    /// Changes the administrative members of a teacher (name, title, department, employment) after the same checks and validation
+    /// as <c>PATCH /teachers/{id}</c>: the secretariat of an affiliated faculty and the general secretariat may, no entity tag is
+    /// compared.
+    /// </summary>
+    Task<AvailabilityResult<TeacherInfo>> UpdateAdministrativeAsync(IUnitOfWorkScope scope, Guid teacherId, TeacherPatch patch, CancellationToken ct);
+
+    /// <summary>
     /// The faculties each of the teachers is affiliated with (the primary faculty included) and the account each is linked to,
     /// for the identifiers that belong to a teacher; the others are absent. It checks nothing about the caller: the rules module
     /// decides who may see a teacher's rules from it.

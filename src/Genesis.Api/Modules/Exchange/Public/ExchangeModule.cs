@@ -16,6 +16,7 @@ public static class ExchangeModule
         services.TryAddScoped<ImportJobs>();
         services.TryAddScoped<ImportHandlers>();
         services.TryAddEnumerable(ServiceDescriptor.Scoped<IRowHandler, RoomRowHandler>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<IRowHandler, TeacherRowHandler>());
         return services;
     }
 }
