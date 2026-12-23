@@ -49,7 +49,8 @@
       "incomplete": "Data in progress",
       "missing": "Data missing"
     },
-    "facultyOf": "{name}"
+    "facultyOf": "{name}",
+    "project": "{code} · {name}"
   },
   "header": {
     "notifications": "Notifications",
@@ -62,7 +63,12 @@
   },
   "loading": {
     "label": "Loading the screen",
-    "week": "Sem. {roman}: week {week} of {total}"
+    "week": "Sem. {roman}: week {week} of {total}",
+    "workshop": "Loading the Workshop",
+    "users": "Loading the users",
+    "usersTitle": "Users and roles",
+    "workshopTitle": "Workshop",
+    "facultyEyebrow": "{code} secretariat"
   },
   "notifications": {
     "title": "Notifications",
@@ -89,11 +95,31 @@
     },
     "signOut": "Sign out",
     "signOutFailed": "We could not sign you out. Try again.",
-    "close": "Close"
+    "close": "Close",
+    "role": "ACTIVE ROLE"
   },
   "notFound": {
     "title": "This screen does not exist",
     "body": "The address does not lead to any screen in this area.",
     "home": "Back to the home screen"
+  },
+  "account": {
+    "menu": "Account menu",
+    "open": "Open the account menu",
+    "close": "Close the account menu",
+    "roles": "Active role",
+    "roleOn": "{role} · {faculty}",
+    "settings": "Settings",
+    "settingsHint": "preferences · roles",
+    "language": "Language",
+    "signOut": "Sign out"
+  },
+  "noPermission": {
+    "title": "You do not have access to this area.",
+    "body": "Your current role does not include this page. Nothing you were working on is lost.",
+    "home": "Back to {zone} ›",
+    "homeAccount": "Back to your account ›",
+    "label": "No permissions",
+    "subtitle": "This area is not part of your current role."
   }
 }

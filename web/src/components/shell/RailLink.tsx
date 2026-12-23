@@ -9,12 +9,17 @@ import { Icon } from "./icons";
 import { useShell } from "./ShellProvider";
 import { isZoneActive, panelZones, settingsHref, ZONES, zoneHref } from "./zones";
 
-/** The name of a rail item, shown to the right of it on hover and keyboard focus (and read by screen readers). */
+/**
+ * The name of a rail item, shown to the right of it on hover and keyboard focus (and read by screen readers).
+ * Pencil: Shell SF · 2 `eliKC`: 30 px high, radius 10, padding 0 10, 12/500, shadow 0 6 14 #00000033, 14 px from the
+ * item; the hovered item takes the `#FFFFFF14` tile (`SYu8T`). The shortcut of the frame (⌘2) is not shown: the
+ * shortcuts do not exist yet.
+ */
 function Tip({ children }: { children: string }) {
   return (
     <span
       role="presentation"
-      className="pointer-events-none absolute top-1/2 left-[calc(100%+10px)] z-20 -translate-y-1/2 rounded-xl bg-c-contrast px-3 py-1.5 text-12 font-medium whitespace-nowrap text-c-on-contrast opacity-0 shadow-(--shadow-panel) transition-opacity duration-(--motion-enter) group-focus-visible:opacity-100 group-hover:opacity-100"
+      className="pointer-events-none absolute top-1/2 left-[calc(100%+14px)] z-20 flex h-[30px] -translate-y-1/2 items-center rounded-[10px] bg-c-contrast px-2.5 text-12 font-medium whitespace-nowrap text-c-on-contrast opacity-0 shadow-[0_6px_14px_#00000033] transition-opacity duration-(--motion-enter) group-focus-visible:opacity-100 group-hover:opacity-100"
     >
       {children}
     </span>
@@ -64,7 +69,9 @@ export function RailLink({
       }}
       {...intent}
       className={`group rail-lift relative flex h-[42px] w-[42px] items-center justify-center rounded-[13px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-c-lime ${
-        active ? "rail-active rim text-c-on-rail" : "text-c-rail-icon hover:text-c-on-rail"
+        active
+          ? "rail-active rim text-c-on-rail"
+          : "text-c-rail-icon hover:bg-[#FFFFFF14] hover:text-c-on-rail"
       }`}
     >
       <Icon name={zone.icon} size={18} />

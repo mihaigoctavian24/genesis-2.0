@@ -312,8 +312,12 @@ jobs:
           done
           curl -fsS -o /dev/null http://localhost:3000/manifest.webmanifest \
             || { echo "the web server did not start within 30 s" >&2; exit 1; }
-          CSP_SESSION=1 CSP_PATHS=/ro/login,/ro,/ro/sg \
-            CSP_ACTIONS='{"/ro/sg":["[data-shell-region=bell]"]}' npm run smoke:csp
+          CSP_SESSION=1 CSP_PATHS=/ro/login,/ro,/ro/sg,/ro/f/IM \
+            CSP_ACTIONS='{"/ro/sg":["[data-shell-region=bell]"],"/ro/f/IM":["[data-shell-region=panel] [data-shell-region=account]"]}' \
+            npm run smoke:csp
+          # The administrator's shell has no panel: the account menu opens from the portrait in the header.
+          CSP_SESSION=1 FIXTURE_USER=admin CSP_PATHS=/ro/admin/utilizatori \
+            CSP_ACTIONS='{"/ro/admin/utilizatori":["[data-shell-region=account]"]}' npm run smoke:csp
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

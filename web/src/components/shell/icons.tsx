@@ -178,6 +178,16 @@ const SHAPES = {
       <path d="m9 15 2 2 4-4" />
     </>
   ),
+  "chevron-up": (
+    <>
+      <path d="m18 15-6-6-6 6" />
+    </>
+  ),
+  check: (
+    <>
+      <path d="M20 6 9 17l-5-5" />
+    </>
+  ),
   users: (
     <>
       <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />

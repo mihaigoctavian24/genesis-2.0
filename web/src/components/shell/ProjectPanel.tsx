@@ -9,6 +9,7 @@ import { usePrefetchOnIntent } from "@/lib/query/prefetch";
 import { academicYearsQuery, facultiesQuery } from "@/lib/query/reference";
 import { institutionQuery, meQuery } from "@/lib/query/resources";
 import type { ActiveRoleName } from "@/lib/roles/active-role";
+import { AccountTrigger } from "./AccountMenuLazy";
 import { Avatar } from "./Avatar";
 import { Icon } from "./icons";
 import { useShell } from "./ShellProvider";
@@ -68,6 +69,18 @@ function SgYear() {
     ?.find((candidate) => candidate.id === dashboard.data?.semester.academicYearId)
     ?.label.replace("-", "–");
   return year ? <p className="text-12 text-c-text-3">{t("panel.year", { year })}</p> : null;
+}
+
+/** The line under the person in the faculty's panel: the faculty (the frame's "IM · Orarul Sem. II 2026–2027"). */
+function FacultyProject({ faculty }: { faculty: string | null }) {
+  const t = useTranslations("Shell");
+  const faculties = useQuery(facultiesQuery());
+  const full = faculties.data?.find((candidate) => candidate.shortCode === faculty);
+  return faculty && full ? (
+    <p className="truncate text-12 text-c-text-3">
+      {t("panel.project", { code: full.shortCode, name: full.name })}
+    </p>
+  ) : null;
 }
 
 function FacultyStages() {
@@ -152,8 +165,11 @@ export function PanelBody({
   const me = useQuery(meQuery());
   const institution = useQuery(institutionQuery());
   const isSg = role === "general_secretariat";
+  const isFaculty = role === "faculty_secretariat";
   const name = me.data?.displayName ?? "";
-  const roleLine = [t(`roles.${role}`), institution.data?.shortName].filter(Boolean).join(" · ");
+  const roleLine = [t(`roles.${role}`), faculty ?? institution.data?.shortName]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3.5">
@@ -174,17 +190,24 @@ export function PanelBody({
         className="-mx-1 flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-1"
         data-shell-scroll="panel"
       >
-        <div className="flex items-center gap-3 py-1">
+        <AccountTrigger
+          role={role}
+          faculty={faculty}
+          align="start"
+          triggerHeight={52}
+          className="flex w-full items-center gap-3 rounded-[14px] py-1 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-c-lime"
+        >
           <Avatar name={name} size={44} />
-          <div className="flex min-w-0 flex-1 flex-col gap-px">
-            <div className="flex items-center gap-1">
+          <span className="flex min-w-0 flex-1 flex-col gap-px">
+            <span className="flex items-center gap-1">
               <span className="truncate text-15 font-medium text-c-ink">{name}</span>
               <Icon name="chevron-down" size={13} className="shrink-0 text-c-text-2" />
-            </div>
+            </span>
             <span className="truncate text-12 text-c-text-3">{roleLine}</span>
-          </div>
-        </div>
+          </span>
+        </AccountTrigger>
         {isSg ? <SgYear /> : null}
+        {isFaculty ? <FacultyProject faculty={faculty} /> : null}
         <nav aria-label={t("nav.panel")} className="flex flex-col gap-3.5">
           {panelZones(role).map((zone) =>
             isSg && zone.id === "rooms" ? (

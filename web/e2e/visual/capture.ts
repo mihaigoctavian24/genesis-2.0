@@ -78,3 +78,17 @@ export async function capture(page: Page, options: CaptureOptions): Promise<stri
   await page.screenshot({ path: file, fullPage: false });
   return file;
 }
+
+export async function statusBar(page: Page) {
+  // After hydration, which would otherwise reset the node.
+  await page.waitForLoadState("networkidle");
+  // A browser on a phone starts the page under the status bar; the frames draw it, so its 46 px come back here, for
+  // the page and for the drawers that sit at the top of the screen (a constructed sheet, which the CSP allows).
+  await page.evaluate(() => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      "[data-shell]{padding-top:46px !important}[role=dialog].sheet-motion{top:65px !important}[role=dialog].pop-motion{top:46px !important}",
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  });
+}

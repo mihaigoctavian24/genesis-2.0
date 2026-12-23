@@ -1,6 +1,5 @@
-import type { Page } from "@playwright/test";
 import { expect, test } from "../support/session";
-import { capture, type CaptureTheme } from "./capture";
+import { capture, statusBar, type CaptureTheme } from "./capture";
 
 /*
  * The 1:1 pairs of the SG shell (plan 06-08): the page at the size of its Pencil frame, light and dark, written to
@@ -14,20 +13,6 @@ test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
 test.skip(!process.env.GENESIS_1LA1_DIR, "set GENESIS_1LA1_DIR to capture");
 
 const THEMES: CaptureTheme[] = ["light", "dark"];
-
-async function statusBar(page: Page) {
-  // After hydration, which would otherwise reset the node.
-  await page.waitForLoadState("networkidle");
-  // A browser on a phone starts the page under the status bar; the frames draw it, so its 46 px come back here, for
-  // the page and for the drawers that sit at the top of the screen (a constructed sheet, which the CSP allows).
-  await page.evaluate(() => {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(
-      "[data-shell]{padding-top:46px !important}[role=dialog].sheet-motion{top:65px !important}[role=dialog].pop-motion{top:46px !important}",
-    );
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-  });
-}
 
 for (const theme of THEMES) {
   test(`@visual desktop loading ${theme}`, async ({ page }, info) => {

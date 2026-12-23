@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { message } from "./locales";
 
 /**
  * The persistent shell (rail, project panel, common header) lives in a shared layout and is never remounted or
@@ -33,4 +34,29 @@ export async function expectRegionPersists(
       .map((animation) => animation.id || animation.constructor.name),
   );
   expect(running, `${selector} is animating after the navigation`).toEqual([]);
+}
+
+/**
+ * Clicks a zone of the rail. The pointer's own transitions (the lift on hover, the sink and the release of a press,
+ * the name tip) are part of the click, so they are let to settle before the click and after it; a navigation
+ * itself changes the lit zone instantly and starts no animation on the rail, which is what the check afterwards
+ * looks for (a CSS animation, such as an entrance, is never waited out).
+ */
+export async function openRail(page: Page, locale: "ro" | "en", zone: string) {
+  const rail = page.getByRole("navigation", { name: message(locale, "Shell.nav.rail") });
+  const link = rail.getByRole("link", {
+    name: message(locale, `Shell.zones.${zone}`),
+    exact: true,
+  });
+  const running = () =>
+    rail.evaluate(
+      (node) =>
+        node
+          .getAnimations({ subtree: true })
+          .filter((animation) => animation instanceof CSSTransition).length,
+    );
+  await link.hover();
+  await expect.poll(running).toBe(0);
+  await link.click();
+  await expect.poll(running).toBe(0);
 }

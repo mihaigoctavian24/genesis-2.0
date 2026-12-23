@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   activeRoleCookie,
   activeRoleValue,
+  grantForArea,
   homePathFor,
   resolveActiveRole,
+  roleOptions,
   type ActiveRole,
 } from "./active-role";
 
@@ -92,5 +94,64 @@ describe("homePathFor", () => {
   it("round-trips through the cookie value", () => {
     expect(activeRoleValue(role("faculty_secretariat", "IM"))).toBe("faculty_secretariat:IM");
     expect(activeRoleValue(role("student"))).toBe("student");
+  });
+});
+
+describe("grantForArea", () => {
+  const DR = { ...IM, id: "22222222-2222-4222-8222-000000000002", shortCode: "DR" };
+  const sf = { roles: [grant("faculty_secretariat", IM.id)] };
+
+  it("lets a person into the area of a role they hold", () => {
+    expect(
+      grantForArea({ roles: [grant("general_secretariat")] }, { kind: "general_secretariat" }),
+    ).toEqual({
+      role: "general_secretariat",
+      facultyId: null,
+      shortCode: null,
+    });
+    expect(grantForArea({ roles: [grant("admin")] }, { kind: "admin" })?.role).toBe("admin");
+  });
+
+  it("matches a faculty by its short code, whatever the case", () => {
+    expect(grantForArea(sf, { kind: "faculty_secretariat", code: "im" }, [IM, DR])).toEqual({
+      role: "faculty_secretariat",
+      facultyId: IM.id,
+      shortCode: "IM",
+    });
+  });
+
+  it("gives the same answer for a foreign faculty and one that does not exist", () => {
+    expect(grantForArea(sf, { kind: "faculty_secretariat", code: "DR" }, [IM, DR])).toBeNull();
+    expect(grantForArea(sf, { kind: "faculty_secretariat", code: "XX" }, [IM, DR])).toBeNull();
+  });
+
+  it("refuses the areas of roles the person lacks", () => {
+    expect(grantForArea(sf, { kind: "general_secretariat" })).toBeNull();
+    expect(grantForArea(sf, { kind: "admin" })).toBeNull();
+    expect(grantForArea({ roles: [] }, { kind: "admin" })).toBeNull();
+  });
+});
+
+describe("roleOptions", () => {
+  it("lists each role with a shell once, in the order of P11.3", () => {
+    const options = roleOptions(
+      {
+        roles: [
+          grant("faculty_secretariat", IM.id),
+          grant("faculty_secretariat", IM.id),
+          grant("teacher"),
+          grant("general_secretariat"),
+        ],
+      },
+      [IM],
+    );
+    expect(options.map((option) => `${option.role}:${option.shortCode}`)).toEqual([
+      "general_secretariat:null",
+      "faculty_secretariat:IM",
+    ]);
+  });
+
+  it("is empty for a person without a role", () => {
+    expect(roleOptions({ roles: [] })).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ export function initialsOf(name: string): string {
  * The portrait of the signed-in person: a round badge with a 2 px raised ring and the panel shadow, as the frames
  * draw their photo. The person has no portrait yet, so the badge carries their initials.
  */
-export function Avatar({ name, size }: { name: string; size: 40 | 44 }) {
+export function Avatar({ name, size }: { name: string; size: 40 | 42 | 44 }) {
   return (
     <span
       aria-hidden="true"

@@ -44,7 +44,7 @@ export function HomeHeading() {
 }
 
 /** A card that rests on the surface while its content loads: the raised card of the frames, empty. */
-function Card({ className = "" }: { className?: string }) {
+export function LoadingCard({ className = "" }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
@@ -69,20 +69,20 @@ export function HomeLoading() {
             className="skeleton h-[392px] shrink-0 rounded-[26px] bg-c-inset/60 xl:h-[440px]"
           />
           <div className="flex min-h-0 flex-1 gap-4 xl:h-[287px] xl:flex-none xl:shrink-0">
-            <Card className="flex-1 xl:w-[300px] xl:flex-none" />
+            <LoadingCard className="flex-1 xl:w-[300px] xl:flex-none" />
             <div
               aria-hidden="true"
               className="skeleton flex-1 rounded-[24px] bg-c-contrast shadow-[0_14px_28px_#0000002E]"
             />
-            <Card className="hidden w-[300px] xl:block" />
+            <LoadingCard className="hidden w-[300px] xl:block" />
           </div>
         </div>
         <div className="flex flex-col gap-3 px-4 md:hidden">
-          <Card className="h-[268px]" />
+          <LoadingCard className="h-[268px]" />
           <div className="flex gap-2.5">
-            <Card className="h-[49px] flex-1" />
-            <Card className="h-[49px] flex-1" />
-            <Card className="h-[49px] flex-1" />
+            <LoadingCard className="h-[49px] flex-1" />
+            <LoadingCard className="h-[49px] flex-1" />
+            <LoadingCard className="h-[49px] flex-1" />
           </div>
           <div aria-hidden="true" className="mt-2 flex items-center justify-center gap-1.5">
             <span className="h-1.5 w-[18px] rounded-full bg-c-ink" />

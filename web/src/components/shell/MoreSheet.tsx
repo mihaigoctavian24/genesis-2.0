@@ -12,6 +12,7 @@ import { institutionQuery, meQuery } from "@/lib/query/resources";
 import type { ActiveRoleName } from "@/lib/roles/active-role";
 import { Avatar } from "./Avatar";
 import { Icon, type IconName } from "./icons";
+import { RoleSwitcher, useRoleOptions } from "./RoleSwitcher";
 import { roman } from "./roman";
 import { settingsHref, ZONES, zoneHref, type Zone } from "./zones";
 
@@ -146,12 +147,15 @@ export function MoreSheet({
   const institution = useQuery(institutionQuery());
   const isSg = role === "general_secretariat";
   const { signOut, busy, error } = useSignOut();
+  const switchable = useRoleOptions().length > 1;
 
   const more = ZONES[role].filter((zone) => zone.phone === "more");
   const yearZones = more.filter((zone) => zone.group === "year");
   const universityZones = more.filter((zone) => zone.group === "university");
   const otherZones = more.filter((zone) => zone.group === undefined);
-  const roleLine = [t(`roles.${role}`), institution.data?.shortName].filter(Boolean).join(" · ");
+  const roleLine = [t(`roles.${role}`), faculty ?? institution.data?.shortName]
+    .filter(Boolean)
+    .join(" · ");
   const rows = (zones: Zone[]) =>
     zones.map((zone) => (
       <ZoneRow
@@ -193,6 +197,12 @@ export function MoreSheet({
         <>
           <p className={SECTION}>{t("more.zones")}</p>
           <Group>{rows(otherZones)}</Group>
+        </>
+      ) : null}
+      {switchable ? (
+        <>
+          <p className={SECTION}>{t("more.role")}</p>
+          <RoleSwitcher current={{ role, faculty }} onDone={onClose} />
         </>
       ) : null}
       <p className={SECTION}>{t("more.account")}</p>

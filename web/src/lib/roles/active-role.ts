@@ -127,3 +127,71 @@ export function homePathFor(
       return code ? `/${locale}/decanat/${code}` : `/${locale}`;
   }
 }
+
+/** The roles that have a shell in the web app today; the others join the switcher as their screens arrive. */
+export const SHELL_ROLES: ReadonlySet<ActiveRoleName> = new Set([
+  "general_secretariat",
+  "faculty_secretariat",
+  "admin",
+]);
+
+/** An area of the app that belongs to one role: the general secretariat, one faculty, the administrator. */
+export type Area =
+  | { kind: "general_secretariat" }
+  | { kind: "faculty_secretariat"; code: string }
+  | { kind: "admin" };
+
+/**
+ * The grant that lets a person into an area, or `null`. A faculty is matched by its short code (case does not
+ * matter), so an unknown code and a faculty the person has no role on give the same answer: the area cannot be
+ * used to learn which faculties exist (T-06-31).
+ */
+export function grantForArea(
+  me: Pick<Me, "roles">,
+  area: Area,
+  faculties: readonly Faculty[] = [],
+): ActiveRole | null {
+  if (area.kind !== "faculty_secretariat") {
+    const grant = me.roles.find((candidate) => candidate.role === area.kind);
+    return grant ? { role: area.kind, facultyId: null, shortCode: null } : null;
+  }
+  const wanted = area.code.toLocaleUpperCase();
+  for (const grant of me.roles) {
+    if (grant.role !== "faculty_secretariat") {
+      continue;
+    }
+    const faculty = faculties.find((candidate) => candidate.id === grant.facultyId);
+    if (faculty && faculty.shortCode.toLocaleUpperCase() === wanted) {
+      return { role: "faculty_secretariat", facultyId: faculty.id, shortCode: faculty.shortCode };
+    }
+  }
+  return null;
+}
+
+/** The roles a person can switch between: each grant that has a shell, once, in the order of P11.3. */
+export function roleOptions(
+  me: Pick<Me, "roles">,
+  faculties: readonly Faculty[] = [],
+): ActiveRole[] {
+  const options: ActiveRole[] = [];
+  for (const role of ACTIVE_ROLES) {
+    if (!SHELL_ROLES.has(role)) {
+      continue;
+    }
+    for (const grant of me.roles.filter((candidate) => candidate.role === role)) {
+      const facultyId = FACULTY_ROLES.has(role) ? grant.facultyId : null;
+      const shortCode = faculties.find((faculty) => faculty.id === facultyId)?.shortCode ?? null;
+      if (FACULTY_ROLES.has(role) && shortCode === null) {
+        continue;
+      }
+      if (!options.some((option) => option.role === role && option.facultyId === facultyId)) {
+        options.push({ role, facultyId, shortCode });
+      }
+    }
+  }
+  return options.sort(
+    (a, b) =>
+      ACTIVE_ROLES.indexOf(a.role) - ACTIVE_ROLES.indexOf(b.role) ||
+      (a.shortCode ?? "").localeCompare(b.shortCode ?? ""),
+  );
+}

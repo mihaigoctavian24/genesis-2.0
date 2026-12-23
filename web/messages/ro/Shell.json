@@ -49,7 +49,8 @@
       "incomplete": "Date în lucru",
       "missing": "Date lipsă"
     },
-    "facultyOf": "{name}"
+    "facultyOf": "{name}",
+    "project": "{code} · {name}"
   },
   "header": {
     "notifications": "Notificări",
@@ -62,7 +63,12 @@
   },
   "loading": {
     "label": "Se încarcă ecranul",
-    "week": "Sem. {roman}: săpt. {week} din {total}"
+    "week": "Sem. {roman}: săpt. {week} din {total}",
+    "workshop": "Se încarcă Atelierul",
+    "users": "Se încarcă utilizatorii",
+    "usersTitle": "Utilizatori și roluri",
+    "workshopTitle": "Atelier",
+    "facultyEyebrow": "Secretariat {code}"
   },
   "notifications": {
     "title": "Notificări",
@@ -89,11 +95,31 @@
     },
     "signOut": "Deconectare",
     "signOutFailed": "Nu te-am putut deconecta. Încearcă din nou.",
-    "close": "Închide"
+    "close": "Închide",
+    "role": "ROLUL ACTIV"
   },
   "notFound": {
     "title": "Ecranul nu există",
     "body": "Adresa nu duce la niciun ecran din această zonă.",
     "home": "Înapoi la ecranul de acasă"
+  },
+  "account": {
+    "menu": "Meniul contului",
+    "open": "Deschide meniul contului",
+    "close": "Închide meniul contului",
+    "roles": "Rolul activ",
+    "roleOn": "{role} · {faculty}",
+    "settings": "Setări",
+    "settingsHint": "preferințe · roluri",
+    "language": "Limba",
+    "signOut": "Deconectare"
+  },
+  "noPermission": {
+    "title": "Nu ai acces la această zonă.",
+    "body": "Rolul tău actual nu include această pagină. Ce lucrai e în siguranță.",
+    "home": "Înapoi la {zone} ›",
+    "homeAccount": "Înapoi la contul tău ›",
+    "label": "Fără permisiuni",
+    "subtitle": "Zona nu face parte din rolul tău actual."
   }
 }

@@ -51,7 +51,7 @@ export async function AppShell({
           data-shell-region="main"
           className="relative min-w-0 flex-1 md:frame md:ml-3 md:flex md:flex-col md:gap-4 md:overflow-y-auto md:bg-c-surface md:p-6"
         >
-          <ScreenHeader />
+          <ScreenHeader role={role} faculty={faculty} hasPanel={hasPanel} />
           {children}
         </main>
         <PhoneTabBar role={role} faculty={faculty} />

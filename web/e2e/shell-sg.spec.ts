@@ -1,7 +1,6 @@
-import type { Page } from "@playwright/test";
 import { forEachLocale, message } from "./support/locales";
 import { expect, test } from "./support/session";
-import { expectRegionPersists } from "./support/shell";
+import { expectRegionPersists, openRail } from "./support/shell";
 
 /*
  * The persistent shell of the general secretariat (plan 06-08): moving between two screens of the segment keeps
@@ -11,31 +10,6 @@ import { expectRegionPersists } from "./support/shell";
  */
 
 const isPhone = (name: string) => name.includes("telefon");
-
-/**
- * Clicks a zone of the rail. The pointer's own transitions (the lift on hover, the sink and the release of a press,
- * the name tip) are part of the click, so they are let to settle before the click and after it; a navigation
- * itself changes the lit zone instantly and starts no animation on the rail, which is what the check afterwards
- * looks for (a CSS animation, such as an entrance, is never waited out).
- */
-async function openRail(page: Page, locale: "ro" | "en", zone: string) {
-  const rail = page.getByRole("navigation", { name: message(locale, "Shell.nav.rail") });
-  const link = rail.getByRole("link", {
-    name: message(locale, `Shell.zones.${zone}`),
-    exact: true,
-  });
-  const running = () =>
-    rail.evaluate(
-      (node) =>
-        node
-          .getAnimations({ subtree: true })
-          .filter((animation) => animation instanceof CSSTransition).length,
-    );
-  await link.hover();
-  await expect.poll(running).toBe(0);
-  await link.click();
-  await expect.poll(running).toBe(0);
-}
 
 forEachLocale((locale) => {
   test.describe(`[${locale}] shell SG`, () => {
