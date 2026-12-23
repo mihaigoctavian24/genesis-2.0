@@ -31,11 +31,20 @@ export function ConnectionBanner({
         ? t("offlineNoTime")
         : t("offline", { time: since });
   return (
-    <div role="status" data-motion="sheet" className="enter-drop flex items-center gap-[5px] font-ui text-11 font-medium text-c-warn">
+    <div
+      role="status"
+      data-motion="sheet"
+      className="enter-drop flex items-center gap-[5px] font-ui text-11 font-medium text-c-warn"
+    >
       <StateIcon name="triangle-alert" className="size-3 flex-none" />
       <span>{text}</span>
       {state === "offline" && onRetry !== undefined ? (
-        <button type="button" onClick={onRetry} data-motion="press" className="link-grow font-semibold text-c-ink">
+        <button
+          type="button"
+          onClick={onRetry}
+          data-motion="press"
+          className="link-grow font-semibold text-c-ink"
+        >
           {t("retry")}
         </button>
       ) : null}

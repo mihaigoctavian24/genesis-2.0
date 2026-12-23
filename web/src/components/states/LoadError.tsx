@@ -26,7 +26,10 @@ export function LoadError({
 }) {
   const t = useTranslations("States.loadError");
   const message = useProblemMessage()(error);
-  const text = what === undefined ? [message.message, message.action].filter(Boolean).join(" ") : t("text", { what });
+  const text =
+    what === undefined
+      ? [message.message, message.action].filter(Boolean).join(" ")
+      : t("text", { what });
   return (
     <div
       role="alert"

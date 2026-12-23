@@ -71,7 +71,10 @@ export function StaleConflict({
           className="lime-button rim !h-8 !gap-2 !rounded-2xl !pr-[7px] !pl-3 !text-12"
         >
           {t("reapply")}
-          <span data-lime-arrow className="flex size-[18px] items-center justify-center rounded-full bg-c-on-lime text-c-lime">
+          <span
+            data-lime-arrow
+            className="flex size-[18px] items-center justify-center rounded-full bg-c-on-lime text-c-lime"
+          >
             <ArrowRightIcon className="size-[9px]" />
           </span>
         </button>

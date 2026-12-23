@@ -82,7 +82,10 @@ export function ImportPreview({
             </div>
           ))}
         </dl>
-        <div role="tablist" className="flex h-[42px] w-full items-center gap-0.5 rounded-[21px] bg-c-inset p-1">
+        <div
+          role="tablist"
+          className="flex h-[42px] w-full items-center gap-0.5 rounded-[21px] bg-c-inset p-1"
+        >
           {TABS.map((id) => (
             <button
               key={id}
@@ -101,7 +104,11 @@ export function ImportPreview({
         </div>
       </div>
       {tab === "errors" ? (
-        <ul role="tabpanel" aria-label={t("title")} className="flex w-full flex-col border-t border-c-line px-6 pt-1.5 pb-2.5">
+        <ul
+          role="tabpanel"
+          aria-label={t("title")}
+          className="flex w-full flex-col border-t border-c-line px-6 pt-1.5 pb-2.5"
+        >
           {grouped.length === 0 ? (
             <li className="py-3 font-ui text-12 text-c-text-3">{t("none")}</li>
           ) : (
@@ -117,8 +124,13 @@ export function ImportPreview({
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col">
                   {rowErrors.map((error) => (
-                    <div key={`${error.row}-${error.column ?? ""}-${error.code}`} className="flex flex-col">
-                      <span className="font-ui text-12 font-semibold text-c-ink">{error.message}</span>
+                    <div
+                      key={`${error.row}-${error.column ?? ""}-${error.code}`}
+                      className="flex flex-col"
+                    >
+                      <span className="font-ui text-12 font-semibold text-c-ink">
+                        {error.message}
+                      </span>
                       {error.detail === undefined ? null : (
                         <span className="font-ui text-11 text-c-text-2">{error.detail}</span>
                       )}

@@ -33,10 +33,16 @@ describe("RecurrenceBadge", () => {
 
   it("marks two sessions per week with x2", async () => {
     const { container } = await render(
-      createElement(RecurrenceBadge, { series: { weeks: period }, periodWeeks: period, meetingsPerWeek: 2 }),
+      createElement(RecurrenceBadge, {
+        series: { weeks: period },
+        periodWeeks: period,
+        meetingsPerWeek: 2,
+      }),
     );
     expect(container.textContent).toBe("Sx2");
-    expect(container.querySelector("[data-badge]")?.getAttribute("aria-label")).toContain("două ședințe");
+    expect(container.querySelector("[data-badge]")?.getAttribute("aria-label")).toContain(
+      "două ședințe",
+    );
   });
 
   it("reads the hex form, never a number", async () => {
@@ -64,7 +70,9 @@ describe("WeekStrip", () => {
       createElement(WeekStrip, { series: { weeks: period }, weekCount: 14, periodCode: "M1" }),
     );
     expect(withModule.container.querySelectorAll("[data-module-end]")).toHaveLength(1);
-    const without = await render(createElement(WeekStrip, { series: { weeks: period }, weekCount: 14 }));
+    const without = await render(
+      createElement(WeekStrip, { series: { weeks: period }, weekCount: 14 }),
+    );
     expect(without.container.querySelectorAll("[data-module-end]")).toHaveLength(0);
   });
 });
@@ -95,7 +103,9 @@ describe("MaskEditor", () => {
       createElement(MaskEditor, { value: { weeks: odd }, weekCount: 14, onChange }),
     );
     const preset = (name: string) =>
-      [...container.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === name) as HTMLButtonElement;
+      [...container.querySelectorAll("button")].find(
+        (b) => b.getAttribute("aria-label") === name,
+      ) as HTMLButtonElement;
     await click(preset("Săptămânile pare"));
     expect((onChange.mock.calls.at(-1)?.[0] as { weeks: number[] }).weeks).toEqual(even);
     await click(preset("Toate săptămânile"));

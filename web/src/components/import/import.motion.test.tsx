@@ -10,8 +10,15 @@ describe("import motion", () => {
   it("the wizard enters, its steps enter and its buttons press", async () => {
     const { container } = await render(
       createElement(ImportWizard, {
-        step: "preview", title: "T", subtitle: "S", errors: [], confirmLabel: "C", cancelLabel: "A", closeLabel: "X",
-        onCancel: vi.fn(), onConfirm: vi.fn(),
+        step: "preview",
+        title: "T",
+        subtitle: "S",
+        errors: [],
+        confirmLabel: "C",
+        cancelLabel: "A",
+        closeLabel: "X",
+        onCancel: vi.fn(),
+        onConfirm: vi.fn(),
       }),
     );
     expectMotion(container, ["enter", "press", "nudge"]);
@@ -20,11 +27,14 @@ describe("import motion", () => {
   it("the preview staggers its counts and error rows", async () => {
     const { container } = await render(
       createElement(ImportPreview, {
-        summary: { rows: 1, valid: 0, warnings: 0, errors: 1 }, tab: "errors", onTabChange: vi.fn(),
+        summary: { rows: 1, valid: 0, warnings: 0, errors: 1 },
+        tab: "errors",
+        onTabChange: vi.fn(),
         errors: [{ row: 1, code: "x", message: "m" }],
         tabLabels: { valid: "V", warnings: "W", errors: "E" },
         countLabels: { rows: "r", valid: "v", warnings: "w", errors: "e" },
-        fixLabel: "F", excludeLabel: "X",
+        fixLabel: "F",
+        excludeLabel: "X",
       }),
     );
     expectMotion(container, ["enter", "stagger", "lift", "press"]);

@@ -63,7 +63,12 @@ export function MaskEditor({
   };
 
   return (
-    <div role="group" aria-label={t("editor.group")} className="flex w-full flex-col gap-2" data-motion="enter">
+    <div
+      role="group"
+      aria-label={t("editor.group")}
+      className="flex w-full flex-col gap-2"
+      data-motion="enter"
+    >
       <div className="flex w-full items-center">
         <span className="flex-1 font-ui text-12 font-semibold text-c-on-contrast">
           {t("editor.title", { count: weekCount })}
@@ -96,7 +101,9 @@ export function MaskEditor({
               data-motion="press"
               style={{ "--motion-order": index } as CSSProperties}
               className={`enter-fade flex h-[26px] min-w-0 flex-1 items-center justify-center rounded-md font-mono text-10 transition-colors duration-(--motion-enter) active:scale-(--motion-press) ${
-                on ? "bg-c-lime font-semibold text-c-on-lime" : "bg-[#ffffff14] text-c-on-contrast-2"
+                on
+                  ? "bg-c-lime font-semibold text-c-on-lime"
+                  : "bg-[#ffffff14] text-c-on-contrast-2"
               }`}
             >
               {week}
@@ -106,7 +113,10 @@ export function MaskEditor({
       </div>
       <div aria-hidden="true" className="flex h-3.5 w-full gap-[3px]">
         {active.map((_, index) => (
-          <span key={index} className="flex h-3.5 flex-1 items-center justify-center font-mono text-10 text-c-on-contrast-2">
+          <span
+            key={index}
+            className="flex h-3.5 flex-1 items-center justify-center font-mono text-10 text-c-on-contrast-2"
+          >
             {t(index % 2 === 0 ? "badge.I" : "badge.P")}
           </span>
         ))}
@@ -131,7 +141,10 @@ export function MaskEditor({
           );
         })}
       </div>
-      <p role="status" className="flex w-full items-center gap-2 font-ui text-12 font-semibold text-c-lime">
+      <p
+        role="status"
+        className="flex w-full items-center gap-2 font-ui text-12 font-semibold text-c-lime"
+      >
         {required === undefined
           ? t("editor.resultFree", { count })
           : t("editor.result", { count, required })}

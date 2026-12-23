@@ -20,7 +20,11 @@ export function blockingErrors(errors: readonly ImportRowError[]): ImportRowErro
 }
 
 /** "Confirm the import" is enabled only on the confirm-ready preview with no blocking error. */
-export function canConfirm(step: ImportStep, errors: readonly ImportRowError[], busy: boolean): boolean {
+export function canConfirm(
+  step: ImportStep,
+  errors: readonly ImportRowError[],
+  busy: boolean,
+): boolean {
   return step === "preview" && !busy && blockingErrors(errors).length === 0;
 }
 

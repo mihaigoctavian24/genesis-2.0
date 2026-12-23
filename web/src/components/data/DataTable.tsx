@@ -140,7 +140,11 @@ export function DataTable<T>({
       aria-rowcount={total + 1}
       className="flex w-full flex-col rounded-[24px] bg-c-raised bg-linear-to-b from-c-sheen-0 from-45% to-c-sheen px-3.5 pt-2 pb-2.5"
     >
-      <div role="row" aria-rowindex={1} className="flex h-[52px] w-full items-end gap-1 px-2 pb-2.5">
+      <div
+        role="row"
+        aria-rowindex={1}
+        className="flex h-[52px] w-full items-end gap-1 px-2 pb-2.5"
+      >
         {columns.map((column) => {
           const sorted = sort?.key === column.key ? sort.direction : undefined;
           return (
@@ -148,7 +152,13 @@ export function DataTable<T>({
               role="columnheader"
               key={column.key}
               aria-sort={
-                column.sortable ? (sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : "none") : undefined
+                column.sortable
+                  ? sorted === "asc"
+                    ? "ascending"
+                    : sorted === "desc"
+                      ? "descending"
+                      : "none"
+                  : undefined
               }
               style={widthStyle(column.width)}
               className="font-ui text-[8px] font-semibold text-c-text-3"

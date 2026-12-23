@@ -18,7 +18,12 @@ export function WeekStrip({
   const t = useTranslations("Components.week");
   const strip = deriveStrip(maskFromSeries(series), weekCount, periodCode);
   return (
-    <div role="group" aria-label={t("strip.label")} className="flex w-full gap-[3px]" data-motion="stagger">
+    <div
+      role="group"
+      aria-label={t("strip.label")}
+      className="flex w-full gap-[3px]"
+      data-motion="stagger"
+    >
       {strip.cells.map((active, index) => (
         <span
           key={index}

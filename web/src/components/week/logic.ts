@@ -68,7 +68,9 @@ export function maskFromSeries(series: SeriesWeeks): bigint {
   if (series.weeks !== undefined) {
     return maskFromWeeks(series.weeks);
   }
-  return series.hex === undefined ? 0n : BigInt(series.hex.startsWith("0x") ? series.hex : `0x${series.hex}`) & ALL_WEEKS;
+  return series.hex === undefined
+    ? 0n
+    : BigInt(series.hex.startsWith("0x") ? series.hex : `0x${series.hex}`) & ALL_WEEKS;
 }
 
 /** Roving-focus target for an arrow, Home or End key over `count` weeks (0-based indexes), or null for other keys. */

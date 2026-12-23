@@ -66,7 +66,10 @@ export function ImportWizard({
       className="enter-pop flex w-[760px] max-w-full flex-col rounded-[24px] bg-c-raised outline outline-1 -outline-offset-[0.5px] outline-c-line shadow-[0_1px_2px_var(--c-shadow),0_14px_24px_#0000001a,0_24px_48px_#0000001f]"
     >
       <div className="flex w-full items-center gap-3.5 pt-5 pr-[22px] pb-3.5 pl-6">
-        <span className="lime-button flex size-10 flex-none items-center justify-center !rounded-full !p-0" aria-hidden="true">
+        <span
+          className="lime-button flex size-10 flex-none items-center justify-center !rounded-full !p-0"
+          aria-hidden="true"
+        >
           <ArrowRightIcon className="size-[18px]" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
@@ -97,7 +100,12 @@ export function ImportWizard({
           </li>
         ))}
       </ol>
-      <div key={step} data-motion="enter" data-step={stepIndex(step)} className="enter-fade flex w-full flex-col">
+      <div
+        key={step}
+        data-motion="enter"
+        data-step={stepIndex(step)}
+        className="enter-fade flex w-full flex-col"
+      >
         {step === "reading" ? progress : null}
         {children}
       </div>
@@ -119,7 +127,10 @@ export function ImportWizard({
           className="lime-button rim !h-[38px] !rounded-[19px] !pr-[7px] !pl-4 disabled:opacity-40"
         >
           {confirmLabel}
-          <span data-lime-arrow className="flex size-6 items-center justify-center rounded-full bg-c-on-lime text-c-lime">
+          <span
+            data-lime-arrow
+            className="flex size-6 items-center justify-center rounded-full bg-c-on-lime text-c-lime"
+          >
             <ArrowRightIcon className="size-3" />
           </span>
         </button>
