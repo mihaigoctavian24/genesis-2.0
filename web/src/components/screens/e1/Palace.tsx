@@ -131,8 +131,8 @@ export function PalaceStage({
       {/* eslint-disable-next-line @next/next/no-img-element -- a fixed-size picture of the design, placed by the stage */}
       <img
         src="/images/e1/palat.webp"
-        srcSet="/images/e1/palat-720.webp 720w, /images/e1/palat.webp 1682w"
-        sizes={crop ? "358px" : "841px"}
+        srcSet="/images/e1/palat-640.webp 640w, /images/e1/palat.webp 1682w"
+        sizes="(max-width: 767px) 358px, 841px"
         alt={t("palace")}
         width={PALACE.w}
         height={PALACE.h}
