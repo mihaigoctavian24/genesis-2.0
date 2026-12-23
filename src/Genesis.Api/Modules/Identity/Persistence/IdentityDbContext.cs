@@ -60,6 +60,8 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
             entity.Property(x => x.DeactivatedAt);
             entity.Property(x => x.InvitationId);
             entity.Property(x => x.LastLoginAt);
+            entity.Property(x => x.PrivacyNoticeVersion);
+            entity.Property(x => x.PrivacyNoticeSeenAt);
             MapAudit(entity);
         });
 

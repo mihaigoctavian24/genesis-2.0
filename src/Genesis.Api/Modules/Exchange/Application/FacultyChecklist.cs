@@ -35,8 +35,11 @@ internal sealed class FacultyChecklist(
 
     private static readonly string[] GlobalReaders = [AppRoles.Admin, AppRoles.GeneralSecretariat];
 
-    /// <summary>The checklist of <paramref name="facultyId"/> for the semester, for the secretariat of that faculty and the general level.</summary>
-    public async Task<IResult> GetAsync(Guid facultyId, Guid? semesterId, HttpRequest request, HttpResponse response, CancellationToken ct)
+    /// <summary>
+    /// The checklist of <paramref name="facultyId"/> for the semester (an identifier or <c>current</c>), for the secretariat of that
+    /// faculty and the general level.
+    /// </summary>
+    public async Task<IResult> GetAsync(Guid facultyId, string? semesterReference, HttpRequest request, HttpResponse response, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(response);
@@ -46,21 +49,41 @@ internal sealed class FacultyChecklist(
             return ProblemResults.Problem(StatusCodes.Status403Forbidden, ErrorCodes.Forbidden, "The caller may not see the checklist of this faculty.");
         }
 
-        if (semesterId is null)
+        if (string.IsNullOrWhiteSpace(semesterReference))
         {
             return SemesterProblem("The semester is required.");
         }
 
         await using var scope = await unitOfWork.BeginAsync(await caller.GetRlsContextAsync(ct), ct);
-        var semester = await semesters.FindAsync(scope, semesterId.Value, ct);
-        if (semester is null)
+        var resolved = await semesters.ResolveAsync(scope, semesterReference, ct);
+        switch (resolved.Outcome)
         {
-            return SemesterProblem("The semester does not exist.");
+            case SemesterReferenceOutcome.Malformed:
+                return SemesterProblem("Use a semester identifier or current.");
+            case SemesterReferenceOutcome.NotFound:
+                return SemesterProblem("The semester does not exist.");
+            case SemesterReferenceOutcome.NoCurrent:
+                return ProblemResults.Problem(StatusCodes.Status404NotFound, ErrorCodes.SemesterNotCurrent, "No semester is current or upcoming.");
         }
+
+        var checklist = await BuildAsync(scope, facultyId, resolved.Semester!, ct);
+        return checklist is null
+            ? UndisclosedResource.NotFound()
+            : ConditionalGet.Respond(request, response, Tag(checklist), checklist);
+    }
+
+    /// <summary>
+    /// The checklist of a faculty for a semester, counted in the caller's transaction; null when the faculty does not exist. It
+    /// checks no access: the caller has done that.
+    /// </summary>
+    public async Task<OnboardingChecklistDto?> BuildAsync(IUnitOfWorkScope scope, Guid facultyId, SemesterSummary semester, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(scope);
+        ArgumentNullException.ThrowIfNull(semester);
 
         if (await curriculum.FindFacultyAsync(scope, facultyId, ct) is null)
         {
-            return UndisclosedResource.NotFound();
+            return null;
         }
 
         var structure = await groups.CountsForFacultyAsync(scope, facultyId, semester.AcademicYearId, ct);
@@ -85,11 +108,13 @@ internal sealed class FacultyChecklist(
             new("rules", contradictions > 0 ? Incomplete : ruleCount == 0 ? Missing : Done, ruleCount, ruleCount, contradictions),
         ];
 
-        var tag = ConcurrencyHeaders.ForCollection(
-            $"checklist:{facultyId:N}:{semester.Id:N}",
-            steps.Select(s => ($"{s.Key}|{s.Status}|{s.Done}|{s.Total}|{s.Issues}", 0u)));
-        return ConditionalGet.Respond(request, response, tag, new OnboardingChecklistDto(facultyId, semester.Id, steps));
+        return new OnboardingChecklistDto(facultyId, semester.Id, steps);
     }
+
+    private static string Tag(OnboardingChecklistDto checklist) =>
+        ConcurrencyHeaders.ForCollection(
+            $"checklist:{checklist.FacultyId:N}:{checklist.SemesterId:N}",
+            checklist.Steps.Select(s => ($"{s.Key}|{s.Status}|{s.Done}|{s.Total}|{s.Issues}", 0u)));
 
     private static OnboardingStepDto Progress(string key, int done, int total, int issues) =>
         new(key, done == 0 ? Missing : done < total ? Incomplete : Done, done, total, issues);

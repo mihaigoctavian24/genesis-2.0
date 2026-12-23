@@ -1,0 +1,13 @@
+{
+  "actions": {
+    "retry": "Încearcă din nou",
+    "reload": "Reîncarcă",
+    "close": "Închide"
+  },
+  "stale": {
+    "title": "Datele s-au schimbat între timp",
+    "body": "Altcineva a modificat aceeași înregistrare. Reîncarcă pentru a vedea versiunea curentă.",
+    "action": "Reîncarcă și reia"
+  },
+  "trace": "Cod de referință: {traceId}"
+}

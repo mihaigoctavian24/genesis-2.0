@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Genesis.Api.Modules.Identity.Application;
 
 /// <summary>The caller's own account: reading it and changing the language and display name (D-16).</summary>
-internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller)
+internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller, PrivacyNotice privacyNotice)
 {
     /// <summary>Longest display name accepted.</summary>
     public const int MaxDisplayNameLength = 120;
@@ -24,11 +24,11 @@ internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller)
 
         var user = await db.AppUsers.AsNoTracking()
             .Where(u => u.Id == snapshot.UserId)
-            .Select(u => new { u.DisplayName, u.Language, u.Status })
+            .Select(u => new { u.DisplayName, u.Language, u.Status, u.PrivacyNoticeVersion })
             .SingleOrDefaultAsync(ct);
         return user is null
             ? NotAvailable()
-            : IdentityResult<MeDto>.Success(ToDto(snapshot, user.DisplayName, user.Language, user.Status));
+            : IdentityResult<MeDto>.Success(ToDto(snapshot, user.DisplayName, user.Language, user.Status, user.PrivacyNoticeVersion));
     }
 
     public async Task<IdentityResult<MeDto>> UpdateAsync(MeUpdate request, CancellationToken ct)
@@ -79,12 +79,20 @@ internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller)
             // invalidated and the user's real-time connections stay open.
             await db.SaveChangesAsync(ct);
             await scope.CommitAsync(ct);
-            return IdentityResult<MeDto>.Success(ToDto(snapshot, user.DisplayName, user.Language, user.Status));
+            return IdentityResult<MeDto>.Success(ToDto(snapshot, user.DisplayName, user.Language, user.Status, user.PrivacyNoticeVersion));
         }
         catch (Exception exception) when (exception is not OperationCanceledException && IdentityErrors.Translate<MeDto>(exception) is { } failure)
         {
             return failure;
         }
+    }
+
+    /// <summary>Records that the caller confirmed the current privacy notice, then returns the caller as <see cref="GetAsync"/> does.</summary>
+    public async Task<IdentityResult<MeDto>> ConfirmPrivacyNoticeAsync(PrivacyNoticeConfirmation request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var confirmed = await privacyNotice.ConfirmAsync(request.Version, ct);
+        return confirmed.IsSuccess ? await GetAsync(ct) : IdentityResult<MeDto>.Failed(confirmed.Failure);
     }
 
     private static IdentityResult<MeDto> NotAvailable() =>
@@ -93,7 +101,7 @@ internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller)
             ErrorCodes.IdentityNotProvisioned,
             "This account cannot use the application. Contact the secretariat.");
 
-    private MeDto ToDto(CallerSnapshot snapshot, string displayName, string language, string status)
+    private MeDto ToDto(CallerSnapshot snapshot, string displayName, string language, string status, string? seenVersion)
     {
         var roles = snapshot.Roles.Select(r => new RoleGrantDto(r.Role, r.FacultyId, r.ProgramId)).ToList();
         var isStudent = snapshot.Roles.Any(r => string.Equals(r.Role, AppRoles.Student, StringComparison.Ordinal));
@@ -108,6 +116,7 @@ internal sealed class MeService(IUnitOfWork unitOfWork, ICallerContext caller)
             snapshot.TeacherId,
             [.. snapshot.StudentGroupIds],
             isStudent && snapshot.StudentGroupIds.Count == 0 ? "student_without_group" : "active",
-            new MfaDto(elevated, caller.IsAal2 ? "aal2" : "aal1"));
+            new MfaDto(elevated, caller.IsAal2 ? "aal2" : "aal1"),
+            privacyNotice.StateOf(seenVersion));
     }
 }

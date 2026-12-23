@@ -333,4 +333,22 @@ public static class ErrorCodes
 
     /// <summary>The row needs a building that does not exist and that the commit creates when confirmed; used as a row warning.</summary>
     public const string ExchangeImportBuildingCreated = "exchange.import.building_created";
+
+    /// <summary>The privacy-notice version sent to be confirmed is not the current one; used with 422.</summary>
+    public const string IdentityPrivacyNoticeVersionMismatch = "identity.privacy_notice.version_mismatch";
+
+    /// <summary>The room is already taken for the requested interval, by a booking or another commitment; used with 409.</summary>
+    public const string BookingsBookingSlotTaken = "bookings.booking.slot_taken";
+
+    /// <summary>The booking is not held, so it cannot be confirmed; used with 409.</summary>
+    public const string BookingsBookingNotHeld = "bookings.booking.not_held";
+
+    /// <summary>The hold on the booking ran out before it was confirmed; used with 409.</summary>
+    public const string BookingsBookingHoldExpired = "bookings.booking.hold_expired";
+
+    /// <summary>The booking lies outside the semester it is made in; used with 422.</summary>
+    public const string BookingsBookingOutsideSemester = "bookings.booking.outside_semester";
+
+    /// <summary>No semester is current, so the <c>current</c> alias names nothing; used with 404.</summary>
+    public const string SemesterNotCurrent = "calendar.semester.none_current";
 }

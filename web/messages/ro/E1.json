@@ -1,0 +1,90 @@
+{
+  "title": "Universitatea · fiecare fereastră e o facultate",
+  "palace": "Clădirea universității, cu o fereastră pentru fiecare facultate",
+  "windowLabel": "{code} · {state}",
+  "kpi": {
+    "label": "Orare publicate",
+    "of": "/ {total}"
+  },
+  "legend": {
+    "published": "aprinsă · publicat",
+    "draft": "stinsă · în lucru",
+    "blocked": "blocat"
+  },
+  "stage": {
+    "done": "Date complete",
+    "incomplete": "Date în lucru",
+    "missing": "Date lipsă"
+  },
+  "cartela": {
+    "missingState": "Datele nu sunt încă încărcate",
+    "missingHint": "Secretariatul {code} le importă din fișierele facultății.",
+    "steps": "din {total} pași ai listei de verificare",
+    "close": "Închide fișa facultății",
+    "open": "Deschide facultatea"
+  },
+  "steps": {
+    "programs": "Programe",
+    "groups": "Grupe",
+    "plans": "Planuri de învățământ",
+    "teachers": "Profesori",
+    "availability": "Disponibilitate",
+    "rules": "Reguli"
+  },
+  "notStarted": {
+    "title": "Semestrul nu a început încă.",
+    "description": "Planificarea se deschide pe {date}.",
+    "action": "Configurează semestrul ›",
+    "subtitle": "Sem. {roman} neînceput",
+    "subtitleDate": "Sem. {roman}: planificarea se deschide pe {date}",
+    "semester": "Semestrul {roman} · {year}",
+    "range": "{start} – {end} · {weeks} săpt.",
+    "status": "neînceput",
+    "setup": "Configurează semestrul",
+    "eyebrow": "Secretariat general · săpt. {week} din {total}"
+  },
+  "escalations": {
+    "title": "Escaladări",
+    "empty": "Nicio escaladare.",
+    "open": "Deschide escaladările",
+    "due": "{count, plural, one {# escaladare cu termen depășit} other {# escaladări cu termen depășit}}"
+  },
+  "forceMajeure": {
+    "title": "Forță majoră",
+    "queueEmpty": "coada e goală",
+    "empty": "Nicio cerere.",
+    "pending": "{count, plural, one {# cerere de aprobat} other {# cereri de aprobat}}"
+  },
+  "rooms": {
+    "title": "Săli acum",
+    "count": "{count} de săli",
+    "big": "săli active",
+    "bookings": "{count, plural, one {# rezervare SG} other {# rezervări SG}} în această săptămână",
+    "legendActive": "active",
+    "legendBooked": "rezervări SG",
+    "action": "Caută & rezervă o sală",
+    "none": "Nu sunt săli active.",
+    "error": "Nu am putut încărca sălile. Reîncearcă.",
+    "stale": "neactualizate",
+    "retry": "Reîncearcă",
+    "notStarted": "Sălile nu au ocupare înainte de semestru.",
+    "grid": "Sălile active"
+  },
+  "phone": {
+    "published": "publicate",
+    "escalations": "escaladări",
+    "rooms": "săli",
+    "roomsNoOccupancy": "săli, fără ocupare",
+    "pager": "Pagina {page} din {total}",
+    "pages": "Cardurile centrului de comandă",
+    "dock": "Clădirea universității, pentru a alege o facultate",
+    "faculty": "Facultatea selectată"
+  },
+  "loadError": "centrul de comandă",
+  "offline": {
+    "approve": "Aprobarea și respingerea revin când ești din nou online.",
+    "rooms": "Rezervarea revine când ești din nou online.",
+    "banner": "Ești offline. Vezi datele de la {time}. Deciziile se pot lua după ce revine conexiunea.",
+    "bannerNoTime": "Ești offline. Deciziile se pot lua după ce revine conexiunea."
+  }
+}

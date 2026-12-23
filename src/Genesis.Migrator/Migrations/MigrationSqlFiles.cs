@@ -159,6 +159,16 @@ public static class MigrationSqlFiles
         "0020_room_has_published_uses.sql",
     ];
 
+    /// <summary>Resource prefix of <c>Migrations/Sql/InterfaceFields</c> (migration <c>20270102090000_InterfaceFields</c>).</summary>
+    public const string InterfaceFieldsPrefix = "Genesis.Migrator.Migrations.Sql.InterfaceFields.";
+
+    /// <summary>The files of <c>20270102090000_InterfaceFields</c>, in execution order.</summary>
+    public static IReadOnlyList<string> InterfaceFields { get; } =
+    [
+        "0010_app_user_privacy_notice.sql",
+        "0020_delivery_period_label_en.sql",
+    ];
+
     /// <summary>The closed list for each resource prefix.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> ByPrefix { get; } =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -175,5 +185,6 @@ public static class MigrationSqlFiles
             [RegistryRlsPrefix] = RegistryRls,
             [AcademicReviewFixesPrefix] = AcademicReviewFixes,
             [SpacesReviewFixesPrefix] = SpacesReviewFixes,
+            [InterfaceFieldsPrefix] = InterfaceFields,
         };
 }

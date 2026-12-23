@@ -8,11 +8,16 @@ public static class BookingsModule
 {
     public const string Name = "Bookings";
 
-    /// <summary>Registers the commitment ledger and the free-room query.</summary>
+    /// <summary>Registers the commitment ledger, the free-room query, the occupancy of rooms, the booking counts and the bookings of the general secretariat.</summary>
     public static IServiceCollection AddBookingsModule(this IServiceCollection services)
     {
         services.TryAddScoped<ICommitmentLedger, CommitmentLedger>();
         services.TryAddScoped<RoomAvailability>();
+        services.TryAddScoped<OccupancyWeek>();
+        services.TryAddScoped<RoomOccupancy>();
+        services.TryAddScoped<OccupancyHeatmap>();
+        services.TryAddScoped<IBookingSummary, BookingSummary>();
+        services.TryAddScoped<BookingService>();
         return services;
     }
 }

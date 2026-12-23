@@ -1,0 +1,90 @@
+{
+  "title": "The university · each window is a faculty",
+  "palace": "The university building, with a window for each faculty",
+  "windowLabel": "{code} · {state}",
+  "kpi": {
+    "label": "Published timetables",
+    "of": "/ {total}"
+  },
+  "legend": {
+    "published": "lit · published",
+    "draft": "dark · in progress",
+    "blocked": "blocked"
+  },
+  "stage": {
+    "done": "Data complete",
+    "incomplete": "Data in progress",
+    "missing": "Data missing"
+  },
+  "cartela": {
+    "missingState": "The data is not loaded yet",
+    "missingHint": "The {code} secretariat imports it from the faculty's files.",
+    "steps": "of {total} checklist steps",
+    "close": "Close the faculty card",
+    "open": "Open the faculty"
+  },
+  "steps": {
+    "programs": "Programmes",
+    "groups": "Groups",
+    "plans": "Curricula",
+    "teachers": "Teachers",
+    "availability": "Availability",
+    "rules": "Rules"
+  },
+  "notStarted": {
+    "title": "The semester has not started yet.",
+    "description": "Planning opens on {date}.",
+    "action": "Set up the semester ›",
+    "subtitle": "Sem. {roman} not started",
+    "subtitleDate": "Sem. {roman}: planning opens on {date}",
+    "semester": "Semester {roman} · {year}",
+    "range": "{start} – {end} · {weeks} wk",
+    "status": "not started",
+    "setup": "Set up the semester",
+    "eyebrow": "General secretariat · week {week} of {total}"
+  },
+  "escalations": {
+    "title": "Escalations",
+    "empty": "No escalations.",
+    "open": "Open the escalations",
+    "due": "{count, plural, one {# overdue escalation} other {# overdue escalations}}"
+  },
+  "forceMajeure": {
+    "title": "Force majeure",
+    "queueEmpty": "the queue is empty",
+    "empty": "No requests.",
+    "pending": "{count, plural, one {# request to approve} other {# requests to approve}}"
+  },
+  "rooms": {
+    "title": "Rooms now",
+    "count": "{count} rooms",
+    "big": "active rooms",
+    "bookings": "{count, plural, one {# SG booking} other {# SG bookings}} this week",
+    "legendActive": "active",
+    "legendBooked": "SG bookings",
+    "action": "Find & book a room",
+    "none": "There are no active rooms.",
+    "error": "The rooms could not be loaded. Try again.",
+    "stale": "out of date",
+    "retry": "Try again",
+    "notStarted": "Rooms have no occupancy before the semester.",
+    "grid": "Active rooms"
+  },
+  "phone": {
+    "published": "published",
+    "escalations": "escalations",
+    "rooms": "rooms",
+    "roomsNoOccupancy": "rooms, no occupancy",
+    "pager": "Page {page} of {total}",
+    "pages": "The cards of the command centre",
+    "dock": "The university building, to choose a faculty",
+    "faculty": "Selected faculty"
+  },
+  "loadError": "the command centre",
+  "offline": {
+    "approve": "Approving and rejecting come back when you are online again.",
+    "rooms": "Booking comes back when you are online again.",
+    "banner": "You are offline. You see the data from {time}. Decisions can be made when the connection returns.",
+    "bannerNoTime": "You are offline. Decisions can be made when the connection returns."
+  }
+}

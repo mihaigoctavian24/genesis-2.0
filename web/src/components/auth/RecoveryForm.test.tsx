@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 
 async function reachCodeStep(container: HTMLElement) {
-  await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+  await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
   await submit(container.querySelector("form")!);
   await typeInto(byLabel(container, "Codul din email"), "123456");
   await submit(container.querySelector("form")!);
@@ -35,9 +35,9 @@ describe("RecoveryForm", () => {
       createElement(RecoveryForm, { email: "", onDone: vi.fn(), onBack: vi.fn() }),
     );
     await reachCodeStep(container);
-    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("ana@stud.rau.ro");
+    expect(auth.resetPasswordForEmail).toHaveBeenCalledWith("ana@stud.ura.example");
     expect(auth.verifyOtp).toHaveBeenCalledWith({
-      email: "ana@stud.rau.ro",
+      email: "ana@stud.ura.example",
       token: "123456",
       type: "recovery",
     });
@@ -130,9 +130,11 @@ describe("RecoveryForm", () => {
     const { container } = await render(
       createElement(RecoveryForm, { email: "", onDone: vi.fn(), onBack: vi.fn() }),
     );
-    await typeInto(byLabel(container, "Email"), "ana@stud.rau.ro");
+    await typeInto(byLabel(container, "Email"), "ana@stud.ura.example");
     await submit(container.querySelector("form")!);
-    expect(container.textContent).toContain("Ți-am trimis un cod de 6 cifre la ana@stud.rau.ro.");
+    expect(container.textContent).toContain(
+      "Ți-am trimis un cod de 6 cifre la ana@stud.ura.example.",
+    );
   });
 
   it("fails closed when the assurance level cannot be read: no password form, an error and a retry (WR-03)", async () => {

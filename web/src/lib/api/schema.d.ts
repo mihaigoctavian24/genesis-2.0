@@ -22,6 +22,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/api/v1/me/privacy-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirms the current version of the privacy notice for the caller; confirming it again changes nothing. */
+        post: operations["confirmPrivacyNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/institution": {
         parameters: {
             query?: never;
@@ -1040,6 +1057,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rooms/{id}/occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What occupies a room during a teaching week (semester is an identifier or current): the live commitments of the room, its parts and its whole, with the faculty and kind of each and the bookings of the general secretariat told apart; a faculty secretariat sees no title on the commitments of other faculties; answers 304 to a matching If-None-Match. */
+        get: operations["getRoomOccupancy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semesters/{id}/occupancy-heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How crowded the active physical rooms are in a teaching week (the id is a semester identifier or current; the week defaults to the current one): for each weekday and teaching slot, the share of rooms with a live commitment, filtered by building and room type; answers 304 to a matching If-None-Match. */
+        get: operations["getOccupancyHeatmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the bookings of a semester (an identifier or current), newest first, filtered by room, kind and status; a hold past its expiry reads as expired; paged with a cursor. */
+        get: operations["listBookings"];
+        put?: never;
+        /** Books a room once or on the weeks of a mask, confirmed or as a hold that lapses at a set instant; the commitments are written under the semester's lock, and an interval already taken is 409 bookings.booking.slot_taken. Honours Idempotency-Key. */
+        post: operations["createBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns a booking with the intervals it takes on its room. */
+        get: operations["getBooking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirms a held booking before its hold lapses; a booking that is not held is 409 bookings.booking.not_held and one whose hold has lapsed is 409 bookings.booking.hold_expired. Honours Idempotency-Key. */
+        post: operations["confirmBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bookings/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels a booking and frees the room; cancelling one that is already cancelled or lapsed answers 200 with its state. Honours Idempotency-Key. */
+        post: operations["cancelBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/templates/{kind}": {
         parameters: {
             query?: never;
@@ -1115,8 +1235,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The onboarding checklist of a faculty for a semester: programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match. */
+        /** The onboarding checklist of a faculty for a semester (an identifier, or current for the semester in progress or the next one): programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match. */
         get: operations["getFacultyChecklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/semesters/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The command-centre aggregate of a semester (an identifier, or current for the semester in progress or the next one) in one response: the semester and its phase, each faculty's stage, the rooms, and the items that need the general secretariat; the sections without a source yet are empty; answers 304 to a matching If-None-Match. */
+        get: operations["getSemesterDashboard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1294,6 +1431,141 @@ export interface components {
         AvailabilityUpdate: {
             /** @description The intervals; at most 200. */
             intervals: components["schemas"]["AvailabilityIntervalDto"][];
+        };
+        /** @description Body of `POST /bookings`: a booking of the general secretariat on one room, once or on the weeks of a mask. */
+        BookingCreate: {
+            /**
+             * Format: uuid
+             * @description The semester the booking is made in; its commitments are written under that semester's lock.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The room to book; a divisible room occupies its parts and a part occupies its whole.
+             */
+            roomId: string;
+            /** @description One of `event`, `exam`, `maintenance` or `hold`; a `hold` must be sent with Hold. */
+            kind: string;
+            /** @description Either `single` (on Date) or `weekly` (on Weekday in the weeks of the mask). */
+            patternKind: string;
+            /**
+             * Format: time
+             * @description Start time of day in the institution's time zone.
+             */
+            start: string;
+            /**
+             * Format: time
+             * @description End time of day, exclusive.
+             */
+            end: string;
+            /** @description What the booking is for. */
+            title: string;
+            /**
+             * Format: int32
+             * @description ISO weekday, 1 = Monday to 7 = Sunday; required for a weekly booking.
+             */
+            weekday?: null | number;
+            /**
+             * Format: date
+             * @description The day of a single booking, in the institution's time zone.
+             */
+            date?: null | string;
+            /** @description The teaching weeks of a weekly booking, from 1; give this or WeekMaskHex. */
+            weeks?: null | number[];
+            /** @description The weeks of a weekly booking as a hexadecimal bit set (`0x` prefix, bit w-1 is week w); never a JSON number. */
+            weekMaskHex?: null | string;
+            /**
+             * @description True for a provisional booking that lapses at ExpiresAt unless it is confirmed.
+             * @default false
+             */
+            hold: boolean;
+            /**
+             * Format: date-time
+             * @description When a hold lapses; required with Hold, absent otherwise.
+             */
+            expiresAt?: null | string;
+        };
+        /** @description A booking of the general secretariat. */
+        BookingDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The semester.
+             */
+            semesterId: string;
+            /**
+             * Format: uuid
+             * @description The room.
+             */
+            roomId: string;
+            /** @description One of `event`, `exam`, `maintenance` or `hold`. */
+            kind: string;
+            /** @description Either `single` or `weekly`. */
+            patternKind: string;
+            /** @description One of `held`, `confirmed`, `cancelled` or `expired`; a hold past its expiry reads as `expired` before the cleanup has swept it. */
+            status: string;
+            /** @description What the booking is for. */
+            title: string;
+            /**
+             * Format: date
+             * @description The day of a single booking.
+             */
+            date: null | string;
+            /**
+             * Format: int32
+             * @description ISO weekday of a weekly booking.
+             */
+            weekday: null | number;
+            /**
+             * Format: time
+             * @description Start time of day in the institution's time zone.
+             */
+            start: string;
+            /**
+             * Format: time
+             * @description End time of day, exclusive.
+             */
+            end: string;
+            /** @description The weeks of a weekly booking as a hexadecimal bit set; null for a single booking. */
+            weekMaskHex: null | string;
+            /** @description The teaching weeks of a weekly booking; empty for a single booking. */
+            weeks: number[];
+            /**
+             * Format: date-time
+             * @description When a hold lapses; null once it is confirmed.
+             */
+            expiresAt: null | string;
+            /** @description The intervals the booking takes on its room, by start. */
+            occurrences: components["schemas"]["BookingOccurrenceDto"][];
+            /**
+             * Format: date-time
+             * @description When the booking was made.
+             */
+            createdAt: string;
+        };
+        /** @description One occurrence of a booking: the interval it takes on the room. */
+        BookingOccurrenceDto: {
+            /**
+             * Format: int32
+             * @description The teaching week the occurrence falls in; null for a day outside every teaching week.
+             */
+            week: null | number;
+            /**
+             * Format: date-time
+             * @description Start instant, with the offset of the institution's time zone.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description End instant, exclusive.
+             */
+            endsAt: string;
+            /** @description One of `confirmed`, `held`, `cancelled` or `expired` (a hold past its expiry, even before the cleanup has swept it). */
+            status: string;
         };
         /** @description Body of `POST /buildings`. */
         BuildingCreate: {
@@ -1776,6 +2048,8 @@ export interface components {
             weeks: number[];
             /** @description True for a period created from the defaults. */
             isDefault: boolean;
+            /** @description English label of a period defined by the general secretariat, or null (the interface translates the default periods). */
+            labelEn: null | string;
         };
         /** @description Body to create or replace a delivery period. Only the week list is accepted, never a mask (D-13). */
         DeliveryPeriodInput: {
@@ -1785,6 +2059,8 @@ export interface components {
             label: string;
             /** @description Weeks of the period. */
             weeks: number[];
+            /** @description English label, optional; at most as long as Label may be. */
+            labelEn?: null | string;
         };
         /** @description Body of `POST /departments`. */
         DepartmentCreate: {
@@ -1836,6 +2112,26 @@ export interface components {
             isActive?: null | boolean;
             /** @description True removes the host faculty; it cannot come with a new one. */
             clearHomeFaculty?: null | boolean;
+        };
+        /** @description A cross-faculty thread that was escalated. Always listed empty until conflict threads exist. */
+        EscalationItemDto: {
+            /**
+             * Format: uuid
+             * @description The thread.
+             */
+            threadId: string;
+            /**
+             * Format: uuid
+             * @description The faculty that owns it, when there is one.
+             */
+            ownerFacultyId: null | string;
+            /** @description What it is about. */
+            title: string;
+            /**
+             * Format: date-time
+             * @description When an answer is due.
+             */
+            dueAt: string;
         };
         /** @description Body of `POST /faculties`. */
         FacultyCreate: {
@@ -1894,6 +2190,60 @@ export interface components {
             /** @description True removes the main building; it cannot come with a new one. */
             clearHomeBuilding?: null | boolean;
         };
+        /** @description Where one faculty stands in the planning of the semester. */
+        FacultyStageDto: {
+            /**
+             * Format: uuid
+             * @description The faculty.
+             */
+            facultyId: string;
+            /** @description Its short code. */
+            shortCode: string;
+            /** @description One of `done` (every onboarding step done), `missing` (every step missing) or `incomplete`. */
+            checklistStatus: string;
+            /** @description The six onboarding steps, as in the checklist of the faculty. */
+            steps: components["schemas"]["OnboardingStepDto"][];
+            /** @description The state of the faculty's timetable. Always `none` until timetables are generated and published. */
+            timetableStatus: string;
+        };
+        /** @description A force-majeure request waiting for a decision. Always listed empty until force majeure exists. */
+        ForceMajeureItemDto: {
+            /**
+             * Format: uuid
+             * @description The request.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The faculty that asked.
+             */
+            facultyId: string;
+            /**
+             * Format: date-time
+             * @description When it was made.
+             */
+            requestedAt: string;
+        };
+        /** @description A generation run. Always listed empty until timetables are generated. */
+        GenerationItemDto: {
+            /**
+             * Format: uuid
+             * @description The run.
+             */
+            runId: string;
+            /**
+             * Format: uuid
+             * @description The faculty it generates for.
+             */
+            facultyId: string;
+            /** @description The state of the run. */
+            status: string;
+            /**
+             * Format: date-time
+             * @description When it started.
+             */
+            startedAt: string;
+        };
         /**
          * @description The documented shape of every API error (RFC 9457 `application/problem+json`) with the platform's
          *     domain `code` and the `traceId` that correlates the response with logs and traces.
@@ -1912,6 +2262,14 @@ export interface components {
             /** @description Field-level validation messages keyed by field path; present on `validation.failed` problems. */
             errors?: null | {
                 [key: string]: string[];
+            };
+            /**
+             * @description Named values the message of this problem needs, for example the room or the period it concerns, so the interface can
+             *     say "room A101 is taken" and not "the room". Optional: absent when the problem has none. Only domain identifiers
+             *     (a row, a column, a room or period code, an interval) go here, never personal data.
+             */
+            params?: null | {
+                [key: string]: string;
             };
         };
         /** @description Body of `POST /groups`. */
@@ -2085,6 +2443,34 @@ export interface components {
             effectiveSize: number;
             /** @description The nodes one level down, by code. */
             children: components["schemas"]["GroupTreeNodeDto"][];
+        };
+        /** @description The share of active rooms in use in one slot of one weekday. */
+        HeatmapCellDto: {
+            /**
+             * Format: int32
+             * @description ISO weekday, 1 = Monday to 7 = Sunday.
+             */
+            day: number;
+            /**
+             * Format: time
+             * @description Start of the slot, in the institution's time zone.
+             */
+            start: string;
+            /**
+             * Format: time
+             * @description End of the slot, exclusive.
+             */
+            end: string;
+            /**
+             * Format: double
+             * @description Rooms with a live commitment that overlaps the slot, over the active rooms, from 0 to 100 with one decimal.
+             */
+            percent: number;
+            /**
+             * Format: int32
+             * @description The rooms behind the percentage.
+             */
+            busyRooms: number;
         };
         /** Format: binary */
         IFormFile: string;
@@ -2318,6 +2704,8 @@ export interface components {
             allowedEmailDomains: string[];
             /** @description The subset of allowed domains whose holders are students; at least one allowed domain is not in it. */
             studentEmailDomains: string[];
+            /** @description IANA time zone of the institution, for example `Europe/Bucharest`; the interface shows every date and time in it. */
+            timeZone: string;
         };
         /**
          * @description Body of `PUT /institution`; the student domains must be a subset of the allowed domains, and at least one allowed
@@ -2445,6 +2833,8 @@ export interface components {
             state: string;
             /** @description Whether the account needs a second factor and the assurance level of this session. */
             mfa: components["schemas"]["MfaDto"];
+            /** @description The current version of the privacy notice and the one this account last confirmed. */
+            privacyNotice: components["schemas"]["PrivacyNoticeDto"];
         };
         /** @description Body of `PATCH /me`: only the fields present are changed. */
         MeUpdate: {
@@ -2459,6 +2849,47 @@ export interface components {
             required: boolean;
             /** @description Assurance level of the current session: `aal1` or `aal2`. */
             aal: string;
+        };
+        /** @description One live commitment on a room during a teaching week. */
+        OccupancyEntryDto: {
+            /**
+             * Format: date-time
+             * @description Start instant.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description End instant, exclusive.
+             */
+            endsAt: string;
+            /**
+             * Format: uuid
+             * @description The faculty the commitment belongs to; null for a commitment of the general secretariat.
+             */
+            facultyId: null | string;
+            /** @description One of `occurrence` (a published timetable session), `event`, `exam`, `maintenance`, `hold` or `proposal`. */
+            sourceKind: string;
+            /** @description True when the general secretariat made the booking (it comes from a booking and belongs to no faculty), so a view can tell it from the hours of the faculties. */
+            isSgBooking: boolean;
+            /** @description Either `confirmed` or `held`. */
+            status: string;
+            /** @description What the commitment is for. Null when the caller is a faculty secretariat and the commitment belongs to another faculty or to the general secretariat. */
+            title: null | string;
+        };
+        /** @description How crowded the rooms are during one teaching week, by weekday and slot. */
+        OccupancyHeatmapDto: {
+            /**
+             * Format: int32
+             * @description The teaching week, from 1.
+             */
+            week: number;
+            /** @description One cell per weekday and teaching slot of the time grids, by day and start. */
+            cells: components["schemas"]["HeatmapCellDto"][];
+            /**
+             * Format: int32
+             * @description The active physical rooms the percentages are taken over (after the building and room-type filters).
+             */
+            activeRooms: number;
         };
         /** @description Body of `POST /offerings`: offers one course in a semester with the same defaults as the generation. */
         OfferingCreate: {
@@ -2622,6 +3053,15 @@ export interface components {
             issues: number;
         };
         /** @description A page of a cursor-paginated list (P09 §1). */
+        PageOfBookingDto: {
+            /** @description The items of this page, in the order of the list. */
+            items: components["schemas"]["BookingDto"][];
+            /** @description The opaque cursor of the next page, or null on the last page. */
+            nextCursor: null | string;
+            /** @description True when another page follows. */
+            hasMore: boolean;
+        };
+        /** @description A page of a cursor-paginated list (P09 §1). */
         PageOfCourseDto: {
             /** @description The items of this page, in the order of the list. */
             items: components["schemas"]["CourseDto"][];
@@ -2712,6 +3152,18 @@ export interface components {
              * @description Last day of the phase.
              */
             endsOn: string;
+        };
+        /** @description The confirmation of the privacy notice (`POST /me/privacy-notice`). */
+        PrivacyNoticeConfirmation: {
+            /** @description The version being confirmed; only the current one is accepted. */
+            version: string;
+        };
+        /** @description Where the account stands with the privacy notice (GDPR art. 13). */
+        PrivacyNoticeDto: {
+            /** @description The version of the notice in force. */
+            currentVersion: string;
+            /** @description The version the account last confirmed, or null when it never confirmed one. */
+            seenVersion: null | string;
         };
         /** @description Body of `POST /programs`. */
         ProgramCreate: {
@@ -2994,6 +3446,31 @@ export interface components {
              */
             sortOrder: number;
         };
+        /** @description What occupies a room during one teaching week. */
+        RoomOccupancyDto: {
+            /**
+             * Format: uuid
+             * @description The room.
+             */
+            roomId: string;
+            /**
+             * Format: int32
+             * @description The teaching week, from 1.
+             */
+            week: number;
+            /**
+             * Format: date
+             * @description Monday of the week.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Sunday of the week.
+             */
+            to: string;
+            /** @description The live commitments of the room, of its parts and of its whole, by start; one entry for a use that the ledger mirrored on the whole and its parts. */
+            entries: components["schemas"]["OccupancyEntryDto"][];
+        };
         /**
          * @description Body of `PATCH /rooms/{id}`; a null member is absent (F-15). Deactivating a room, lowering its capacity or changing
          *     its type is refused while a published timetable still uses the room.
@@ -3028,6 +3505,19 @@ export interface components {
             isActive?: null | boolean;
             /** @description Whether the room is used only for events. */
             eventsOnly?: null | boolean;
+        };
+        /** @description The rooms at a glance. */
+        RoomsSummaryDto: {
+            /**
+             * Format: int32
+             * @description Active physical rooms.
+             */
+            activeRooms: number;
+            /**
+             * Format: int32
+             * @description Bookings of the general secretariat that have a live commitment during the current calendar week.
+             */
+            sgBookingsThisWeek: number;
         };
         /** @description A hard contradiction a rule is part of, computed when the rules are read, so every faculty involved sees it (D-33). */
         RuleContradictionDto: {
@@ -3320,6 +3810,29 @@ export interface components {
             /** @description Date ranges without teaching. */
             vacations: components["schemas"]["DateRangeDto"][];
         };
+        /**
+         * @description What the command centre shows, in one response: the semester and its phase, each faculty's stage, the rooms, and the items
+         *     that need the general secretariat. The sections whose source does not exist yet are present and empty (or null).
+         */
+        SemesterDashboardDto: {
+            /** @description The semester. */
+            semester: components["schemas"]["SemesterSummaryDto"];
+            /** @description The active faculties by short code. */
+            faculties: components["schemas"]["FacultyStageDto"][];
+            /** @description The rooms at a glance. */
+            rooms: components["schemas"]["RoomsSummaryDto"];
+            /** @description Pending force-majeure requests; empty until force majeure exists. */
+            forceMajeure: components["schemas"]["ForceMajeureItemDto"][];
+            /** @description Escalated threads; empty until conflict threads exist. */
+            escalations: components["schemas"]["EscalationItemDto"][];
+            /** @description Generation runs; empty until timetables are generated. */
+            generations: components["schemas"]["GenerationItemDto"][];
+            /**
+             * Format: int32
+             * @description Couplings without a resolution; null until couplings exist.
+             */
+            unresolvedCouplings: null | number;
+        };
         /** @description A semester (P09 §3.1). */
         SemesterDto: {
             /**
@@ -3369,6 +3882,51 @@ export interface components {
              * @description New last day, or null.
              */
             endDate?: null | string;
+        };
+        /** @description The semester a dashboard describes. */
+        SemesterSummaryDto: {
+            /**
+             * Format: uuid
+             * @description Identifier.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The academic year it belongs to; the label comes from the academic years.
+             */
+            academicYearId: string;
+            /**
+             * Format: int32
+             * @description Semester number within its academic year.
+             */
+            number: number;
+            /**
+             * Format: date
+             * @description First day.
+             */
+            startDate: string;
+            /**
+             * Format: date
+             * @description Last day.
+             */
+            endDate: string;
+            /** @description One of `setup`, `planning`, `teaching`, `archived`. */
+            status: string;
+            /**
+             * Format: int32
+             * @description Number of teaching weeks.
+             */
+            weekCount: number;
+            /**
+             * Format: int32
+             * @description The teaching week that contains today in the institution's time zone; null outside the teaching weeks.
+             */
+            currentWeek: null | number;
+            /**
+             * Format: int32
+             * @description The planning phase (0 to 5) whose window contains today; null when none does.
+             */
+            currentPhase: null | number;
         };
         /** @description What a regeneration did to the meeting series of a component, matched by ordinal. */
         SeriesDiffDto: {
@@ -3728,6 +4286,57 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    confirmPrivacyNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyNoticeConfirmation"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeDto"];
                 };
             };
             /** @description Unauthorized */
@@ -10084,6 +10693,518 @@ export interface operations {
             };
         };
     };
+    getRoomOccupancy: {
+        parameters: {
+            query?: {
+                semester?: string;
+                week?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomOccupancyDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getOccupancyHeatmap: {
+        parameters: {
+            query?: {
+                week?: number;
+                building?: string;
+                roomType?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccupancyHeatmapDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    listBookings: {
+        parameters: {
+            query?: {
+                semester?: string;
+                room?: string;
+                kind?: string;
+                status?: string;
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageOfBookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    createBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    confirmBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    cancelBooking: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry: the same key with the same request returns the first response (with Idempotent-Replayed: true); the same key with another request is 422 idempotency.key_reused. Valid for 24 hours. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description true when the response was stored by an earlier request with the same Idempotency-Key. */
+                    "Idempotent-Replayed"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
     getImportTemplate: {
         parameters: {
             query?: never;
@@ -10462,6 +11583,62 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+        };
+    };
+    getSemesterDashboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SemesterDashboardDto"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["GenesisProblem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

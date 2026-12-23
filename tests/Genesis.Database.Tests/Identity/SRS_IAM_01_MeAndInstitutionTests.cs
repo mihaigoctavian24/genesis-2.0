@@ -12,7 +12,7 @@ namespace Genesis.Database.Tests.Identity;
 
 /// <summary>
 /// SRS-IAM-01 and D-16: <c>GET/PATCH /me</c> describe and change only the caller's own account, and <c>/institution</c> is
-/// readable by anyone with exactly its five public fields and writable only by an administrator in a second-factor session.
+/// readable by anyone with exactly its six public fields and writable only by an administrator in a second-factor session.
 /// </summary>
 public sealed class SRS_IAM_01_MeAndInstitutionTests(PostgresFixture postgres) : IAsyncLifetime
 {
@@ -151,7 +151,7 @@ public sealed class SRS_IAM_01_MeAndInstitutionTests(PostgresFixture postgres) :
     }
 
     [Fact]
-    public async Task Get_institution_is_anonymous_with_exactly_the_five_public_fields_and_an_etag()
+    public async Task Get_institution_is_anonymous_with_exactly_the_six_public_fields_and_an_etag()
     {
         using var anonymous = _factory.CreateClient();
 
@@ -161,7 +161,8 @@ public sealed class SRS_IAM_01_MeAndInstitutionTests(PostgresFixture postgres) :
         response.Headers.ETag.Should().NotBeNull();
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(Ct));
         document.RootElement.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(
-            ["name", "shortName", "logoUrl", "allowedEmailDomains", "studentEmailDomains"]);
+            ["name", "shortName", "logoUrl", "allowedEmailDomains", "studentEmailDomains", "timeZone"]);
+        document.RootElement.GetProperty("timeZone").GetString().Should().Be("Europe/Bucharest");
         document.RootElement.GetProperty("allowedEmailDomains").EnumerateArray().Select(e => e.GetString()).Should().BeEquivalentTo(
             [ProvisioningSeed.StaffDomain, ProvisioningSeed.StudentDomain]);
     }

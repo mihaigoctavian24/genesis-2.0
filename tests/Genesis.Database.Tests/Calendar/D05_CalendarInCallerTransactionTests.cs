@@ -1,3 +1,4 @@
+using Genesis.Api.Infrastructure.Persistence;
 using Genesis.Api.Modules.Calendar.Application;
 using Genesis.Api.Modules.Calendar.Domain;
 using Genesis.Api.Modules.Calendar.Persistence;
@@ -34,7 +35,7 @@ public sealed class D05_CalendarInCallerTransactionTests(PostgresFixture fixture
         var readScope = new CalendarReadScope(_harness.UnitOfWork, caller);
         var access = new CalendarAccess(caller);
         var queries = new SemesterQueries(access, _harness.RowsFor(caller));
-        return (caller, new SemesterCalendar(readScope, new SemesterCalendarReader(access)), new SemesterLookup(readScope, queries));
+        return (caller, new SemesterCalendar(readScope, new SemesterCalendarReader(access)), new SemesterLookup(readScope, queries, new InstitutionTimeZone(), TimeProvider.System));
     }
 
     [Fact]

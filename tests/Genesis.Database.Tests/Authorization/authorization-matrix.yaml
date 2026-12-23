@@ -89,6 +89,21 @@ endpoints:
       student: allow
       anonymous: unauthenticated
 
+  - id: confirmPrivacyNotice
+    request:
+      route: "POST /api/v1/me/privacy-notice"
+      body: '{"version":"2027-01-v1"}'
+    writes: [app_user, audit_event]
+    # One's own confirmation needs no second factor.
+    outcomes:
+      admin: { aal1: allow, aal2: allow }
+      general_secretariat: { aal1: allow, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: allow
+      teacher: allow
+      student: allow
+      anonymous: unauthenticated
+
   # Accounts, roles and invitations
   - id: listUsers
     request: { route: "GET /api/v1/users" }
@@ -403,6 +418,58 @@ endpoints:
       teacher: deny
       student: deny
       anonymous: unauthenticated
+
+  # What occupies rooms is read by the secretariats and administrators; a faculty secretariat sees no titles on the commitments of
+  # other faculties (the redaction is tested in SRS_SPA_07_OccupancyTests).
+  - id: getRoomOccupancy
+    request: { route: "GET /api/v1/rooms/{room}/occupancy?semester={semester}&week=1" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  - id: getOccupancyHeatmap
+    request: { route: "GET /api/v1/semesters/{semester}/occupancy-heatmap?week=1" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: allow
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # Bookings of the general secretariat (D-18): read and written by the general secretariat and administrators in a second-factor
+  # session; faculty secretariats have no bookings of their own in this phase.
+  - id: listBookings
+    request: { route: "GET /api/v1/bookings?semester={semester}" }
+    outcomes: *calendarWrite
+
+  - id: getBooking
+    request: { route: "GET /api/v1/bookings/{rel.booking}" }
+    outcomes: *calendarWrite
+
+  - id: createBooking
+    request:
+      route: "POST /api/v1/bookings"
+      body: "{body.booking}"
+    writes: [booking, commitment, audit_event]
+    success: 201
+    outcomes: *calendarWrite
+
+  - id: confirmBooking
+    request: { route: "POST /api/v1/bookings/{rel.booking}/confirm" }
+    writes: [booking, commitment, audit_event]
+    outcomes: *calendarWrite
+
+  - id: cancelBooking
+    request: { route: "POST /api/v1/bookings/{rel.booking}/cancel" }
+    writes: [booking, commitment, audit_event]
+    outcomes: *calendarWrite
 
   - id: patchRoom
     request:
@@ -908,6 +975,18 @@ endpoints:
       admin: { aal1: mfa, aal2: allow }
       general_secretariat: { aal1: mfa, aal2: allow }
       faculty_secretariat: { own: allow, other_faculty: deny }
+      dean_office: deny
+      teacher: deny
+      student: deny
+      anonymous: unauthenticated
+
+  # The command-centre aggregate shows every faculty's stage, so it is for the general secretariat and the administrators only.
+  - id: getSemesterDashboard
+    request: { route: "GET /api/v1/semesters/{semester}/dashboard" }
+    outcomes:
+      admin: { aal1: mfa, aal2: allow }
+      general_secretariat: { aal1: mfa, aal2: allow }
+      faculty_secretariat: deny
       dean_office: deny
       teacher: deny
       student: deny

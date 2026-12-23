@@ -1,6 +1,6 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import en from "../../messages/en.json";
-import ro from "../../messages/ro.json";
+import { catalogue, namespaces } from "@/test/catalogue";
 
 function flatten(value: unknown, prefix = ""): Map<string, string> {
   const out = new Map<string, string>();
@@ -17,10 +17,20 @@ function flatten(value: unknown, prefix = ""): Map<string, string> {
 }
 
 describe("message catalogues", () => {
-  const roFlat = flatten(ro);
-  const enFlat = flatten(en);
+  const roFlat = flatten(catalogue("ro"));
+  const enFlat = flatten(catalogue("en"));
 
-  it("have identical key sets", () => {
+  it("are split by namespace, one file per namespace", () => {
+    expect(existsSync("messages/ro.json")).toBe(false);
+    expect(existsSync("messages/en.json")).toBe(false);
+    expect(namespaces("ro").length).toBeGreaterThan(0);
+  });
+
+  it("have the same namespace files in ro and en", () => {
+    expect(namespaces("ro")).toEqual(namespaces("en"));
+  });
+
+  it("have identical key sets in every namespace", () => {
     expect([...roFlat.keys()].sort()).toEqual([...enFlat.keys()].sort());
   });
 

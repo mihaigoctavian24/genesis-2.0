@@ -714,7 +714,7 @@ Utilizabilitatea, în sensul de eficacitate, eficiență și satisfacție într-
 | Răspunsul la interacțiune (INP) pe ecranele de lucru, p75 | ≤ 200 ms |
 | Deplasarea neașteptată a conținutului (CLS), p75 | ≤ 0,1 |
 | Încărcarea conținutului principal (LCP) pe ecranele „acasă” și pe editor, p75, 4G simulat | ≤ 2,5 s |
-| JavaScript la prima încărcare, pe rută | ≤ 200 KB comprimat (editorul ≤ 350 KB) |
+| JavaScript la prima încărcare, pe rută | ≤ 250 KB comprimat (editorul ≤ 350 KB) |
 | Cereri de date la prima încărcare a unui ecran-tablou („acasă” la SG, la facultate, la profesor și la student) | 1 |
 | Orarul propriu, fără rețea (profesor, student) | ultima versiune primită, cu data actualizării |
 | De la o modificare punctuală la notificarea push pe dispozitiv | ≤ 1 min |

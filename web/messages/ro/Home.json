@@ -1,0 +1,4 @@
+{
+  "greeting": "Bună ziua, {name}",
+  "greetingNoName": "Bună ziua"
+}

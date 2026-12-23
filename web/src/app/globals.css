@@ -55,6 +55,7 @@
   --c-grain: 0;
   --c-rail-drop-1: #0000000f;
   --c-grain-on: 0;
+  --rail-grain: none;
   --c-well: #ffffff00;
   --c-well-sink: #00000000;
   --c-well-lip: #00000000;
@@ -185,6 +186,7 @@
     --c-grain: 0.13;
     --c-rail-drop-1: #00000000;
     --c-grain-on: 1;
+    --rail-grain: url("/images/rail-grain.png");
     --c-well: #0000004d;
     --c-well-sink: #000000d9;
     --c-well-lip: #ffffff12;
@@ -430,6 +432,8 @@
   --radius-24: 24px;
   --radius-28: 28px;
 
+  --text-10: 10px;
+  --text-10--line-height: normal;
   --text-11: 11px;
   --text-11--line-height: normal;
   --text-12: 12px;
@@ -916,15 +920,219 @@
   animation-timing-function: var(--motion-ease-out);
 }
 
+/*
+ * The shell (plan 06-08), 1:1 from the frames Shell SG `plPwi`, Tabletă · SG `KlvhI`, E1.3 `sfoNk` and E1 loading
+ * `rNiyV`. Every value is read from Pencil; the radii, shadows and rims are named by what they draw.
+ */
+
+/* The dark rail: the shadows of the frame plus, in the dark theme only, its grain (`--c-grain-on`). */
+@utility rail-surface {
+  position: relative;
+  background-color: var(--c-rail);
+  border-radius: var(--rail-radius, 24px);
+  box-shadow:
+    0 2px 4px var(--c-rail-drop-1),
+    0 16px 36px var(--c-rail-drop),
+    inset 0 5px 14px var(--c-rail-sink),
+    inset 2px 0 6px var(--c-rail-sink),
+    inset 0 -1px 0 var(--c-rail-lip);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--rail-grain) 0 0 / 100% 100%;
+    opacity: calc(var(--c-grain-on) * 0.16);
+    pointer-events: none;
+  }
+}
+
+/* A white pill that rests on the canvas: the app label and the settings cog under the rail. */
+@utility rail-pill {
+  border-radius: 24px;
+  background-color: var(--c-surface);
+  box-shadow: var(--shadow-panel);
+  outline: 1px solid var(--c-highlight);
+  outline-offset: -0.5px;
+}
+
+/* The lit zone of the rail: a pane of glass over the dark. */
+@utility rail-active {
+  position: relative;
+  border-radius: 13px;
+  background-color: var(--c-rail-active-fill);
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% 0%,
+    var(--c-rail-active-sheen) 0%,
+    var(--c-rail-active-sheen-0) 100%
+  );
+  backdrop-filter: blur(7px);
+  box-shadow:
+    0 4px 10px var(--c-rail-active-drop),
+    inset 0 0 6px var(--c-rail-active-inner);
+  --rim: linear-gradient(
+    to bottom left,
+    var(--c-rail-active-rim-1) 14.645%,
+    var(--c-rail-active-rim-2) 39.393%,
+    var(--c-rail-active-rim-3) 60.607%,
+    var(--c-rail-active-rim-4) 85.355%
+  );
+}
+
+/* The lit zone of the project panel (the same glass as the round buttons, in a 14 px pill). */
+@utility glass-pill {
+  position: relative;
+  border-radius: 14px;
+  background-color: var(--c-glass-tint);
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% 0%,
+    var(--c-glass-glow) 0%,
+    var(--c-glass-glow-0) 100%
+  );
+  backdrop-filter: blur(7px);
+  box-shadow: var(--shadow-glass);
+  --rim: linear-gradient(
+    245deg,
+    var(--c-glass-rim-hi) 0%,
+    var(--c-glass-rim-mid) 30%,
+    var(--c-glass-rim-mid2) 70%,
+    var(--c-glass-rim-lo) 100%
+  );
+}
+
+/* The active tab of the phone bar: the lime pill of the decision button, without the arrow. */
+@utility lime-tab {
+  position: relative;
+  border-radius: 25px;
+  background-color: var(--c-lime);
+  background-image: radial-gradient(ellipse 70% 50% at 50% 0%, var(--c-lime-sheen) 0%, #fff0 100%);
+  box-shadow: var(--shadow-lime);
+  color: var(--c-on-lime);
+  --rim: linear-gradient(
+    to bottom left,
+    var(--c-lime-rim-hi) 14.645%,
+    var(--c-lime-rim-mid) 39.393%,
+    var(--c-lime-rim-lo) 64.142%,
+    var(--c-lime-rim-lo2) 85.355%
+  );
+}
+
+/* Hover lifts, a press sinks (P11 · Mișcare); only where a pointer can hover. */
+@utility shell-lift {
+  transition-property: translate, scale, background-color, color, box-shadow;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
+  @media (hover: hover) {
+    &:hover {
+      translate: 0 var(--motion-lift);
+    }
+  }
+  &:active {
+    scale: var(--motion-press);
+    translate: 0;
+    transition-duration: var(--motion-exit);
+  }
+}
+
+/*
+ * The same for the rail: only hover and press move, through `translate` and `scale`. A change of the lit zone is
+ * instant, so a navigation never leaves an animation running on the rail (the persistent shell).
+ */
+@utility rail-lift {
+  transition-property: translate, scale;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
+  @media (hover: hover) {
+    &:hover {
+      translate: 0 var(--motion-lift);
+    }
+  }
+  &:active {
+    scale: var(--motion-press);
+    translate: 0;
+    transition-duration: var(--motion-exit);
+  }
+}
+
+/* A row of a list: the background comes up on hover, the press sinks it. */
+@utility shell-row {
+  transition-property: background-color, scale;
+  transition-duration: var(--motion-enter);
+  transition-timing-function: var(--motion-ease-out);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--c-inset);
+    }
+  }
+  &:active {
+    scale: var(--motion-press);
+    transition-duration: var(--motion-exit);
+  }
+}
+
+/* The drawers of the shell enter and leave with Radix's `data-state`; Radix waits for the exit to end. */
+@utility sheet-motion {
+  &[data-state="open"] {
+    animation: motion-sheet-in var(--motion-sheet) var(--motion-ease-out) backwards;
+  }
+  &[data-state="closed"] {
+    animation: motion-sheet-out var(--motion-exit) var(--motion-ease-in) forwards;
+  }
+}
+@utility veil-motion {
+  &[data-state="open"] {
+    animation: motion-fade var(--motion-enter) var(--motion-ease-out) backwards;
+  }
+  &[data-state="closed"] {
+    animation: motion-fade-out var(--motion-exit) var(--motion-ease-in) forwards;
+  }
+}
+/* A drawer that comes from the side or the corner of the screen instead of the bottom. */
+@utility pop-motion {
+  &[data-state="open"] {
+    animation: motion-enter var(--motion-enter) var(--motion-ease-out) backwards;
+  }
+  &[data-state="closed"] {
+    animation: motion-exit var(--motion-exit) var(--motion-ease-in) forwards;
+  }
+}
+
+/* The panel folds away by width; its content keeps its size so it never reflows while it moves. */
+@utility panel-fold {
+  transition-property: width, margin-left, opacity;
+  transition-duration: var(--motion-sheet);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+/* The loading placeholders breathe once in a while; still under reduced motion. */
+@keyframes motion-breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+@utility skeleton {
+  animation: motion-breathe 1.6s ease-in-out infinite;
+}
+
 /* Continuous animations stop under reduced motion (WCAG 2.3.3). */
 @media (prefers-reduced-motion: reduce) {
   .caret-blink,
   .spin,
-  .enter-settle {
+  .enter-settle,
+  .skeleton {
     animation: none;
   }
   .auth-body {
     transition: none;
+  }
+  /* The shell's drawers and pop-ups only fade, like the window. */
+  .sheet-motion[data-state="open"],
+  .pop-motion[data-state="open"] {
+    animation-name: motion-fade;
+  }
+  .sheet-motion[data-state="closed"],
+  .pop-motion[data-state="closed"] {
+    animation-name: motion-fade-out;
   }
   /* The sheet and the window only fade. */
   .auth-panel {

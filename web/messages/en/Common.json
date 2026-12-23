@@ -1,0 +1,13 @@
+{
+  "actions": {
+    "retry": "Try again",
+    "reload": "Reload",
+    "close": "Close"
+  },
+  "stale": {
+    "title": "The data changed in the meantime",
+    "body": "Someone else changed the same record. Reload to see the current version.",
+    "action": "Reload and redo"
+  },
+  "trace": "Reference code: {traceId}"
+}

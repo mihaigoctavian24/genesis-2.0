@@ -10,6 +10,13 @@ public interface ISemesterService
 
     /// <summary>Finds a semester inside the caller's transaction, or null when it does not exist or is not visible to the caller.</summary>
     Task<SemesterSummary?> FindAsync(IUnitOfWorkScope scope, Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// The current semester inside the caller's transaction: the semester that is not archived and whose dates contain today in the
+    /// institution's time zone, otherwise the next one that starts; null when there is none. A semester in <c>setup</c> counts only
+    /// for the callers who may see it.
+    /// </summary>
+    Task<SemesterSummary?> FindCurrentAsync(IUnitOfWorkScope scope, CancellationToken ct);
 }
 
 /// <summary>The identity, dates and status of a semester.</summary>

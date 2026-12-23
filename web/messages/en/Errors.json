@@ -1,0 +1,436 @@
+{
+  "auth_unauthenticated": {
+    "message": "Your session has ended.",
+    "action": "Sign in again"
+  },
+  "auth_forbidden": {
+    "message": "You are not allowed to do this.",
+    "action": "Ask an administrator for access"
+  },
+  "request_malformed": {
+    "message": "The server could not understand the request.",
+    "action": "Reload the page and try again"
+  },
+  "request_payload_too_large": {
+    "message": "The file or data sent is too large.",
+    "action": "Choose a smaller file"
+  },
+  "idempotency_key_reused": {
+    "message": "The same action was already sent with different data.",
+    "action": "Reload the page and redo the action"
+  },
+  "resource_not_found": {
+    "message": "The record you are looking for no longer exists.",
+    "action": "Go back to the list"
+  },
+  "rate_limit_exceeded": {
+    "message": "You made too many requests in a short time.",
+    "action": "Wait a minute and try again"
+  },
+  "auth_mfa_required": {
+    "message": "This action needs a second verification.",
+    "action": "Enter the code from your authenticator app"
+  },
+  "identity_not_provisioned": {
+    "message": "Your account has no access to the application yet.",
+    "action": "Ask the secretariat for an invitation"
+  },
+  "identity_invitation_domain_not_allowed": {
+    "message": "The email address is not in a university domain.",
+    "action": "Use the institutional address"
+  },
+  "identity_user_role_not_assignable": {
+    "message": "You cannot grant or revoke this role.",
+    "action": "Ask an administrator to make the change"
+  },
+  "identity_user_last_admin": {
+    "message": "The change would leave the application without an active administrator.",
+    "action": "Appoint another administrator first"
+  },
+  "identity_user_invalid_transition": {
+    "message": "The account's status does not allow this change.",
+    "action": "Reload the list and check the account's status"
+  },
+  "identity_concurrent_change": {
+    "message": "Someone else is changing the same accounts right now.",
+    "action": "Try again in a few seconds"
+  },
+  "identity_invitation_not_pending": {
+    "message": "The invitation is no longer pending.",
+    "action": "Reload the invitation list"
+  },
+  "platform_unexpected": {
+    "message": "An unexpected problem occurred on the server.",
+    "action": "Try again; if it repeats, send the reference code"
+  },
+  "commitment_overlap": {
+    "message": "The resource is already taken in this interval.",
+    "action": "Choose another interval or resource"
+  },
+  "commitment_override_coverage": {
+    "message": "The exception does not cover all the weeks of the activity.",
+    "action": "Extend the exception or split it by weeks"
+  },
+  "commitment_semester_lock_missing": {
+    "message": "The semester was not locked for this write.",
+    "action": "Try again; if it repeats, send the reference code"
+  },
+  "commitment_deadlock": {
+    "message": "Two operations blocked each other.",
+    "action": "Try again"
+  },
+  "commitment_forbidden": {
+    "message": "You are not allowed to change the occupancy of this resource.",
+    "action": "Ask the faculty secretariat for access"
+  },
+  "commitment_invalid": {
+    "message": "The requested occupancy is not valid.",
+    "action": "Check the interval and the resource, then try again"
+  },
+  "commitment_semester_busy": {
+    "message": "Someone else is working on the semester right now.",
+    "action": "Try again in a few seconds"
+  },
+  "validation_failed": {
+    "message": "Some fields are not filled in correctly.",
+    "action": "Correct the marked fields"
+  },
+  "concurrency_precondition_required": {
+    "message": "The change does not say which version of the record it changes.",
+    "action": "Reload the page and redo the change"
+  },
+  "concurrency_precondition_failed": {
+    "message": "The record changed in the meantime.",
+    "action": "Reload and redo the change"
+  },
+  "calendar_semester_archived": {
+    "message": "The semester is archived and no longer accepts changes.",
+    "action": "Open an active semester"
+  },
+  "calendar_week_outside_semester": {
+    "message": "The requested week is outside the semester's teaching weeks.",
+    "action": "Choose a week of the semester"
+  },
+  "calendar_semester_has_published_timetables": {
+    "message": "The semester has published timetables, so the change would affect them.",
+    "action": "Withdraw the published timetables or choose another semester"
+  },
+  "calendar_semester_too_many_weeks": {
+    "message": "The semester would have more weeks than allowed.",
+    "action": "Shorten the semester's interval"
+  },
+  "calendar_delivery_period_in_use": {
+    "message": "The delivery period is used by other records.",
+    "action": "Move its activities first"
+  },
+  "calendar_still_referenced": {
+    "message": "The calendar record is used by other modules.",
+    "action": "Remove the links to it first"
+  },
+  "calendar_academic_year_label_taken": {
+    "message": "An academic year with this label already exists.",
+    "action": "Choose another label"
+  },
+  "calendar_semester_invalid_transition": {
+    "message": "The semester cannot move to the requested status.",
+    "action": "Reload the page and check the semester's status"
+  },
+  "calendar_time_grid_name_taken": {
+    "message": "A time grid with this name already exists.",
+    "action": "Choose another name"
+  },
+  "calendar_exception_already_exists": {
+    "message": "A calendar exception already exists for this date.",
+    "action": "Edit the existing exception"
+  },
+  "calendar_semester_already_exists": {
+    "message": "The semester already exists for this academic year.",
+    "action": "Open the existing semester"
+  },
+  "calendar_semester_overlaps": {
+    "message": "The semester's dates overlap another semester of the same year.",
+    "action": "Choose dates that do not overlap"
+  },
+  "calendar_semester_busy": {
+    "message": "Someone else is working on the semester right now.",
+    "action": "Try again in a few seconds"
+  },
+  "spaces_room_unknown_feature": {
+    "message": "The room has a feature that is not in the feature catalogue.",
+    "action": "Choose features from the catalogue"
+  },
+  "spaces_room_feature_in_use": {
+    "message": "The feature is used by rooms.",
+    "action": "Remove it from those rooms first"
+  },
+  "spaces_room_has_published_occurrences": {
+    "message": "The room has published sessions or future bookings.",
+    "action": "Move or cancel the sessions in the room, then repeat"
+  },
+  "spaces_room_composition_invalid": {
+    "message": "The parts of the divisible room break a composition rule.",
+    "action": "Check the room's parts"
+  },
+  "spaces_room_duplicate": {
+    "message": "The building already has a room with this number.",
+    "action": "Choose another number"
+  },
+  "spaces_building_duplicate": {
+    "message": "A building with this code already exists.",
+    "action": "Choose another code"
+  },
+  "spaces_building_has_active_rooms": {
+    "message": "The building still has active rooms.",
+    "action": "Deactivate the rooms first"
+  },
+  "spaces_room_busy": {
+    "message": "The room's data is being changed by someone else right now.",
+    "action": "Try again in a few seconds"
+  },
+  "academic_faculty_duplicate": {
+    "message": "A faculty with this short code already exists.",
+    "action": "Choose another code"
+  },
+  "academic_department_duplicate": {
+    "message": "A department with this code already exists.",
+    "action": "Choose another code"
+  },
+  "academic_program_duplicate": {
+    "message": "The faculty already has a programme with this code.",
+    "action": "Choose another code"
+  },
+  "academic_group_duplicate": {
+    "message": "The programme already has a group with this code in this year.",
+    "action": "Choose another code"
+  },
+  "academic_course_duplicate": {
+    "message": "The programme already has a course with this code.",
+    "action": "Choose another code"
+  },
+  "academic_group_invalid_level": {
+    "message": "The group cannot sit under the chosen parent.",
+    "action": "Choose a parent exactly one level above"
+  },
+  "academic_group_size_required": {
+    "message": "A group without children needs a number of students.",
+    "action": "Fill in the number of students"
+  },
+  "academic_group_has_commitments": {
+    "message": "The group is used by bookings, sections, audiences or students.",
+    "action": "Remove the links to the group first"
+  },
+  "academic_group_has_children": {
+    "message": "The group has child groups.",
+    "action": "Delete the child groups first"
+  },
+  "academic_offering_duplicate": {
+    "message": "The course is already offered in this semester.",
+    "action": "Open the existing offering"
+  },
+  "academic_series_regeneration_conflict": {
+    "message": "The meeting series is used by a placement or a scheduled session.",
+    "action": "Move or cancel the placements first"
+  },
+  "academic_component_mask_session_mismatch": {
+    "message": "The chosen weeks do not match the component's number of sessions.",
+    "action": "Check the weeks or the number of sessions"
+  },
+  "availability_teacher_not_affiliated": {
+    "message": "The teacher is not affiliated with the faculty that schedules the section.",
+    "action": "Add the teacher's affiliation first"
+  },
+  "availability_teacher_busy": {
+    "message": "The teacher's data is being changed by someone else right now.",
+    "action": "Try again in a few seconds"
+  },
+  "academic_section_has_placements": {
+    "message": "The section has placements or scheduled sessions.",
+    "action": "Move or cancel the placements first"
+  },
+  "academic_section_scheduling_faculty_invalid": {
+    "message": "The scheduling faculty is neither the offering's initiator nor in its audience.",
+    "action": "Choose one of the offering's faculties"
+  },
+  "academic_section_capacity_exceeded": {
+    "message": "The section has more students than the largest allowed room.",
+    "action": "Split the section or allow a larger room"
+  },
+  "academic_coupling_not_proposed": {
+    "message": "The coupling is no longer a proposal.",
+    "action": "Reload the coupling list"
+  },
+  "academic_coupling_reason_required": {
+    "message": "Refusing a coupling needs a reason.",
+    "action": "Write the reason for refusing"
+  },
+  "academic_offering_invalid_transition": {
+    "message": "The offering cannot move to the requested status.",
+    "action": "Reload the page and check the offering's status"
+  },
+  "academic_offering_busy": {
+    "message": "The offering is being changed by someone else right now.",
+    "action": "Try again in a few seconds"
+  },
+  "academic_section_group_not_in_audience": {
+    "message": "The chosen group is not in the offering's accepted audience.",
+    "action": "Choose a group from the offering's audience"
+  },
+  "academic_audience_group_in_section": {
+    "message": "The group is still used by a section of the offering.",
+    "action": "Remove the group from the section first"
+  },
+  "academic_group_size_override_kept": {
+    "message": "The group keeps its own number of students, because it differs from the sum of its children.",
+    "action": "Check the group's number of students"
+  },
+  "rules_target_not_found": {
+    "message": "The rule's target does not exist or is not in the rule's semester.",
+    "action": "Choose a target from the current semester"
+  },
+  "rules_params_invalid": {
+    "message": "The rule's parameters do not fit its type.",
+    "action": "Correct the marked parameters"
+  },
+  "rules_params_unknown_member": {
+    "message": "The rule has a parameter its type does not know.",
+    "action": "Remove the unknown parameter"
+  },
+  "rules_strength_fixed": {
+    "message": "The rule type has a fixed strength that cannot change.",
+    "action": "Keep the strength set by the type"
+  },
+  "rules_weight_invalid": {
+    "message": "The rule's weight is not valid.",
+    "action": "Give a weight from 1 to 1000 to soft rules only"
+  },
+  "rules_alternate_with_invalid": {
+    "message": "An alternation rule must join two sections of the same biweekly component.",
+    "action": "Choose two sections of the same component"
+  },
+  "rules_type_invalid": {
+    "message": "The rule type does not exist or does not accept this target.",
+    "action": "Choose another rule type"
+  },
+  "rules_contradiction": {
+    "message": "The rule contradicts a hard rule of the same target.",
+    "action": "Check the target's rules"
+  },
+  "rules_teacher_shared": {
+    "message": "A rule on a teacher holds for the whole university.",
+    "action": "Check the teacher's other faculties too"
+  },
+  "rules_rule_busy": {
+    "message": "The rules are being changed by someone else right now.",
+    "action": "Try again in a few seconds"
+  },
+  "exchange_import_invalid_format": {
+    "message": "The file is not a readable workbook or text table.",
+    "action": "Download the template and fill it in"
+  },
+  "exchange_import_formula_not_allowed": {
+    "message": "Row {row}, column {column}: the cell contains a formula.",
+    "action": "Replace the formula with its value"
+  },
+  "exchange_import_too_many_rows": {
+    "message": "The file has more rows than one import accepts.",
+    "action": "Split the file into several imports"
+  },
+  "exchange_import_missing_column": {
+    "message": "The file's header lacks the column {column}.",
+    "action": "Add the column from the template"
+  },
+  "exchange_import_unknown_column": {
+    "message": "The file's header has the column {column}, which the template does not define.",
+    "action": "Remove the column or accept the warning"
+  },
+  "exchange_import_stale": {
+    "message": "The data changed between the preview and the commit; nothing was written.",
+    "action": "Upload the file again"
+  },
+  "exchange_import_warnings_not_accepted": {
+    "message": "The preview has warnings that were not accepted.",
+    "action": "Read the warnings and tick the acceptance"
+  },
+  "exchange_import_invalid": {
+    "message": "The file has no valid row.",
+    "action": "Correct the rows with errors and upload again"
+  },
+  "exchange_import_kind_unavailable": {
+    "message": "There is no import for this kind of file yet.",
+    "action": "Choose another kind of import"
+  },
+  "exchange_job_expired": {
+    "message": "The import expired and its file was deleted.",
+    "action": "Upload the file again"
+  },
+  "exchange_job_invalid_state": {
+    "message": "The import is not in a state that allows this action.",
+    "action": "Reload the page and check the import's status"
+  },
+  "exchange_import_failed": {
+    "message": "The import stopped because of an unexpected failure.",
+    "action": "Try again; if it repeats, send the reference code"
+  },
+  "exchange_import_depends_on_row": {
+    "message": "Row {row} depends on a row that has an error.",
+    "action": "Correct the row it depends on first"
+  },
+  "exchange_import_not_an_integer": {
+    "message": "Row {row}, column {column}: the value “{value}” is not a whole number.",
+    "action": "Write a whole number"
+  },
+  "exchange_import_duplicate_in_file": {
+    "message": "Row {row} repeats the key of an earlier row of the file.",
+    "action": "Remove the duplicate row"
+  },
+  "exchange_import_reference_not_found": {
+    "message": "Row {row}, column {column}: “{value}” does not exist.",
+    "action": "Add the record first or correct the value"
+  },
+  "exchange_import_account_conflict": {
+    "message": "Row {row}: the address already has an account or an invitation with other roles.",
+    "action": "Use the existing roles or another address"
+  },
+  "exchange_import_building_created": {
+    "message": "Row {row}: the building {value} does not exist and will be created on commit.",
+    "action": "Confirm if you want the new building"
+  },
+  "identity_privacy_notice_version_mismatch": {
+    "message": "The privacy notice changed in the meantime.",
+    "action": "Reload the page and read the current version"
+  },
+  "bookings_booking_slot_taken": {
+    "message": "Room {room} is taken in {interval}.",
+    "action": "Show free rooms"
+  },
+  "bookings_booking_not_held": {
+    "message": "The booking is no longer held, so it cannot be confirmed.",
+    "action": "Make the booking again"
+  },
+  "bookings_booking_hold_expired": {
+    "message": "The time the booking was held has run out.",
+    "action": "Make the booking again"
+  },
+  "bookings_booking_outside_semester": {
+    "message": "The booking falls outside the semester {period}.",
+    "action": "Choose a date within the semester"
+  },
+  "calendar_semester_none_current": {
+    "message": "No semester is current.",
+    "action": "Choose a semester from the list"
+  },
+  "unknown": {
+    "message": "An unexpected problem occurred. Reference code: {traceId}",
+    "action": "Try again"
+  },
+  "field_invalid": "The value is not valid.",
+  "fallback": {
+    "row": "—",
+    "column": "—",
+    "value": "—",
+    "room": "requested",
+    "period": "current",
+    "interval": "the requested interval",
+    "traceId": "—"
+  }
+}

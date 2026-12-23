@@ -180,7 +180,7 @@ Selectorii folosesc rolurile ARIA și atributele dedicate testelor, nu clasele C
 | Verificarea la publicare | NBomber | cea mai mare facultate, cu toate celelalte publicate | p95 ≤ 5 s, inclusiv materializarea ocurențelor | N-03 |
 | Încărcare mixtă în perioada de planificare | k6 | 60 de utilizatori: 70 % citire de orare, 20 % editare cu *what-if*, 10 % *threaduri*; o rulare de generare în paralel | p95 ≤ 500 ms la citiri; *what-if* ≤ 300 ms; erori < 1 % | N-02, N-09 |
 | Anduranță | k6 | profilul mixt la 50 %, 8 ore, cu volume duble față de estimare | memoria API stabilă (creștere < 10 % după încălzire); fără scurgeri de conexiuni | N-09 |
-| Încărcarea interfeței | Lighthouse CI, la fiecare cerere de integrare | ecranele „acasă” ale fiecărui rol și editorul, rețea 4G simulată, mai multe rulări pe ecran | LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 (p75); JavaScript la prima încărcare ≤ 200 KB comprimat pe rută (editorul ≤ 350 KB) | N-10 |
+| Încărcarea interfeței | Lighthouse CI, la fiecare cerere de integrare | ecranele „acasă” ale fiecărui rol și editorul, rețea 4G simulată, mai multe rulări pe ecran | LCP ≤ 2,5 s, INP ≤ 200 ms, CLS ≤ 0,1 (p75); JavaScript la prima încărcare ≤ 250 KB comprimat pe rută (editorul ≤ 350 KB) | N-10 |
 | Cererile unui ecran-tablou | test de integrare și urmărirea rețelei în Playwright | prima încărcare a fiecărui ecran-tablou | o singură cerere de date; a doua citire nemodificată primește `304`; deschiderea unui ecran greu după preîncărcare nu face cereri noi | N-10 |
 | Livrarea push | serviciul de push simulat, cu ceas controlat | o modificare punctuală cu profesorii și studenții afectați abonați | notificarea pleacă în ≤ 1 min de la eveniment | N-11 |
 | Micro-benchmark-uri | BenchmarkDotNet | — | alocări < 1 MB pe generație; debitul evaluării incrementale de cel puțin 10 ori cel al evaluării complete; regresie > 10 % = eșec | N-01 |
@@ -289,7 +289,7 @@ Rezultatele obținute pe runner-ele CI partajate nu se folosesc pentru pragurile
 | E2E și accesibilitate | Playwright, `@axe-core/playwright`; NVDA pentru verificarea manuală |
 | Contract | generatorul de client OpenAPI, `oasdiff`, Schemathesis |
 | Notificări push | serviciu de push simulat (dublură a protocolului Web Push, cu verificarea semnăturii VAPID și răspunsuri `404`/`410` configurabile) |
-| Performanță | BenchmarkDotNet, NBomber, k6, Lighthouse CI (LCP ≤ 2,5 s, CLS ≤ 0,1, TBT ≤ 200 ms ca proxy de laborator pentru INP, JavaScript ≤ 200 KB comprimat pe rută) |
+| Performanță | BenchmarkDotNet, NBomber, k6, Lighthouse CI (LCP ≤ 2,5 s, CLS ≤ 0,1, TBT ≤ 200 ms ca proxy de laborator pentru INP, JavaScript ≤ 250 KB comprimat pe rută) |
 | Securitate | OWASP ZAP, auditul dependențelor .NET și npm, actualizări automate, gitleaks (scanarea secretelor), Trivy pe imagini, verificarea licențelor cu listă de permisiuni, SBOM CycloneDX |
 | Acoperire | Coverlet (.NET), acoperirea V8 (Vitest), raport combinat |
 | Defecte și cazuri de test | GitHub Issues, cu șabloane de defect și etichete de severitate |

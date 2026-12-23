@@ -17,7 +17,7 @@ export function isAllowedAddress(email: string, domains: readonly string[]): boo
   return domains.some((allowed) => allowed.toLowerCase() === domain);
 }
 
-/** "@rau.ro sau @stud.rau.ro" / "@rau.ro or @stud.rau.ro". */
+/** "@ura.example sau @stud.ura.example" / "@ura.example or @stud.ura.example". */
 export function formatDomains(domains: readonly string[], locale: Locale): string {
   return new Intl.ListFormat(locale, { style: "long", type: "disjunction" }).format(
     domains.map((domain) => `@${domain}`),
@@ -25,5 +25,5 @@ export function formatDomains(domains: readonly string[], locale: Locale): strin
 }
 
 export function placeholderAddress(domains: readonly string[]): string {
-  return domains[0] ?? "rau.ro";
+  return domains[0] ?? "ura.example";
 }

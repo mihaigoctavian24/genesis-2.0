@@ -1,0 +1,87 @@
+{
+  "week": {
+    "badge": {
+      "S": "W",
+      "I": "O",
+      "P": "E",
+      "M1": "M1",
+      "M2": "M2",
+      "single": "W{week}",
+      "custom": "{count} wk",
+      "doubled": "x2",
+      "label": {
+        "S": "Every week",
+        "I": "Odd weeks",
+        "P": "Even weeks",
+        "M1": "First module, every week",
+        "M2": "Second module, every week",
+        "single": "Only in week {week}",
+        "custom": "A set of {count} weeks",
+        "doubled": "two sessions per week"
+      }
+    },
+    "strip": {
+      "label": "Active weeks",
+      "cell": "Week {week}, {state}"
+    },
+    "state": {
+      "active": "active",
+      "inactive": "inactive"
+    },
+    "parity": {
+      "odd": "odd",
+      "even": "even"
+    },
+    "editor": {
+      "title": "Weeks · W1–W{count}",
+      "count": "{active} of {total}",
+      "group": "Choose the weeks",
+      "weekLabel": "Week {week}, {parity}, {state}",
+      "presets": "Presets",
+      "preset": {
+        "all": "W",
+        "odd": "O",
+        "even": "E",
+        "m1": "M1",
+        "m2": "M2",
+        "first10": "first 10 weeks"
+      },
+      "presetLabel": {
+        "all": "Every week",
+        "odd": "Odd weeks",
+        "even": "Even weeks",
+        "m1": "First module",
+        "m2": "Second module",
+        "first10": "First 10 weeks"
+      },
+      "result": "{count} sessions · the plan asks for {required}",
+      "resultFree": "{count} sessions",
+      "loading": "Loading the week editor"
+    }
+  },
+  "table": {
+    "empty": "Nothing to show",
+    "loading": "Loading the table",
+    "sortBy": "Sort by {column}"
+  },
+  "import": {
+    "steps": {
+      "label": "Import steps",
+      "upload": "Upload",
+      "reading": "Reading",
+      "preview": "Preview",
+      "confirm": "Confirm"
+    },
+    "errors": {
+      "title": "Rows to fix",
+      "row": "Row {row}",
+      "column": "column {column}",
+      "none": "No errors"
+    },
+    "actions": {
+      "confirm": "Confirm the import",
+      "back": "Back"
+    },
+    "summary": "{rows} rows · {errors} with errors"
+  }
+}

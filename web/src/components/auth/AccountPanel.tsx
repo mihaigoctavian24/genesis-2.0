@@ -142,7 +142,7 @@ export function AccountPanel({ invitation = false }: { invitation?: boolean }) {
 
   return (
     <>
-      <header className="flex items-center gap-3 px-5 pt-[calc(0.25rem+max(2.875rem,env(safe-area-inset-top)))] pb-3 md:p-0">
+      <header className="flex items-center gap-3 px-5 pt-[calc(0.25rem+env(safe-area-inset-top))] pb-3 md:p-0">
         <div className="flex flex-1 flex-col gap-0.5 md:gap-1">
           <h1 className="order-2 font-display text-26 font-semibold tracking-[-0.4px] text-c-ink md:order-1 md:text-34 md:font-medium md:tracking-[-0.5px]">
             {firstName ? tHome("greeting", { name: firstName }) : tHome("greetingNoName")}

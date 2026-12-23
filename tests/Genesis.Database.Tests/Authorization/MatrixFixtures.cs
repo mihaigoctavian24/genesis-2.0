@@ -203,6 +203,8 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
             "timeGrid" => await NewTimeGridAsync(),
             "building" => await NewBuildingAsync(),
             "room" => await NewRoomAsync(),
+            "rel.booking" => await NewBookingAsync(context),
+            "body.booking" => await BookingBodyAsync(context),
             "roomFeature" => "m" + Guid.CreateVersion7().ToString("N"),
             "faculty" => await NewFacultyAsync(),
             "department" => await NewDepartmentAsync(),
@@ -265,6 +267,57 @@ public sealed partial class MatrixFixtures(PostgresFixture postgres, RedisFixtur
         };
         context.Values[token] = value;
         return value;
+    }
+
+    // A held booking of the case's semester with its commitment, written as the owner under the semester's lock.
+    private async Task<string> NewBookingAsync(CaseContext context)
+    {
+        var semester = Guid.Parse(await ValueAsync("semester", context));
+        var start = (await SemesterDatesAsync(semester)).Start.AddDays(1);
+        var room = Guid.Parse(await NewRoomAsync());
+        var booking = Guid.CreateVersion7();
+        var from = new DateTime(start.Year, start.Month, start.Day, 7, 0, 0, DateTimeKind.Utc);
+        await using var connection = await _database.OpenAsync(DatabaseRoles.Migrator);
+        await using var transaction = await connection.BeginTransactionAsync();
+        await SqlHelpers.WithSemesterLockAsync(connection, transaction, semester);
+        await using (var insert = new NpgsqlCommand(
+            "INSERT INTO genesis.booking (id, semester_id, room_id, kind, title, pattern_kind, starts_at, ends_at, status, expires_at, requested_by) " +
+            "VALUES ($1, $2, $3, 'event', 'Matrix booking', 'single', $4, $5, 'held', now() + interval '1 day', $6)",
+            connection,
+            transaction))
+        {
+            foreach (var value in new object[] { booking, semester, room, from, from.AddHours(1), Inviter })
+            {
+                insert.Parameters.Add(new NpgsqlParameter { Value = value });
+            }
+
+            await insert.ExecuteNonQueryAsync();
+        }
+
+        await using (var commitment = new NpgsqlCommand(
+            "INSERT INTO genesis.commitment (id, resource_kind, room_id, during, status, source_kind, booking_id, semester_id, title, expires_at) " +
+            "VALUES ($1, 'room', $2, tstzrange($3, $4, '[)'), 'held', 'event', $5, $6, 'Matrix booking', now() + interval '1 day')",
+            connection,
+            transaction))
+        {
+            foreach (var value in new object[] { Guid.CreateVersion7(), room, from, from.AddHours(1), booking, semester })
+            {
+                commitment.Parameters.Add(new NpgsqlParameter { Value = value });
+            }
+
+            await commitment.ExecuteNonQueryAsync();
+        }
+
+        await transaction.CommitAsync();
+        return booking.ToString();
+    }
+
+    // A single booking of a new room on the second day of the case's semester.
+    private async Task<string> BookingBodyAsync(CaseContext context)
+    {
+        var semester = await SemesterOfAsync(context);
+        var date = semester.Start.AddDays(1);
+        return $$"""{"semesterId":"{{semester.Id}}","roomId":"{{await NewRoomAsync()}}","kind":"event","patternKind":"single","date":"{{date:yyyy-MM-dd}}","start":"10:00:00","end":"12:00:00","title":"Matrix booking","hold":false}""";
     }
 
     // A teacher of the related faculty; in the own relation the teacher role's caller is that teacher.

@@ -15,11 +15,11 @@ public static class ChecklistEndpoints
     {
         v1.MapGet(
                 "/faculties/{id:guid}/checklist",
-                async (Guid id, [FromQuery] Guid? semester, HttpRequest request, HttpResponse response, [FromServices] FacultyChecklist checklist, CancellationToken ct) =>
+                async (Guid id, [FromQuery] string? semester, HttpRequest request, HttpResponse response, [FromServices] FacultyChecklist checklist, CancellationToken ct) =>
                     await checklist.GetAsync(id, semester, request, response, ct))
             .WithName("getFacultyChecklist")
             .WithTags(ImportEndpoints.Tag)
-            .WithSummary("The onboarding checklist of a faculty for a semester: programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match.")
+            .WithSummary("The onboarding checklist of a faculty for a semester (an identifier, or current for the semester in progress or the next one): programmes, groups, plans, teachers, availabilities and rules, each done, incomplete or missing; answers 304 to a matching If-None-Match.")
             .RequireAuthorization(Policies.ChecklistRead)
             .Produces<OnboardingChecklistDto>(StatusCodes.Status200OK)
             .ProducesNotModified()

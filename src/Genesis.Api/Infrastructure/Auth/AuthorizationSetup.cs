@@ -54,7 +54,12 @@ public static class AuthorizationSetup
                 Policies.GroupStudentsWrite,
                 RolePolicy(AppRoles.Admin, AppRoles.FacultySecretariat))
             .AddPolicy(Policies.ImportsUse, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
-            .AddPolicy(Policies.ChecklistRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat));
+            .AddPolicy(Policies.ChecklistRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.PrivacyNoticeConfirm, policy => policy.RequireAuthenticatedUser())
+            .AddPolicy(Policies.SemesterDashboardRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
+            .AddPolicy(Policies.OccupancyRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat, AppRoles.FacultySecretariat))
+            .AddPolicy(Policies.BookingsRead, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat))
+            .AddPolicy(Policies.BookingsWrite, RolePolicy(AppRoles.Admin, AppRoles.GeneralSecretariat));
         services.Replace(ServiceDescriptor.Singleton<IAuthorizationMiddlewareResultHandler, MfaAwareResultHandler>());
         services.AddScoped<IAuthorizationHandler, RoleRequirementHandler>();
 

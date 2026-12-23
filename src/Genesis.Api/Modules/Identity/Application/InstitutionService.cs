@@ -161,7 +161,8 @@ internal sealed class InstitutionService(IUnitOfWork unitOfWork, ICallerContext 
                 institution.ShortName,
                 institution.LogoUrl,
                 [.. institution.AllowedEmailDomains],
-                [.. institution.StudentEmailDomains]),
+                [.. institution.StudentEmailDomains],
+                institution.TimeZone),
             ConcurrencyHeaders.ForRow(institution.Id, institution.Version));
 
     private static IdentityResult<View> NotFound() =>

@@ -1,0 +1,87 @@
+{
+  "week": {
+    "badge": {
+      "S": "S",
+      "I": "I",
+      "P": "P",
+      "M1": "M1",
+      "M2": "M2",
+      "single": "S{week}",
+      "custom": "{count} săpt.",
+      "doubled": "x2",
+      "label": {
+        "S": "În fiecare săptămână",
+        "I": "Săptămânile impare",
+        "P": "Săptămânile pare",
+        "M1": "Primul modul, în fiecare săptămână",
+        "M2": "Al doilea modul, în fiecare săptămână",
+        "single": "Doar în săptămâna {week}",
+        "custom": "Într-un set de {count} săptămâni",
+        "doubled": "două ședințe pe săptămână"
+      }
+    },
+    "strip": {
+      "label": "Săptămânile active",
+      "cell": "Săptămâna {week}, {state}"
+    },
+    "state": {
+      "active": "activă",
+      "inactive": "inactivă"
+    },
+    "parity": {
+      "odd": "impară",
+      "even": "pară"
+    },
+    "editor": {
+      "title": "Săptămânile · S1–S{count}",
+      "count": "{active} din {total}",
+      "group": "Alege săptămânile",
+      "weekLabel": "Săptămâna {week}, {parity}, {state}",
+      "presets": "Presetări",
+      "preset": {
+        "all": "S",
+        "odd": "I",
+        "even": "P",
+        "m1": "M1",
+        "m2": "M2",
+        "first10": "primele 10 săptămâni"
+      },
+      "presetLabel": {
+        "all": "Toate săptămânile",
+        "odd": "Săptămânile impare",
+        "even": "Săptămânile pare",
+        "m1": "Primul modul",
+        "m2": "Al doilea modul",
+        "first10": "Primele 10 săptămâni"
+      },
+      "result": "{count} ședințe · planul cere {required}",
+      "resultFree": "{count} ședințe",
+      "loading": "Se încarcă editorul de săptămâni"
+    }
+  },
+  "table": {
+    "empty": "Nu există nimic de arătat",
+    "loading": "Se încarcă tabelul",
+    "sortBy": "Sortează după {column}"
+  },
+  "import": {
+    "steps": {
+      "label": "Pașii importului",
+      "upload": "Încărcare",
+      "reading": "Citire",
+      "preview": "Previzualizare",
+      "confirm": "Confirmare"
+    },
+    "errors": {
+      "title": "Rânduri de corectat",
+      "row": "Rândul {row}",
+      "column": "coloana {column}",
+      "none": "Fără erori"
+    },
+    "actions": {
+      "confirm": "Confirmă importul",
+      "back": "Înapoi"
+    },
+    "summary": "{rows} rânduri · {errors} cu erori"
+  }
+}

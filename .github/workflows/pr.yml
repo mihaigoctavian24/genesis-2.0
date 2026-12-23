@@ -211,7 +211,7 @@ jobs:
 
       # The signed-in pages redirect an anonymous browser, so Lighthouse cannot weigh them: their up-front
       # JavaScript is checked from the build output against the same budget.
-      - name: JavaScript budget of the prerendered pages
+      - name: JavaScript budget of every route
         run: npm run budget:js
 
       # Both smokes run against the standalone server, the one the image ships, not `next start`.
@@ -230,10 +230,41 @@ jobs:
           npm run smoke:pwa
           npm run smoke:csp
 
+  # The signed-in pages are measured against the fixture stack (scripts/fixtures): a fake Supabase that serves the
+  # public key and a recorded API, with the session cookie of a test user. It is a job of its own because the runs
+  # (three per page) take longer than the rest of the web checks together.
+  lhci:
+    name: lhci
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      # The stack's addresses are baked into the bundle, so the build uses the same ones (scripts/fixtures/env.mjs).
+      - name: Build
+        run: npm run build:fixture
+
       # Lab runs have no user input, so ADR-0015's INP budget (<= 200 ms) is proxied by Total Blocking Time;
       # INP itself is measured on real users once field data exists.
-      - name: Lighthouse CI
-        run: npm run lhci
+      # Collect and assert are separate steps so the reports are kept when an assertion fails.
+      - name: Lighthouse CI (collect)
+        run: npx lhci collect
+
+      - name: Lighthouse CI (assert)
+        run: npx lhci assert
 
       - name: Upload Lighthouse reports
         if: always()
@@ -241,6 +272,72 @@ jobs:
         with:
           name: lighthouse-${{ github.sha }}
           path: web/.lighthouseci
+          if-no-files-found: ignore
+
+  # The browser matrix of SRS-NFR-CMP-01 (Chromium, Firefox, WebKit, Edge) against the fixture stack; the visual
+  # comparisons with the Pencil frames are tagged @visual and run on a developer machine only.
+  e2e:
+    name: e2e
+    needs: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      - name: Build
+        run: npm run build:fixture
+
+      # Signed-in pages and the dialogs they open must not trip the enforced policy.
+      - name: Signed-in CSP smoke
+        run: |
+          set -euo pipefail
+          node scripts/lhci-stack.mjs &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS -o /dev/null http://localhost:3000/manifest.webmanifest; then break; fi
+            sleep 1
+          done
+          curl -fsS -o /dev/null http://localhost:3000/manifest.webmanifest \
+            || { echo "the web server did not start within 30 s" >&2; exit 1; }
+          CSP_SESSION=1 CSP_PATHS=/ro/login,/ro,/ro/sg,/ro/f/IM \
+            CSP_ACTIONS='{"/ro/sg":["[data-shell-region=bell]"],"/ro/f/IM":["[data-shell-region=panel] [data-shell-region=account]"]}' \
+            npm run smoke:csp
+          # The administrator's shell has no panel: the account menu opens from the portrait in the header.
+          CSP_SESSION=1 FIXTURE_USER=admin CSP_PATHS=/ro/admin/utilizatori \
+            CSP_ACTIONS='{"/ro/admin/utilizatori":["[data-shell-region=account]"]}' npm run smoke:csp
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox webkit msedge
+
+      - name: Playwright
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-${{ github.sha }}
+          path: |
+            web/playwright-report
+            web/test-results
           if-no-files-found: ignore
 
   contract:
