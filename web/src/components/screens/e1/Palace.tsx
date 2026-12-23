@@ -47,12 +47,15 @@ export function WindowGlass({
   onSelect,
   stateLabel,
   label,
+  crop = false,
 }: {
   entry: Entry;
   selected: boolean;
   onSelect: () => void;
   stateLabel: string;
   label: string;
+  /** The phone dock: placed in percentages of the building, so its first paint is already at its final size. */
+  crop?: boolean;
 }) {
   if (entry.slot === null) {
     return null;
@@ -66,12 +69,23 @@ export function WindowGlass({
     ? `radial-gradient(ellipse 110% 70% at 50% 72%, #FFFFFF59, #FFFFFF00), linear-gradient(to bottom, #FFF8E8 0%, ${base} 42%, ${base} 100%)`
     : `linear-gradient(to bottom, ${tint}00 35%, ${tint}4D 100%), linear-gradient(to bottom, #625F6E, #4E4B59)`;
   const lines = lit ? "#FFFFFF8C" : "#FFFFFF24";
+  const place: CSSProperties = crop
+    ? {
+        left: `${((slot.x + 1 - PALACE.x) / PALACE.w) * 100}%`,
+        top: `${((WINDOW_Y + 1 - PALACE.y) / PALACE.h) * 100}%`,
+        width: `${(width / PALACE.w) * 100}%`,
+        height: `${(100.9 / PALACE.h) * 100}%`,
+        borderRadius: "50% 50% 2px 2px / 16% 16% 2px 2px",
+      }
+    : {
+        left: slot.x + 1,
+        top: WINDOW_Y + 1,
+        width,
+        height: 100.9,
+        borderRadius: `${width / 2}px ${width / 2}px 3px 3px`,
+      };
   const style: CSSProperties = {
-    left: slot.x + 1,
-    top: WINDOW_Y + 1,
-    width,
-    height: 100.9,
-    borderRadius: `${width / 2}px ${width / 2}px 3px 3px`,
+    ...place,
     background,
     boxShadow: `0 0 0 1.5px #F3EEE6, inset 0 4px 6px ${lit ? "#00000033" : "#00000066"}${selected ? `, 0 0 22px ${tint}B3` : ""}`,
   };
@@ -90,17 +104,17 @@ export function WindowGlass({
     >
       <span
         aria-hidden="true"
-        className="absolute top-0 h-[102.9px] w-[1.5px]"
-        style={{ left: (width - 1.5) / 2, background: lines }}
+        className="absolute top-0 h-full w-[1.5px]"
+        style={{ left: `${((width - 1.5) / 2 / width) * 100}%`, background: lines }}
       />
       <span
         aria-hidden="true"
         className="absolute left-0 h-[1.5px]"
-        style={{ top: 37, width, background: lines }}
+        style={{ top: `${(37 / 100.9) * 100}%`, width: "100%", background: lines }}
       />
       <span
         aria-hidden="true"
-        className="absolute top-2 left-1 h-7 w-1.5 rounded-full"
+        className="absolute top-[8%] left-[12%] h-[28%] w-[19%] rounded-full"
         style={{ background: lit ? "#FFFFFF4D" : "#FFFFFF14" }}
       />
     </button>
@@ -141,7 +155,11 @@ export function PalaceStage({
         decoding="async"
         draggable={false}
         className="absolute max-w-none select-none"
-        style={{ left: PALACE.x, top: PALACE.y, width: PALACE.w, height: PALACE.h }}
+        style={
+          crop
+            ? { left: 0, top: 0, width: "100%", height: "100%" }
+            : { left: PALACE.x, top: PALACE.y, width: PALACE.w, height: PALACE.h }
+        }
       />
       {entries.map((entry) =>
         entry.stage === "missing" && entry.slot !== null && !crop ? (
@@ -164,6 +182,7 @@ export function PalaceStage({
           selected={entry.facultyId === selectedId}
           onSelect={() => onSelect(entry.facultyId)}
           stateLabel={stage(entry)}
+          crop={crop}
           label={t("windowLabel", { code: entry.code, state: stage(entry) })}
         />
       ))}
@@ -172,12 +191,21 @@ export function PalaceStage({
           aria-hidden="true"
           data-motion="settle"
           className="pointer-events-none absolute rounded-[20.4px_20.4px_7.5px_7.5px] border-2 border-c-ink"
-          style={{
-            left: selectedSlot.x - 2.8,
-            top: WINDOW_Y - 2,
-            width: selectedSlot.w + 5,
-            height: 107,
-          }}
+          style={
+            crop
+              ? {
+                  left: `${((selectedSlot.x - 2.8 - PALACE.x) / PALACE.w) * 100}%`,
+                  top: `${((WINDOW_Y - 2 - PALACE.y) / PALACE.h) * 100}%`,
+                  width: `${((selectedSlot.w + 5) / PALACE.w) * 100}%`,
+                  height: `${(107 / PALACE.h) * 100}%`,
+                }
+              : {
+                  left: selectedSlot.x - 2.8,
+                  top: WINDOW_Y - 2,
+                  width: selectedSlot.w + 5,
+                  height: 107,
+                }
+          }
         />
       ) : null}
       {children}

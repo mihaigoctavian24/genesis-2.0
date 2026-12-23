@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Icon } from "@/components/shell/icons";
 import { roman } from "@/components/shell/roman";
 import { academicYearsQuery } from "@/lib/query/reference";
-import { PalaceStage, useScale } from "./Palace";
+import { PalaceStage } from "./Palace";
 import { RAISED, RoomsAction, RoomsGrid } from "./RoomsCard";
 import { PALACE, STAGE_DOT, publishedCount, type Dashboard, type Entry } from "./model";
 
@@ -115,7 +115,6 @@ export function PhoneDeck({
   const endShort = short(dashboard.semester.endDate);
   const pager = useRef<HTMLDivElement | null>(null);
   const [page, setPage] = useState(0);
-  const [dockRef, scale] = useScale(PALACE.w);
   const selected = entries.find((entry) => entry.facultyId === selectedId) ?? entries[0] ?? null;
   const total = 4;
 
@@ -136,7 +135,7 @@ export function PhoneDeck({
   const escalations = dashboard.escalations.length;
   return (
     <div
-      className="flex min-h-[calc(100dvh-env(safe-area-inset-top)-196px)] flex-1 flex-col gap-3 md:hidden"
+      className="flex min-h-[calc(100dvh-env(safe-area-inset-top)-212px)] flex-1 flex-col gap-3 md:hidden"
       data-testid="phone-deck"
     >
       <div
@@ -286,21 +285,12 @@ export function PhoneDeck({
       </div>
       <div className="px-4">
         <div
-          ref={dockRef}
           role="group"
           aria-label={t("phone.dock")}
-          className="relative h-[155px] w-full overflow-hidden"
+          className="relative w-full"
+          style={{ aspectRatio: `${PALACE.w} / ${PALACE.h}` }}
         >
-          <div
-            className="absolute top-0 left-0 origin-top-left"
-            style={{
-              width: PALACE.w,
-              height: PALACE.h,
-              transform: `translate(${-PALACE.x * scale}px, ${-PALACE.y * scale}px) scale(${scale})`,
-            }}
-          >
-            <PalaceStage entries={entries} selectedId={selectedId} onSelect={onSelect} crop />
-          </div>
+          <PalaceStage entries={entries} selectedId={selectedId} onSelect={onSelect} crop />
         </div>
       </div>
     </div>
