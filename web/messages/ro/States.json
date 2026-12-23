@@ -1,0 +1,42 @@
+{
+  "loadError": {
+    "text": "Nu am putut încărca {what}. Reîncearcă.",
+    "stale": "neactualizate · {time}",
+    "retry": "Reîncearcă"
+  },
+  "conflict": {
+    "title": "Datele s-au schimbat între timp",
+    "yours": "Varianta ta · nesalvată",
+    "dismiss": "Renunță",
+    "reload": "Reîncarcă",
+    "reapply": "Aplică din nou"
+  },
+  "empty": {
+    "attention": {
+      "title": "Nimic nu cere atenția ta acum.",
+      "description": "Toate cele {count} facultăți merg după plan. Filtrul se umple când apare o întârziere sau un conflict.",
+      "action": "Arată toate facultățile"
+    },
+    "bookings": {
+      "title": "Nicio rezervare SG săptămâna aceasta.",
+      "description": "Când apare o rezervare, o vezi aici.",
+      "action": "Arată sălile libere"
+    },
+    "audit": {
+      "title": "Niciun eveniment în intervalul ales.",
+      "description": "Nimeni n-a schimbat nimic în {range} cu filtrele alese. Lărgește intervalul sau scoate un filtru.",
+      "action": "Șterge filtrele"
+    },
+    "resources": {
+      "title": "Nicio sală pentru filtrele alese.",
+      "description": "Nicio sală din registru nu corespunde filtrelor: {criteria}. Schimbă un filtru.",
+      "action": "Șterge filtrele"
+    }
+  },
+  "connection": {
+    "reconnecting": "Conexiunea în timp real s-a întrerupt. Reîncercăm…",
+    "offline": "Conexiunea în timp real s-a întrerupt. Date de la {time}.",
+    "offlineNoTime": "Nu ai conexiune la internet.",
+    "retry": "Reîncearcă"
+  }
+}

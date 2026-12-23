@@ -1,0 +1,42 @@
+{
+  "loadError": {
+    "text": "We could not load {what}. Try again.",
+    "stale": "out of date · {time}",
+    "retry": "Try again"
+  },
+  "conflict": {
+    "title": "The data changed in the meantime",
+    "yours": "Your version · unsaved",
+    "dismiss": "Dismiss",
+    "reload": "Reload",
+    "reapply": "Apply again"
+  },
+  "empty": {
+    "attention": {
+      "title": "Nothing needs your attention right now.",
+      "description": "All {count} faculties are on plan. The filter fills up when a delay or a conflict appears.",
+      "action": "Show all faculties"
+    },
+    "bookings": {
+      "title": "No SG booking this week.",
+      "description": "When a booking appears, you see it here.",
+      "action": "Show free rooms"
+    },
+    "audit": {
+      "title": "No event in the chosen range.",
+      "description": "Nobody changed anything in {range} with the chosen filters. Widen the range or remove a filter.",
+      "action": "Clear the filters"
+    },
+    "resources": {
+      "title": "No room for the chosen filters.",
+      "description": "No room in the register matches the filters: {criteria}. Change a filter.",
+      "action": "Clear the filters"
+    }
+  },
+  "connection": {
+    "reconnecting": "The real-time connection was interrupted. Trying again…",
+    "offline": "The real-time connection was interrupted. Data from {time}.",
+    "offlineNoTime": "You have no internet connection.",
+    "retry": "Try again"
+  }
+}

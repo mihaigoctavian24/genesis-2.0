@@ -25,8 +25,8 @@ export function canConfirm(step: ImportStep, errors: readonly ImportRowError[], 
 }
 
 /** Errors grouped by row, in row order, so the preview marks each row once. */
-export function errorsByRow(errors: readonly ImportRowError[]): Map<number, ImportRowError[]> {
-  const rows = new Map<number, ImportRowError[]>();
+export function errorsByRow<T extends ImportRowError>(errors: readonly T[]): Map<number, T[]> {
+  const rows = new Map<number, T[]>();
   for (const e of [...errors].sort((a, b) => a.row - b.row)) {
     rows.set(e.row, [...(rows.get(e.row) ?? []), e]);
   }
