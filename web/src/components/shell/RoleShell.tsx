@@ -23,7 +23,7 @@ import { PANEL_COOKIE } from "./shell-state";
 import { ZONES } from "./zones";
 
 /** The namespaces the client components of the shell and of the screens in it read. */
-const CLIENT_NAMESPACES = ["Shell", "Common", "Errors", "Auth"];
+const CLIENT_NAMESPACES = ["Shell", "Common", "Errors", "Auth", "E1", "States"];
 
 /**
  * The persistent shell of one area, for the layout of its route group (`sg`, `f/[facultate]`, `admin`). It loads

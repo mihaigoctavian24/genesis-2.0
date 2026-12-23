@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import { cache } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { makeQueryClient } from "@/lib/query/client";
 import type { paths } from "./schema";
@@ -46,7 +47,9 @@ export function createServerApi({
   return client;
 }
 
-/** A new query client for one request: server renders must never share cache between people. */
-export function serverQueryClient(): QueryClient {
-  return makeQueryClient();
-}
+/**
+ * One query client per request: the layout and the page of the same request share it (a query both prefetch is asked
+ * once), and no two requests ever do (`cache` is scoped to the request), so server renders never share cache between
+ * people.
+ */
+export const serverQueryClient: () => QueryClient = cache(() => makeQueryClient());

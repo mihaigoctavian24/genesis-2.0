@@ -71,6 +71,39 @@ const DASHBOARD: Dashboard = {
   unresolvedCouplings: null,
 };
 
+// The semester before its first day (E1 · S1): no current week, no phase, nothing published.
+const NOT_STARTED: Dashboard = {
+  ...DASHBOARD,
+  semester: {
+    ...DASHBOARD.semester,
+    startDate: "2027-02-15",
+    endDate: "2027-05-30",
+    status: "setup",
+    currentWeek: null,
+    currentPhase: null,
+  },
+};
+
+// One faculty with a published timetable (the lit window).
+const PUBLISHED: Dashboard = {
+  ...DASHBOARD,
+  faculties: DASHBOARD.faculties.map((faculty, index) =>
+    index === 0 ? { ...faculty, timetableStatus: "published" } : faculty,
+  ),
+};
+
 export const routes: FixtureRoute[] = [
   { method: "GET", path: "/api/v1/semesters/{id}/dashboard", body: DASHBOARD },
+  {
+    method: "GET",
+    path: "/api/v1/semesters/{id}/dashboard",
+    scenario: "not-started",
+    body: NOT_STARTED,
+  },
+  {
+    method: "GET",
+    path: "/api/v1/semesters/{id}/dashboard",
+    scenario: "published",
+    body: PUBLISHED,
+  },
 ];
